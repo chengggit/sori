@@ -57,7 +57,11 @@
   {#if libraryError}<p role="alert" class="mb-3 text-sm text-destructive">{libraryError}</p>{/if}
   {#if recent}
     <div data-media-focus class="resume-card" data-testid="resume-card">
-      <div class="resume-thumbnail">
+      <a
+        class="resume-thumbnail"
+        href={watchLink(recent)}
+        aria-label={`Resume ${recent.displayTitle || recent.title}`}
+      >
         <MediaHover>
           {#if thumbnail && !thumbnailFailed}<img
               src={thumbnail}
@@ -65,7 +69,7 @@
               onerror={() => (thumbnailFailed = true)}
             />{:else}<Film size={32} aria-hidden="true" />{/if}
         </MediaHover>
-      </div>
+      </a>
       <div class="min-w-0 flex-1 py-3">
         <h3 class="truncate font-medium"><MediaTitle text={recent.displayTitle || recent.title} /></h3>
         <p class="mt-1 text-sm text-muted-foreground">
