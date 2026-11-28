@@ -144,7 +144,7 @@ The sidebar opens Settings over your current page. Choose **General** for theme,
 zoom and reading/transcript typography, **Dictionaries** for the analysis provider,
 KRDict key and embedded tabs, or **Connections** for YouTube. Escape or the close
 button returns to your page. The direct `#/settings` route offers the same controls.
-Appearance remains a shortcut to theme and zoom.
+Theme and zoom are available in Settings → General.
 
 Keys can be replaced without removing them first. Removing the KRDict key returns
 analysis to Wiktionary. YouTube distinguishes a locally saved key from an

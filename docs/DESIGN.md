@@ -27,7 +27,7 @@ Desktop navigation supports a persisted icon-only mode and Ctrl/Cmd+B; narrow
 windows use a modal navigation drawer that closes after selecting a page.
 The header keeps the page title and mobile navigation toggle in view.
 
-Appearance opens a dialog for system/light/dark themes and application zoom.
+Settings provides system/light/dark themes and application zoom.
 Ctrl/Cmd+Shift+Plus/Minus changes zoom; Ctrl/Cmd+Shift+0 resets it. Shell height
 accounts for application zoom so footer controls remain reachable. Settings
 opens over the current page in a centered sheet with General, Dictionaries and

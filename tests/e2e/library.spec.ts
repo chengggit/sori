@@ -170,8 +170,8 @@ test("Library visual baselines fit desktop, dark theme, hover and narrow windows
   await expect(page.getByTestId("open-document-2")).toBeVisible();
   await page.getByTestId("open-document-2").hover();
   await page.screenshot({ path: "test-results/library-baseline/light.png", animations: "disabled" });
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
-  await page.getByTestId("theme-dark").click();
+  await page.getByTestId("nav-settings").click();
+  await page.getByTestId("settings-theme-dark").click();
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-slot="sheet-content"]')).toHaveCount(0);
   await page.screenshot({ path: "test-results/library-baseline/dark.png", animations: "disabled" });

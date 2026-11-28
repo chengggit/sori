@@ -68,10 +68,7 @@
 {:else}
   <AppShell
     {page}
-    appearance={ui.appearance}
-    {dark}
     pageScale={ui.pageScale}
-    onAppearance={(value) => (ui.appearance = value)}
     onScale={(value) => (ui.pageScale = value)}
     titleOverride={page === "reader"
       ? "Reader"

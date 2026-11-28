@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 
 test("navigates pages and persists theme and zoom", async ({ page }) => {
   await page.goto("/#/library");
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
-  await page.getByTestId("theme-dark").click();
+  await page.getByTestId("nav-settings").click();
+  await page.getByTestId("settings-theme-dark").click();
   await expect(page.locator("html")).toHaveClass(/dark/);
-  await page.getByRole("slider", { name: "App zoom" }).focus();
+  await page.getByRole("slider", { name: "Page zoom" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("html")).toHaveCSS("zoom", "1.1");
   await page.keyboard.press("Escape");
@@ -16,13 +16,13 @@ test("navigates pages and persists theme and zoom", async ({ page }) => {
   await expect(page.locator("html")).toHaveCSS("zoom", "1.1");
   await page.keyboard.press("Control+Shift+Digit0");
   await expect(page.locator("html")).toHaveCSS("zoom", "1");
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
-  await page.getByRole("slider", { name: "App zoom" }).focus();
+  await page.getByTestId("nav-settings").click();
+  await page.getByRole("slider", { name: "Page zoom" }).focus();
   await page.keyboard.press("End");
-  await page.getByTestId("theme-light").click();
+  await page.getByTestId("settings-theme-light").click();
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Appearance", exact: true })).toBeFocused();
+  await expect(page.getByTestId("nav-settings")).toBeFocused();
   await expect(page.getByTestId("nav-settings")).toBeInViewport();
 });
 
@@ -100,8 +100,8 @@ test("captures shell baselines in both themes and a narrow window", async ({ pag
   });
   await page.goto("/#/library");
   await page.screenshot({ path: "test-results/shell-baseline/light.png" });
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
-  await page.getByTestId("theme-dark").click();
+  await page.getByTestId("nav-settings").click();
+  await page.getByTestId("settings-theme-dark").click();
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-slot="sheet-content"]')).toHaveCount(0);
   await page.screenshot({ path: "test-results/shell-baseline/dark.png", animations: "disabled" });
