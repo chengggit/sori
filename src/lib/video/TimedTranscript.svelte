@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
+  import { fly } from "svelte/transition";
   import { Button } from "$lib/components/ui/button";
   import TokenPassage from "$lib/reader/TokenPassage.svelte";
   import type { TokenBlock } from "$lib/reader/tokens";
@@ -77,15 +78,13 @@
 </script>
 
 <div class="transcript-body">
-  {#if !follow}<Button
-      class="resume"
-      variant="outline"
-      size="sm"
-      onclick={resume}
-      data-testid="resume-follow"
-    >
-      Resume follow
-    </Button>{/if}
+  {#if !follow}
+    <div class="resume" transition:fly={{ y: -16, duration: reduced ? 0 : 200 }}>
+      <Button variant="outline" size="sm" onclick={resume} data-testid="resume-follow">
+        Resume follow
+      </Button>
+    </div>
+  {/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (The scroll region needs keyboard focus for native scrolling.) -->
   <div
     bind:this={root}
@@ -183,8 +182,11 @@
   .timestamp {
     width: 78px;
     flex-shrink: 0;
-    align-self: flex-start;
-    padding: 12px 0;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 0;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
     color: var(--muted-foreground);
@@ -200,7 +202,7 @@
   .tail {
     height: 100%;
   }
-  :global(.resume) {
+  .resume {
     position: absolute;
     top: 8px;
     left: 50%;
