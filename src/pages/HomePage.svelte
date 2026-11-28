@@ -56,8 +56,9 @@
   <h2 id="continue-heading" class="mb-4 text-xs font-semibold tracking-widest">CONTINUE WATCHING</h2>
   {#if libraryError}<p role="alert" class="mb-3 text-sm text-destructive">{libraryError}</p>{/if}
   {#if recent}
-    <div data-media-focus class="resume-card" data-testid="resume-card">
+    <div class="resume-card" data-testid="resume-card">
       <a
+        data-media-focus
         class="resume-thumbnail"
         href={watchLink(recent)}
         aria-label={`Resume ${recent.displayTitle || recent.title}`}
