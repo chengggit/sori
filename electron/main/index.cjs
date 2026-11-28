@@ -56,8 +56,7 @@ function createWindow() {
       nodeIntegration: false,
     },
   });
-  // Keep Electron's default menu in development so View → Toggle Developer Tools works.
-  if (!isDev) window.removeMenu();
+  window.removeMenu();
   window.webContents.on("will-navigate", (event) => event.preventDefault());
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 

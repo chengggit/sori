@@ -14,6 +14,42 @@ function loadMainModule(name, mocks, globals = {}) {
   return module.exports;
 }
 
+test("development and packaged windows remove the native menu bar", () => {
+  for (const isPackaged of [false, true]) {
+    let removed = false;
+    class Window {
+      webContents = { on() {}, setWindowOpenHandler() {} };
+      removeMenu() {
+        removed = true;
+      }
+      loadURL() {}
+      loadFile() {}
+    }
+    loadMainModule(
+      "index.cjs",
+      {
+        electron: {
+          app: {
+            isPackaged,
+            setPath() {},
+            getAppPath: () => "/app",
+            whenReady: () => ({ then: (callback) => callback() }),
+            on() {},
+          },
+          BrowserWindow: Window,
+          protocol: { registerSchemesAsPrivileged() {}, handle() {} },
+        },
+        "./runtime.cjs": { legacyDataDirectory: () => "/tmp/sori-menu-test", loadNative: () => null },
+        "./media.cjs": {},
+        "./security.cjs": { applyCsp() {} },
+        "./ipc.cjs": () => {},
+      },
+      { process: { argv: [], env: {} } },
+    );
+    assert.equal(removed, true, `menu removed with isPackaged=${isPackaged}`);
+  }
+});
+
 test("successful mutations notify the invoking renderer; failures do not", async () => {
   const handlers = new Map();
   const timers = [];
