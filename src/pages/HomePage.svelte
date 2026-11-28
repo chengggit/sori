@@ -221,11 +221,6 @@
     font-size: 13px;
     font-weight: 600;
   }
-  @media (max-width: 1000px) {
-    .resume-thumbnail {
-      width: 160px;
-    }
-  }
   @media (max-width: 600px) {
     .resume-hero {
       padding: 18px;

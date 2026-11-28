@@ -487,3 +487,17 @@ Svelte layout's settings sheet.
 The user accepted integration of Reader through Settings on 2026-11-28.
 These slices are merged into `feat/frontend-rework`; final acceptance continues
 on `chore/frontend-polish`. CI stays manual-only until that acceptance pass.
+
+## Home polish acceptance
+
+Home accepted by the user on 2026-11-29. The polish pass consolidates appearance
+controls in Settings, matches the header/sidebar backgrounds, restores Qt's
+newest-first/shuffled subscription mix and manual refresh feedback, and adds
+automatic pagination with complete responsive rows. Terminal pages retain all
+remaining videos; failed pagination pauses for Retry. Continue Watching retains
+its 224×126 thumbnail at half-width instead of shrinking it prematurely.
+
+Validated with typecheck/build, unit checks and focused Home browser regressions,
+including refresh, pagination, error recovery, responsive rows and the half-width
+resume layout. Home is complete for this pass; other pages and final acceptance
+remain pending.

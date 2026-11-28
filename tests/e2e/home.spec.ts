@@ -194,6 +194,10 @@ test("home visual baselines fit desktop, dark mode and narrow windows", async ({
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-slot="sheet-content"]')).toHaveCount(0);
   await page.screenshot({ path: "test-results/home-baseline/dark.png", animations: "disabled" });
+  await page.setViewportSize({ width: 960, height: 720 });
+  await expect(page.locator(".resume-thumbnail")).toHaveCSS("width", "224px");
+  expect((await page.getByTestId("resume-card").boundingBox())!.height).toBeGreaterThanOrEqual(126);
+  await page.screenshot({ path: "test-results/home-baseline/half-width.png", animations: "disabled" });
   await page.setViewportSize({ width: 640, height: 720 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/home-baseline/mobile.png", animations: "disabled" });
