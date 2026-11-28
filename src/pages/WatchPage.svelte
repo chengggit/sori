@@ -922,6 +922,9 @@
     gap: 12px;
     font-size: 13px;
   }
+  :global(.track-menu .track-field > span) {
+    color: var(--foreground);
+  }
   :global(.track-menu .track-field) {
     display: grid;
     gap: 8px;
