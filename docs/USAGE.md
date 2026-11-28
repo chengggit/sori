@@ -34,6 +34,9 @@ only removes its library entry and leaves the original media file on disk.
 Import TXT files or PDFs, or paste text in My Library. Click Korean words to
 analyze them and save vocabulary with context. Meanings, notes, and tags can be
 edited later; saving words with your own meaning works offline.
+Only Korean ranges respond to hover and clicks; foreign text, punctuation, emoji
+and standalone numbers stay plain. Numbers attached to Korean, such as `3,000회`,
+remain part of the word.
 
 Vocabulary lists your saved words with search, type filters and sorting. Click a
 word to open its details on the right; drag the divider to resize it, or focus
@@ -46,8 +49,9 @@ source document or video from My Library.
 PDFs offer **Book** and **Scroll** views. In Book view, turn pages with the
 toolbar arrows, Left/Right keys, or the blank left/right halves of a page.
 Book fits the page to the window; Scroll lists wider pages continuously. The
-mode toggle preserves the current page. Use −/+ to zoom, or click the percentage
-to reset it to 100%. Scanned PDFs
+mode toggle preserves the current page. Use the −/+ buttons, Ctrl/Cmd+Shift++
+and −−, Ctrl/Cmd + scroll wheel, or click the percentage to reset to 100%. In
+PDF view those shortcuts zoom the document instead of the app. Scanned PDFs
 can be viewed, but word selection requires an embedded text layer.
 
 Reading and player progress are saved locally and restored when you reopen an
@@ -152,7 +156,8 @@ The sidebar opens Settings over your current page. Choose **General** for
 appearance, **Dictionaries** for the analysis provider, KRDict key and embedded
 tabs, or **Connections** for YouTube. Escape or the close button returns to your
 page. The direct `#/settings` route offers the same controls. Ctrl/Cmd + Shift +
-Plus / Minus zooms the application, and 0 resets it.
+Plus / Minus zooms the application, and 0 resets it, except in PDF view where
+those keys zoom the document instead.
 
 Keys save when you press Enter or leave their field. Saved keys appear masked in
 the field, so you can edit or replace them directly. Clearing a key field and

@@ -1,9 +1,10 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import AppSidebar from "./AppSidebar.svelte";
   import SettingsDialog from "$lib/settings/SettingsDialog.svelte";
   import * as Sidebar from "$lib/components/ui/sidebar";
   import { clampPageScale } from "$lib/appearance";
+  import { pdfViewActive } from "$lib/reader/pdf-view";
 
   let {
     page,
@@ -35,6 +36,7 @@
   $effect(() => localStorage.setItem("sori-sidebar-collapsed", String(!open)));
 
   function onZoomKey(event: KeyboardEvent) {
+    if ($pdfViewActive) return;
     if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey || event.isComposing)
       return;
     const direction = ["Equal", "NumpadAdd"].includes(event.code)
@@ -46,9 +48,11 @@
     event.preventDefault();
     onScale(direction ? clampPageScale(Math.round((pageScale + direction * 0.1) * 10) / 10) : 1);
   }
+  onMount(() => {
+    window.addEventListener("keydown", onZoomKey, true);
+    return () => window.removeEventListener("keydown", onZoomKey, true);
+  });
 </script>
-
-<svelte:window onkeydown={onZoomKey} />
 
 <Sidebar.Provider
   bind:open
