@@ -104,7 +104,7 @@ Playwright needs a browser once: `npx playwright install chromium`.
 - Kiwi setup honours `KIWI_DESTINATION` and `SORI_ALLOW_DOWNLOADS`-style
   preparation; see `scripts/setup-kiwi.cmake` for the pinned resources.
 
-Debugging: attach a debugger to Electron's main process. Renderer DevTools can
-be opened with `window.webContents.openDevTools()` from that debugger; development
-and packaged windows both omit the native menu bar. Rust changes require
-`npm run native` to rebuild the addon.
+Debugging: attach a debugger to Electron's main process. Press Ctrl+Shift+I
+(Cmd+Shift+I on macOS) in the app to toggle renderer DevTools; no menu bar or
+in-app status bar is added. Development and packaged windows both omit the
+native menu bar. Rust changes require `npm run native` to rebuild the addon.

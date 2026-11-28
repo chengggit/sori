@@ -54,9 +54,24 @@ function createWindow() {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      devTools: true,
     },
   });
   window.removeMenu();
+  window.webContents.on("before-input-event", (event, input) => {
+    const primary = process.platform === "darwin" ? input.meta : input.control;
+    if (
+      input.type !== "keyDown" ||
+      input.isAutoRepeat ||
+      !primary ||
+      !input.shift ||
+      input.alt ||
+      input.key.toLowerCase() !== "i"
+    )
+      return;
+    event.preventDefault();
+    window.webContents.toggleDevTools();
+  });
   window.webContents.on("will-navigate", (event) => event.preventDefault());
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
