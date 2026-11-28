@@ -109,7 +109,12 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         await js(`document.querySelector('[data-testid=nav-settings]').click()`);
         await waitFor(`Boolean(document.querySelector('[data-testid=appearance-settings]'))`);
         const stayed = await js(`location.hash === '#/library'`);
-        await js(`document.querySelector('[data-testid=settings-theme-dark]').click()`);
+        await js(`document.querySelector('[data-testid=settings-theme]').click()`);
+        await waitFor(`Boolean(document.querySelector('[role=option]'))`);
+        await js(
+          `[...document.querySelectorAll('[role=option]')].find(node => node.textContent.trim() === 'Dark').click()`,
+        );
+        await waitFor(`document.documentElement.classList.contains('dark')`);
         await click("Dictionaries");
         await waitFor(`!document.querySelector('[aria-label="KRDict API key"]').disabled`);
         await fill("KRDict API key", "0123456789abcdef0123456789abcdef");
@@ -117,16 +122,18 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         await waitFor(
           `[...document.querySelectorAll('[data-testid=dictionary-settings] p')].some(node => node.textContent === 'KRDict key saved locally.')`,
         );
+        await js(`document.querySelector('[data-testid=dictionary-settings] [role=combobox]').click()`);
+        await waitFor(`Boolean(document.querySelector('[role=option]'))`);
         await js(
-          `(() => { const field = document.querySelector('[data-testid=dictionary-settings] select'); field.value = 'krdict'; field.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+          `[...document.querySelectorAll('[role=option]')].find(node => node.textContent.trim() === 'KRDict').click()`,
         );
         await waitFor(
-          `document.querySelector('[data-testid=dictionary-settings] select').value === 'krdict'`,
+          `document.querySelector('[data-testid=dictionary-settings] [role=combobox]').textContent.includes('KRDict')`,
         );
         const dictionary = await js(`window.sori.invoke('core:invoke', 'dictionary:settings', {})`);
         await click("Remove KRDict key");
         await waitFor(
-          `document.querySelector('[data-testid=dictionary-settings] select').value === 'wiktionary'`,
+          `document.querySelector('[data-testid=dictionary-settings] [role=combobox]').textContent.includes('Wiktionary')`,
         );
         await click("Connections");
         await waitFor(`!document.querySelector('[aria-label="YouTube API key"]').disabled`);

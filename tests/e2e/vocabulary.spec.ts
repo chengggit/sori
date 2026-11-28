@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
+async function choose(page: Page, name: string, label: string) {
+  await page.getByRole("combobox", { name, exact: true }).click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
+
 async function seed(page: Page, mode = "normal") {
   await page.addInitScript(
     ({ mode }) => {
@@ -132,7 +137,7 @@ test("Vocabulary searches Korean forms, meaning, notes, tags and source snapshot
     await expect(page.getByTestId("vocabulary-count")).toHaveText("1 of 3 saved words");
   }
   await page.getByLabel("Search vocabulary").fill("");
-  await page.getByLabel("Filter by type").selectOption("Noun");
+  await choose(page, "Filter by type", "Noun");
   await expect(page.getByTestId("vocabulary-list").locator("article")).toHaveCount(1);
   await expect(page.getByTestId("vocabulary-2")).toBeVisible();
   await page.getByLabel("Search vocabulary").fill("missing");
@@ -146,9 +151,9 @@ test("Vocabulary searches Korean forms, meaning, notes, tags and source snapshot
       .locator("article")
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-testid")));
   expect(await order()).toEqual(["word-card-3", "word-card-2", "word-card-1"]);
-  await page.getByLabel("Sort vocabulary").selectOption("Oldest");
+  await choose(page, "Sort vocabulary", "Oldest");
   expect(await order()).toEqual(["word-card-1", "word-card-2", "word-card-3"]);
-  await page.getByLabel("Sort vocabulary").selectOption("A–Z");
+  await choose(page, "Sort vocabulary", "A–Z");
   expect(await order()).toEqual(["word-card-1", "word-card-3", "word-card-2"]);
 });
 

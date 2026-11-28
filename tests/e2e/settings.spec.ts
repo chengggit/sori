@@ -74,6 +74,11 @@ const category = (page: Page, name: string) =>
   page
     .getByRole("navigation", { name: "Settings categories" })
     .getByRole("button", { name, exact: true });
+const choose = async (page: Page, name: string, label: string) => {
+  await page.getByRole("combobox", { name, exact: true }).click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+};
+const chooseAppearance = (page: Page, label: string) => choose(page, "Appearance", label);
 
 test("Sidebar Settings opens a dismissible sheet over the current page and restores focus", async ({
   page,
@@ -95,41 +100,22 @@ test("Sidebar Settings opens a dismissible sheet over the current page and resto
   await expect(dialog).toHaveCount(0);
 });
 
-test("General controls persist theme, zoom and reader/transcript typography", async ({ page }) => {
+test("General appearance selection persists across reloads", async ({ page }) => {
   await seed(page);
-  await page.getByTestId("settings-theme-dark").click();
+  await chooseAppearance(page, "Dark");
   await expect(page.locator("html")).toHaveClass(/dark/);
-  await page.getByRole("combobox", { name: "Reading font" }).selectOption("inter");
-  for (const [name, value] of [
-    ["Reader text size", "28"],
-    ["Reader line height", "64"],
-    ["Transcript line height", "48"],
-  ]) {
-    await page.getByRole("slider", { name, exact: true }).focus();
-    await page.keyboard.press("End");
-    await expect(page.getByRole("slider", { name, exact: true })).toHaveValue(value);
-  }
-  await page.getByRole("slider", { name: "Page zoom" }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.locator("html")).toHaveCSS("zoom", "1.1");
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/dark/);
-  await expect(page.locator("html")).toHaveCSS("zoom", "1.1");
-  await expect(page.getByRole("combobox", { name: "Reading font" })).toHaveValue("inter");
-  await expect(page.getByRole("slider", { name: "Reader text size", exact: true })).toHaveValue("28");
-  await expect(page.getByRole("slider", { name: "Reader line height", exact: true })).toHaveValue("64");
-  await expect(page.getByRole("slider", { name: "Transcript line height", exact: true })).toHaveValue(
-    "48",
-  );
+  await expect(page.getByRole("combobox", { name: "Appearance", exact: true })).toHaveText("Dark");
 });
 
 test("KRDict selection, validation, replacement and removal show canonical state", async ({ page }) => {
   await seed(page);
   await category(page, "Dictionaries").click();
   const provider = page.getByRole("combobox", { name: "Analysis provider" });
-  await provider.selectOption("krdict");
+  await choose(page, "Analysis provider", "KRDict");
   await expect(page.getByRole("alert")).toHaveText("Save a KRDict API key first.");
-  await expect(provider).toHaveValue("wiktionary");
+  await expect(provider).toHaveText("Wiktionary");
   const key = page.getByLabel("KRDict API key", { exact: true });
   await key.fill("bad");
   await page.getByRole("button", { name: "Save KRDict key", exact: true }).click();
@@ -139,20 +125,20 @@ test("KRDict selection, validation, replacement and removal show canonical state
   await page.getByRole("button", { name: "Save KRDict key", exact: true }).click();
   await expect(key).toHaveValue("");
   await expect(page.getByText("KRDict key saved locally.", { exact: true })).toBeVisible();
-  await provider.selectOption("krdict");
-  await expect(provider).toHaveValue("krdict");
+  await choose(page, "Analysis provider", "KRDict");
+  await expect(provider).toHaveText("KRDict");
   await expect(key).toHaveAttribute("placeholder", "Enter a replacement API key");
   await page.evaluate(() => {
     (window as any).settingsMutationFail = true;
   });
   await page.getByRole("button", { name: "Remove KRDict key", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Could not save");
-  await expect(provider).toHaveValue("krdict");
+  await expect(provider).toHaveText("KRDict");
   await page.evaluate(() => {
     (window as any).settingsMutationFail = false;
   });
   await page.getByRole("button", { name: "Remove KRDict key", exact: true }).click();
-  await expect(provider).toHaveValue("wiktionary");
+  await expect(provider).toHaveText("Wiktionary");
   await expect(page.getByText("No KRDict key saved.", { exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
@@ -225,7 +211,7 @@ test("Settings load failures stay separate from offline preferences and recover 
   page,
 }) => {
   await seed(page, "/#/settings", true);
-  await page.getByTestId("settings-theme-light").click();
+  await chooseAppearance(page, "Light");
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await category(page, "Dictionaries").click();
   await expect(page.getByRole("alert")).toHaveText("Could not read connection settings.");
@@ -274,7 +260,7 @@ test("Settings captures General, Dictionaries, Connections, dark, narrow and zoo
     animations: "disabled",
   });
   await category(page, "General").click();
-  await page.getByTestId("settings-theme-dark").click();
+  await chooseAppearance(page, "Dark");
   await page.screenshot({ path: "test-results/settings-baseline/dark.png", animations: "disabled" });
   await page.setViewportSize({ width: 600, height: 720 });
   await page.keyboard.press("Control+Shift+Equal");

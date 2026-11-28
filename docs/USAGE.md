@@ -51,7 +51,7 @@ to reset it to 100%. Scanned PDFs
 can be viewed, but word selection requires an embedded text layer.
 
 Reading and player progress are saved locally and restored when you reopen an
-item. Reader font, size and line height are adjustable in Settings.
+item.
 
 ## Watching
 
@@ -143,15 +143,14 @@ captions** when the optional helper is available.
 
 ## Settings
 
-Settings covers theme (system/light/dark), application zoom, reading typography,
-dictionary provider and keys, YouTube key, and embedded tab order. All
-preferences are stored locally.
+Settings covers appearance (system/light/dark), dictionary provider and keys,
+YouTube key, and embedded tab order. All preferences are stored locally.
 
-The sidebar opens Settings over your current page. Choose **General** for theme,
-zoom and reading/transcript typography, **Dictionaries** for the analysis provider,
-KRDict key and embedded tabs, or **Connections** for YouTube. Escape or the close
-button returns to your page. The direct `#/settings` route offers the same controls.
-Theme and zoom are available in Settings → General.
+The sidebar opens Settings over your current page. Choose **General** for
+appearance, **Dictionaries** for the analysis provider, KRDict key and embedded
+tabs, or **Connections** for YouTube. Escape or the close button returns to your
+page. The direct `#/settings` route offers the same controls. Ctrl/Cmd + Shift +
+Plus / Minus zooms the application, and 0 resets it.
 
 Keys can be replaced without removing them first. Removing the KRDict key returns
 analysis to Wiktionary. YouTube distinguishes a locally saved key from an

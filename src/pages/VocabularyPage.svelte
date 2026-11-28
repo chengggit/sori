@@ -3,13 +3,19 @@
   import { Bookmark, Search, ArrowUpDown, X } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
+  import { Select } from "$lib/components/ui/select";
   import * as Sheet from "$lib/components/ui/sheet";
   import WordCard from "$lib/vocabulary/WordCard.svelte";
   import WordDetails from "$lib/vocabulary/WordDetails.svelte";
   import WordForm from "$lib/vocabulary/WordForm.svelte";
   import { VocabularyModel } from "$lib/vocabulary/state.svelte";
   import { displayWord } from "$lib/vocabulary/entries";
-  import { sortOptions, type VocabularyEntry, type WordDraft } from "$lib/vocabulary/types";
+  import {
+    sortOptions,
+    type VocabularyEntry,
+    type WordDraft,
+    type WordSort,
+  } from "$lib/vocabulary/types";
   import { platform } from "../platform";
 
   const vocabulary = new VocabularyModel();
@@ -90,17 +96,22 @@
         bind:value={vocabulary.query}
       />
     </div>
-    <select aria-label="Filter by type" bind:value={vocabulary.typeFilter}>
-      {#each vocabulary.types as type (type)}<option value={type}>{type}</option>{/each}
-    </select>
-    <div class="sort-field">
-      <ArrowUpDown size={14} aria-hidden="true" /><select
-        aria-label="Sort vocabulary"
-        bind:value={vocabulary.sort}
-      >
-        {#each sortOptions as sort (sort)}<option value={sort}>{sort}</option>{/each}
-      </select>
-    </div>
+    <Select
+      label="Filter by type"
+      value={vocabulary.typeFilter}
+      options={vocabulary.types.map((type) => ({ value: type, label: type }))}
+      style="width: 132px"
+      onValueChange={(value) => (vocabulary.typeFilter = value)}
+    />
+    <Select
+      label="Sort vocabulary"
+      value={vocabulary.sort}
+      options={sortOptions.map((sort) => ({ value: sort, label: sort }))}
+      style="width: 132px"
+      onValueChange={(value) => (vocabulary.sort = value as WordSort)}
+    >
+      {#snippet icon()}<ArrowUpDown size={14} aria-hidden="true" />{/snippet}
+    </Select>
   </div>
   {#if vocabulary.error}<div role="alert" class="load-error" data-testid="vocabulary-error">
       <p>{vocabulary.error}</p>
@@ -258,28 +269,6 @@
     padding-left: 36px;
     border-radius: 10px;
     height: 38px;
-  }
-  select {
-    width: 132px;
-    height: 38px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--card);
-    padding: 0 10px;
-    font-size: 13px;
-  }
-  .sort-field {
-    position: relative;
-  }
-  .sort-field :global(svg) {
-    position: absolute;
-    top: 12px;
-    left: 10px;
-    pointer-events: none;
-    color: var(--muted-foreground);
-  }
-  .sort-field select {
-    padding-left: 30px;
   }
   .word-list {
     display: grid;

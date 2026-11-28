@@ -3,6 +3,7 @@
   import { Settings, BookOpen, Link } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
+  import { Select } from "$lib/components/ui/select";
   import { loadEmbedSettings } from "$lib/dictionary/embed-settings";
   import type { DictionaryProvider } from "$lib/dictionary/lookup";
   import GeneralSettings from "./GeneralSettings.svelte";
@@ -10,6 +11,10 @@
   import { SettingsModel } from "./state.svelte";
   let { onBusy = () => {} }: { onBusy?: (busy: boolean) => void } = $props();
   const model = new SettingsModel();
+  let providerChoice = $state(model.provider);
+  $effect(() => {
+    providerChoice = model.provider;
+  });
   let category = $state("general");
   const categories = [
     { id: "general", label: "General", icon: Settings },
@@ -46,17 +51,21 @@
       <h2>Analysis dictionary</h2>
       <label>
         Analysis provider
-        <select
-          value={model.provider}
+        <Select
+          label="Analysis provider"
+          value={providerChoice}
+          options={[
+            { value: "wiktionary", label: "Wiktionary" },
+            { value: "krdict", label: "KRDict" },
+          ]}
           disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
-          onchange={(event) => {
-            const next = event.currentTarget.value as DictionaryProvider;
-            event.currentTarget.value = model.provider;
-            void model.chooseProvider(next);
+          onValueChange={(value) => {
+            providerChoice = value as DictionaryProvider;
+            void model.chooseProvider(value as DictionaryProvider).then(() => {
+              providerChoice = model.provider;
+            });
           }}
-        >
-          <option value="wiktionary">Wiktionary</option><option value="krdict">KRDict</option>
-        </select>
+        />
       </label>
       <p class="hint">
         Wiktionary works without a key. KRDict needs an API key; empty results fall back to Wiktionary.
@@ -267,31 +276,11 @@
   :global(.settings-form legend) {
     margin-bottom: 8px;
   }
-  :global(.settings-form select) {
-    width: 100%;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    height: 38px;
-    padding: 0 12px;
-    background: var(--card);
-    font-size: 13px;
-  }
-  :global(.settings-form input[type="range"]) {
-    width: 100%;
-    accent-color: var(--dashboard-accent);
-  }
   :global(.settings-form .hint) {
     font-size: 12px;
     color: var(--muted-foreground);
     line-height: 1.6;
     font-weight: 400;
-  }
-  :global(.settings-form .setting-value) {
-    float: right;
-    justify-self: end;
-    margin-top: -28px;
-    font-size: 12px;
-    color: var(--muted-foreground);
   }
   .settings-error {
     color: var(--destructive);
