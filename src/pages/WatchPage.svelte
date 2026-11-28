@@ -471,15 +471,6 @@
       <header class="transcript-header">
         <h2>Transcript</h2>
         <div class="ml-auto flex items-center gap-2">
-          {#if youtubeId}<Button
-              variant="ghost"
-              size="sm"
-              onclick={() => void session.fetchCaptions()}
-              disabled={session.trackLoading}
-              data-testid="fetch-transcript"
-            >
-              {session.trackLoading ? "Fetching…" : "Fetch captions"}
-            </Button>{/if}
           {#if session.text.content}
             <Button
               variant="ghost"
