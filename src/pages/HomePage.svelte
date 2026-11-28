@@ -4,7 +4,7 @@
   import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
   import { Film, Link, Play, RefreshCw } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
-  import VideoGrid from "$lib/youtube/VideoGrid.svelte";
+  import DiscoveryResults from "$lib/home/DiscoveryResults.svelte";
   import VideoLinkDialog from "$lib/youtube/VideoLinkDialog.svelte";
   import { loadLibraryState } from "$lib/library/commands";
   import { Discovery } from "$lib/home/discovery.svelte";
@@ -134,26 +134,22 @@
       </Button>
     </div>
   </div>
-  {#if discovery.error}<p role="alert" class="mb-4 text-sm text-destructive">{discovery.error}</p>{/if}
+  {#if discovery.error && !discovery.videos.length}<p
+      role="alert"
+      class="mb-4 text-sm text-destructive"
+    >
+      {discovery.error}
+    </p>{/if}
   {#if discovery.notice}<p class="text-sm text-muted-foreground" role="status">
       {discovery.notice}
       <a class="underline" href={discovery.hasKey ? "#/explore" : "#/settings"}>
         {discovery.hasKey ? "Explore" : "Open Settings"}
       </a>
     </p>{/if}
-  <div class="video-results" class:loading={discovery.loading || discovery.loadingMore}>
-    {#if discovery.loading || discovery.loadingMore}<LoadingIndicator />{/if}
-    <VideoGrid videos={discovery.videos} />
+  <div class="video-results" class:loading={discovery.loading}>
+    {#if discovery.loading}<LoadingIndicator />{/if}
+    <DiscoveryResults {discovery} />
   </div>
-  {#if discovery.hasMore}<div class="mt-6 flex justify-center">
-      <Button
-        variant="outline"
-        disabled={discovery.loading || discovery.loadingMore}
-        onclick={() => discovery.load(discovery.query, true)}
-      >
-        {discovery.loadingMore ? "Loading…" : "Load more"}
-      </Button>
-    </div>{/if}
 </section>
 
 <VideoLinkDialog bind:open={linkOpen} />

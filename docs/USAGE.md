@@ -9,8 +9,12 @@ Open Library takes you to your imported media.
 The search field in the header searches YouTube. With an API key configured,
 Home discovers uploads from the channels managed in Explore. Refresh reloads
 the feed, keeps the newest upload first and shuffles the remaining subscribed
-uploads, matching Qt's discovery mix. Load more appends another page without
-reordering existing cards. Search results keep YouTube's order.
+uploads, matching Qt's discovery mix. Scrolling near the bottom automatically
+loads another page without reordering existing cards. While more pages are
+available, incomplete rows are buffered until they can fill the grid's current
+column count. The final page shows all remaining videos, including a short last
+row. Failed page loads pause automatic loading and offer Retry.
+Search results keep YouTube's order.
 Paste YouTube link opens an embeddable
 video without an API key. YouTube videos open in Watch.
 

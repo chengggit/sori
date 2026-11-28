@@ -125,6 +125,11 @@ Discovery deduplicates them, pins the newest upload and shuffles the tail, as Qt
 `showFeed` did. This is presentation ordering in `lib/youtube/feed.ts`; search and
 appended pages preserve their returned order, and existing cards never reshuffle
 during pagination.
+Home's `DiscoveryResults` triggers pagination near the scroll container's end,
+with one request at a time and no automatic retry after failure. It buffers a
+partial row for the actual responsive column count without discarding videos;
+exhaustion or a request error reveals the remainder. Loading additional pages
+uses inline footer feedback instead of the initial/refresh overlay.
 
 ## Viewing history
 
