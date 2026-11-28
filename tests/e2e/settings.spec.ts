@@ -204,15 +204,22 @@ test("Embedded dictionaries can be disabled/re-enabled, reordered and custom URL
 }) => {
   await seed(page);
   await category(page, "Dictionaries").click();
+  const stored = () =>
+    page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem("sori-embeds")!) as {
+          enabled: string[];
+          order: string[];
+        },
+    );
   await page.getByRole("checkbox", { name: "Naver", exact: true }).uncheck();
   await expect(page.getByRole("checkbox", { name: "Naver", exact: true })).not.toBeChecked();
+  expect((await stored()).order).toEqual(["naver-ko", "krdict", "papago"]);
+  expect((await stored()).enabled).toEqual(["krdict", "papago"]);
   await page.getByRole("checkbox", { name: "Naver", exact: true }).check();
-  await page.getByRole("button", { name: "Move Naver up", exact: true }).click();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sori-embeds")!).enabled)).toEqual([
-    "krdict",
-    "naver-ko",
-    "papago",
-  ]);
+  await page.getByRole("button", { name: "Reorder Naver", exact: true }).focus();
+  await page.keyboard.press("ArrowDown");
+  expect((await stored()).enabled).toEqual(["krdict", "naver-ko", "papago"]);
   const name = page.getByLabel("Dictionary name", { exact: true });
   const url = page.getByLabel("Custom lookup URL", { exact: true });
   await name.fill("Example");
@@ -231,6 +238,39 @@ test("Embedded dictionaries can be disabled/re-enabled, reordered and custom URL
   await expect(page.getByRole("checkbox", { name: "Example", exact: true })).toBeChecked();
   await page.getByRole("button", { name: "Remove Example", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: "Example", exact: true })).toHaveCount(0);
+});
+
+test("Embedded tabs show a raised drag preview and slide only the replaced row", async ({ page }) => {
+  await seed(page);
+  await category(page, "Dictionaries").click();
+  const handle = page.getByRole("button", { name: "Reorder Naver", exact: true });
+  const box = (await handle.boundingBox())!;
+  const rows = page.locator('[data-testid="embed-settings"] .embed-list li:not(.drag-placeholder)');
+  const first = (await rows.nth(0).boundingBox())!,
+    second = (await rows.nth(1).boundingBox())!,
+    third = (await rows.nth(2).boundingBox())!;
+  const step = second.y - first.y;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + step * 2, { steps: 8 });
+  await expect(page.locator('[data-testid="embed-settings"] .is-dragging')).toHaveCount(1);
+  const placeholder = page.locator('[data-testid="embed-settings"] .drag-placeholder');
+  await expect(placeholder).toHaveCount(1);
+  await page.waitForTimeout(200);
+  expect(await placeholder.evaluate((node) => (node as HTMLElement).style.transform)).toBe(
+    "translateY(0px)",
+  );
+  expect(await rows.nth(1).evaluate((node) => (node as HTMLElement).style.transform)).toBe("");
+  expect((await rows.nth(1).boundingBox())!.y).toBe(second.y);
+  expect(await rows.nth(2).evaluate((node) => (node as HTMLElement).style.transform)).toContain(
+    "translateY(-",
+  );
+  expect((await rows.nth(2).boundingBox())!.y).toBe(third.y - step);
+  await page.mouse.up();
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("sori-embeds")!).enabled))
+    .toEqual(["krdict", "papago", "naver-ko"]);
+  await expect(page.locator('[data-testid="embed-settings"] .drag-placeholder')).toHaveCount(0);
 });
 
 test("Settings load failures stay separate from offline preferences and recover per section", async ({

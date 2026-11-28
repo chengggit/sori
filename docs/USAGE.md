@@ -160,9 +160,10 @@ leaving it removes the saved key; removing the KRDict key also returns analysis
 to Wiktionary, and removing the YouTube key restores the environment fallback,
 if configured. Failed saves keep the entered text for retry.
 
-Embedded tabs can be disabled and re-enabled. Drag enabled tabs or use their
-up/down arrows to change their order. Custom dictionaries need a name and an
-HTTPS URL without a username or password; use `{word}` for the selected word.
+Embedded tabs can be disabled and re-enabled. Turning a tab off keeps its place
+in the list. Drag enabled tabs, or focus the grip and press Up/Down, to change
+their order. Custom dictionaries need a name and an HTTPS URL without a
+username or password; use `{word}` for the selected word.
 
 ## Offline behavior
 

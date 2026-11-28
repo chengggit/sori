@@ -13,6 +13,8 @@
   import { Popover } from "bits-ui";
   import { onMount, onDestroy, untrack } from "svelte";
   import { Button } from "$lib/components/ui/button";
+  import { Checkbox } from "$lib/components/ui/checkbox";
+  import { Select } from "$lib/components/ui/select";
   import AnalysisSidebar from "$lib/analysis/AnalysisSidebar.svelte";
   import CaptionDefinition from "$lib/video/CaptionDefinition.svelte";
   import TimedTranscript from "$lib/video/TimedTranscript.svelte";
@@ -390,33 +392,35 @@
                 sideOffset={12}
                 class="track-menu"
                 data-testid="track-menu"
+                onInteractOutside={(event) => {
+                  const detail = (
+                    event as unknown as CustomEvent<{
+                      originalEvent?: { target?: EventTarget | null };
+                    }>
+                  ).detail;
+                  const target = (detail?.originalEvent?.target ?? event.target) as Element | null;
+                  if (target?.closest?.(".sori-select-content")) event.preventDefault();
+                }}
               >
-                <label>
-                  Primary subtitle<select
-                    aria-label="Primary subtitle track"
+                <div class="track-field">
+                  <span>Primary subtitle</span>
+                  <Select
+                    label="Primary subtitle track"
                     value={session.primary}
-                    onchange={(event) => void session.selectTrack("primary", event.currentTarget.value)}
-                  >
-                    {#each session.options as option (option.value)}<option value={option.value}>
-                        {option.label}
-                      </option>{/each}
-                  </select>
-                </label>
-                <label>
-                  Secondary subtitle<select
-                    aria-label="Secondary subtitle track"
+                    options={session.options}
+                    onValueChange={(value) => void session.selectTrack("primary", value)}
+                  />
+                </div>
+                <div class="track-field">
+                  <span>Secondary subtitle</span>
+                  <Select
+                    label="Secondary subtitle track"
                     value={session.secondary}
-                    onchange={(event) =>
-                      void session.selectTrack("secondary", event.currentTarget.value)}
-                  >
-                    {#each session.options as option (option.value)}<option value={option.value}>
-                        {option.label}
-                      </option>{/each}
-                  </select>
-                </label>
-                <label class="check">
-                  <input type="checkbox" bind:checked={captionsVisible} /> Show subtitles
-                </label>
+                    options={session.options}
+                    onValueChange={(value) => void session.selectTrack("secondary", value)}
+                  />
+                </div>
+                <Checkbox label="Show subtitles" bind:checked={captionsVisible} />
                 <Button
                   variant="outline"
                   size="sm"
@@ -767,25 +771,11 @@
     gap: 12px;
     font-size: 13px;
   }
-  :global(.track-menu label:not(.check)) {
+  :global(.track-menu .track-field) {
     display: grid;
     gap: 8px;
     color: var(--muted-foreground);
     font-size: 12px;
-  }
-  :global(.track-menu select) {
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px;
-    color: var(--foreground);
-    background: var(--background);
-    width: 100%;
-    font-size: 13px;
-  }
-  :global(.track-menu .check) {
-    display: flex;
-    gap: 8px;
-    align-items: center;
   }
   :global(.transcript-options) {
     z-index: 35;

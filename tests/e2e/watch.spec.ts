@@ -4,6 +4,11 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+
+const chooseTrack = async (page: Page, label: string, option: string) => {
+  await page.getByRole("combobox", { name: label, exact: true }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+};
 const require = createRequire(import.meta.url);
 const videoDirectory = mkdtempSync(join(tmpdir(), "sori-watch-browser-"));
 let media: Buffer;
@@ -175,9 +180,9 @@ test("Qt Watch column, overlay controls, tracks, captions, seek and progress", a
   await expect(page.getByTestId("primary-caption")).toContainText("학교");
   await expect(page.getByTestId("secondary-caption")).toHaveText("We went to school.");
   await page.getByRole("button", { name: "Subtitle and audio settings" }).click();
-  await page.getByLabel("Primary subtitle track").selectOption("off");
+  await chooseTrack(page, "Primary subtitle track", "Off");
   await expect(page.getByTestId("primary-caption")).toHaveCount(0);
-  await page.getByLabel("Primary subtitle track").selectOption("index:1");
+  await chooseTrack(page, "Primary subtitle track", "1 · Korean");
   await expect(page.getByTestId("primary-caption")).toBeVisible();
   await page.getByLabel("Show subtitles").uncheck();
   await expect(page.getByTestId("primary-caption")).toHaveCount(0);
@@ -234,12 +239,14 @@ test("attached subtitles persist; superseded subtitle extraction cannot restore 
 }) => {
   await seed(page);
   await page.getByRole("button", { name: "Subtitle and audio settings" }).click();
-  await page.getByLabel("Primary subtitle track").selectOption("index:3");
-  await page.getByLabel("Primary subtitle track").selectOption("off");
+  await chooseTrack(page, "Primary subtitle track", "3 · Alternative");
+  await chooseTrack(page, "Primary subtitle track", "Off");
   await page.waitForTimeout(350);
   await expect(page.getByTestId("primary-caption")).toHaveCount(0);
   await page.getByTestId("attach-subtitles").click();
-  await expect(page.getByLabel("Primary subtitle track")).toHaveValue("attached");
+  await expect(page.getByRole("combobox", { name: "Primary subtitle track" })).toHaveText(
+    "captions.srt",
+  );
   expect(
     await page.evaluate(() =>
       (window as any).watchCalls.some(

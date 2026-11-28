@@ -3,11 +3,14 @@ import { embeddedProviders, validCustomEmbed } from "./embedded";
 
 export type EmbedSettings = {
   enabled: string[];
+  /** Every row in display order, including disabled ones. */
+  order: string[];
   custom: { id: string; label: string; url: string }[];
 };
 
 export const embedSettings = writable<EmbedSettings>({
   enabled: ["naver-ko", "krdict", "papago"],
+  order: ["naver-ko", "krdict", "papago"],
   custom: [],
 });
 
@@ -45,13 +48,27 @@ export function loadEmbedSettings() {
         });
         if (enabled.includes("custom")) enabled.push("custom-legacy");
       }
+      const allowed = (id: unknown): id is string =>
+        typeof id === "string" &&
+        (embeddedProviders.some((entry) => entry.value === id) ||
+          custom.some((entry) => entry.id === id));
+      const savedOrder: unknown[] = Array.isArray(saved.order)
+        ? saved.order.map((id: unknown) =>
+            id === "naver" ? "naver-ko" : id === "custom" ? "custom-legacy" : id,
+          )
+        : [];
+      const order = [
+        ...new Set([
+          ...savedOrder,
+          ...enabled,
+          ...embeddedProviders.map((entry) => entry.value),
+          ...custom.map((entry) => entry.id),
+        ]),
+      ].filter(allowed);
+      const selected = new Set([...new Set(enabled)].filter(allowed));
       embedSettings.set({
-        enabled: [...new Set(enabled)].filter(
-          (id): id is string =>
-            typeof id === "string" &&
-            (embeddedProviders.some((entry) => entry.value === id) ||
-              custom.some((entry) => entry.id === id)),
-        ),
+        enabled: order.filter((id) => selected.has(id)),
+        order,
         custom,
       });
     }

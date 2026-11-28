@@ -91,13 +91,17 @@
         );
   }
   function reorder(from: string, to: string) {
-    const enabled = [...$embedSettings.enabled];
-    const start = enabled.indexOf(from),
-      end = enabled.indexOf(to);
+    const order = [...$embedSettings.order];
+    const start = order.indexOf(from),
+      end = order.indexOf(to);
     if (start < 0 || end < 0 || start === end) return;
-    enabled.splice(start, 1);
-    enabled.splice(end, 0, from);
-    embedSettings.update((value) => ({ ...value, enabled }));
+    order.splice(start, 1);
+    order.splice(end, 0, from);
+    embedSettings.update((value) => ({
+      ...value,
+      order,
+      enabled: order.filter((entry) => value.enabled.includes(entry)),
+    }));
     dragged = null;
   }
   async function tabKey(event: KeyboardEvent, id: string) {
