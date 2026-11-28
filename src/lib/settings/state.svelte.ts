@@ -12,6 +12,8 @@ export class SettingsModel {
   provider = $state<DictionaryProvider>("wiktionary");
   krdictKey = $state("");
   youtubeKey = $state("");
+  savedKrdictKey = $state("");
+  savedYoutubeKey = $state("");
   hasKrdictKey = $state(false);
   hasYoutubeKey = $state(false);
   hasYoutubeSavedKey = $state(false);
@@ -32,6 +34,8 @@ export class SettingsModel {
       this.dictionary.ready = true;
       this.provider = reply.data.provider;
       this.hasKrdictKey = reply.data.hasKey;
+      this.savedKrdictKey = reply.data.key ?? "";
+      this.krdictKey = this.savedKrdictKey;
     }
   }
   async loadYoutube() {
@@ -44,6 +48,8 @@ export class SettingsModel {
       this.youtube.ready = true;
       this.hasYoutubeKey = reply.data.hasKey;
       this.hasYoutubeSavedKey = reply.data.saved;
+      this.savedYoutubeKey = reply.data.key ?? "";
+      this.youtubeKey = this.savedYoutubeKey;
     }
   }
   private async mutate(
@@ -60,10 +66,8 @@ export class SettingsModel {
     if (!reply.ok) state.error = reply.error;
     else {
       if (section === "dictionary") {
-        this.krdictKey = "";
         await this.loadDictionary();
       } else {
-        this.youtubeKey = "";
         await this.loadYoutube();
       }
       if (!this.active) return;
@@ -74,22 +78,31 @@ export class SettingsModel {
   chooseProvider(provider: DictionaryProvider) {
     return this.mutate("dictionary", () => selectDictionary(provider), "Analysis dictionary updated.");
   }
-  saveKrdict() {
+  commitKrdict(selectAfterSave = false) {
+    const key = this.krdictKey.trim();
+    if (key === this.savedKrdictKey) return Promise.resolve();
+    return key ? this.saveKrdict(key, selectAfterSave) : this.removeKrdict();
+  }
+  private saveKrdict(key: string, selectAfterSave: boolean) {
     return this.mutate(
       "dictionary",
-      () => saveDictionaryKey(this.krdictKey.trim()),
-      "KRDict API key saved.",
+      async () => {
+        const saved = await saveDictionaryKey(key);
+        return saved.ok && selectAfterSave ? selectDictionary("krdict") : saved;
+      },
+      selectAfterSave ? "KRDict key saved. Analysis dictionary updated." : "KRDict API key saved.",
     );
   }
   removeKrdict() {
     return this.mutate("dictionary", removeDictionaryKey, "KRDict key removed.");
   }
-  saveYoutube() {
-    return this.mutate(
-      "youtube",
-      () => saveYouTubeKey(this.youtubeKey.trim()),
-      "YouTube API key saved.",
-    );
+  commitYoutube() {
+    const key = this.youtubeKey.trim();
+    if (key === this.savedYoutubeKey) return Promise.resolve();
+    return key ? this.saveYoutube(key) : this.removeYoutube();
+  }
+  private saveYoutube(key: string) {
+    return this.mutate("youtube", () => saveYouTubeKey(key), "YouTube API key saved.");
   }
   removeYoutube() {
     return this.mutate("youtube", removeYouTubeKey, "Saved YouTube key removed.");

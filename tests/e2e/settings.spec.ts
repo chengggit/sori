@@ -12,7 +12,7 @@ async function seed(page: Page, route = "/#/settings", failing = false) {
   await page.addInitScript(
     ({ failing }) => {
       const host = window as any;
-      host.settingsCore = { provider: "wiktionary", krdict: false, youtube: false, environment: true };
+      host.settingsCore = { provider: "wiktionary", krdict: "", youtube: "", environment: true };
       host.settingsFail = failing;
       host.settingsMutationFail = false;
       host.settingsSlow = false;
@@ -33,9 +33,13 @@ async function seed(page: Page, route = "/#/settings", failing = false) {
           if (["dictionary:settings", "youtube:settings"].includes(name) && host.settingsFail)
             return fail("Could not read connection settings.");
           if (name === "dictionary:settings")
-            return ok({ provider: state.provider, hasKey: state.krdict });
+            return ok({ provider: state.provider, hasKey: !!state.krdict, key: state.krdict || null });
           if (name === "youtube:settings")
-            return ok({ hasKey: state.youtube || state.environment, saved: state.youtube });
+            return ok({
+              hasKey: !!state.youtube || state.environment,
+              saved: !!state.youtube,
+              key: state.youtube || null,
+            });
           if (/^(dictionary|youtube):(saveKey|removeKey|select)$/.test(name)) {
             if (host.settingsSlow) await new Promise((resolve) => setTimeout(resolve, 500));
             if (host.settingsMutationFail) return fail("Could not save connection settings.");
@@ -47,14 +51,14 @@ async function seed(page: Page, route = "/#/settings", failing = false) {
             if (name === "dictionary:saveKey") {
               if (!/^[a-f0-9]{32}$/i.test(input.key))
                 return fail("KRDict keys must contain 32 hexadecimal characters.");
-              state.krdict = true;
+              state.krdict = input.key;
             }
             if (name === "dictionary:removeKey") {
-              state.krdict = false;
+              state.krdict = "";
               state.provider = "wiktionary";
             }
-            if (name === "youtube:saveKey") state.youtube = true;
-            if (name === "youtube:removeKey") state.youtube = false;
+            if (name === "youtube:saveKey") state.youtube = input.key;
+            if (name === "youtube:removeKey") state.youtube = "";
             setTimeout(() => listeners.forEach((fn) => fn({ name: "settings-changed" })), 20);
             return ok();
           }
@@ -90,7 +94,10 @@ test("Sidebar Settings opens a dismissible sheet over the current page and resto
   await expect(page).toHaveURL(/#\/library$/);
   await expect(dialog.getByTestId("appearance-settings")).toBeVisible();
   await category(page, "Connections").click();
-  await expect(dialog.getByTestId("youtube-key-state")).toHaveText("Using the environment API key.");
+  await expect(dialog.getByLabel("YouTube API key", { exact: true })).toHaveAttribute(
+    "placeholder",
+    "Using the environment API key",
+  );
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId("nav-settings")).toBeFocused();
@@ -113,33 +120,45 @@ test("KRDict selection, validation, replacement and removal show canonical state
   await seed(page);
   await category(page, "Dictionaries").click();
   const provider = page.getByRole("combobox", { name: "Analysis provider" });
-  await choose(page, "Analysis provider", "KRDict");
-  await expect(page.getByRole("alert")).toHaveText("Save a KRDict API key first.");
-  await expect(provider).toHaveText("Wiktionary");
   const key = page.getByLabel("KRDict API key", { exact: true });
-  await key.fill("bad");
-  await page.getByRole("button", { name: "Save KRDict key", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("32 hexadecimal");
-  await expect(key).toHaveValue("bad");
-  await key.fill("0123456789abcdef0123456789abcdef");
-  await page.getByRole("button", { name: "Save KRDict key", exact: true }).click();
-  await expect(key).toHaveValue("");
-  await expect(page.getByText("KRDict key saved locally.", { exact: true })).toBeVisible();
+  const saved = "0123456789abcdef0123456789abcdef";
+  await expect(key).toHaveCount(0);
   await choose(page, "Analysis provider", "KRDict");
   await expect(provider).toHaveText("KRDict");
-  await expect(key).toHaveAttribute("placeholder", "Enter a replacement API key");
+  await expect(key).toBeVisible();
+  await expect(key).toHaveAttribute("type", "password");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await key.fill("bad");
+  await key.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("32 hexadecimal");
+  await expect(key).toHaveValue("bad");
+  await key.fill(saved);
+  await key.press("Enter");
+  await expect(key).toHaveValue(saved);
+  await expect(
+    page.getByText("KRDict key saved. Analysis dictionary updated.", { exact: true }),
+  ).toBeVisible();
+  await expect(provider).toHaveText("KRDict");
+  const replacement = "fedcba9876543210fedcba9876543210";
+  await key.fill(replacement);
+  await key.press("Enter");
+  await expect(key).toHaveValue(replacement);
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await page.evaluate(() => {
     (window as any).settingsMutationFail = true;
   });
-  await page.getByRole("button", { name: "Remove KRDict key", exact: true }).click();
+  await key.fill("");
+  await key.press("Enter");
   await expect(page.getByRole("alert")).toContainText("Could not save");
   await expect(provider).toHaveText("KRDict");
+  await expect(key).toHaveValue("");
   await page.evaluate(() => {
     (window as any).settingsMutationFail = false;
   });
-  await page.getByRole("button", { name: "Remove KRDict key", exact: true }).click();
+  await key.press("Enter");
   await expect(provider).toHaveText("Wiktionary");
-  await expect(page.getByText("No KRDict key saved.", { exact: true })).toBeVisible();
+  await expect(key).toHaveCount(0);
+  await expect(page.getByText("KRDict key removed.", { exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -149,31 +168,35 @@ test("YouTube keys retain failed drafts, support replacement and restore the env
   await seed(page, "/#/library");
   await page.getByTestId("nav-settings").click();
   await category(page, "Connections").click();
-  await expect(page.getByTestId("youtube-key-state")).toHaveText("Using the environment API key.");
   const key = page.getByLabel("YouTube API key", { exact: true });
+  await expect(key).toHaveAttribute("placeholder", "Using the environment API key");
+  await expect(key).toHaveAttribute("type", "password");
   await key.fill("fake-youtube-key");
   await page.evaluate(() => {
     (window as any).settingsMutationFail = true;
   });
-  await page.getByRole("button", { name: "Save YouTube key", exact: true }).click();
+  await key.press("Enter");
   await expect(page.getByRole("alert")).toContainText("Could not save");
   await expect(key).toHaveValue("fake-youtube-key");
   await page.evaluate(() => {
     (window as any).settingsMutationFail = false;
     (window as any).settingsSlow = true;
   });
-  await page.getByRole("button", { name: "Save YouTube key", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Save YouTube key", exact: true })).toBeDisabled();
+  await key.press("Enter");
+  await expect(key).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
-  await expect(page.getByTestId("youtube-key-state")).toHaveText("API key saved locally.");
-  await expect(key).toHaveValue("");
+  await expect(key).toBeEnabled();
+  await expect(key).toHaveValue("fake-youtube-key");
+  await expect(page.getByText("YouTube API key saved.", { exact: true })).toBeVisible();
   await key.fill("replacement-key");
-  await page.getByRole("button", { name: "Save YouTube key", exact: true }).click();
+  await key.press("Enter");
+  await expect(key).toHaveValue("replacement-key");
+  await key.fill("");
+  await key.press("Enter");
   await expect(key).toHaveValue("");
-  await page.getByRole("button", { name: "Remove YouTube key", exact: true }).click();
-  await expect(page.getByTestId("youtube-key-state")).toHaveText("Using the environment API key.");
-  await expect(page.getByRole("button", { name: "Remove YouTube key", exact: true })).toHaveCount(0);
+  await expect(key).toHaveAttribute("placeholder", "Using the environment API key");
+  await expect(page.getByText("Saved YouTube key removed.", { exact: true })).toBeVisible();
 });
 
 test("Embedded dictionaries can be disabled/re-enabled, reordered and custom URLs validated", async ({
@@ -190,21 +213,24 @@ test("Embedded dictionaries can be disabled/re-enabled, reordered and custom URL
     "naver-ko",
     "papago",
   ]);
+  const name = page.getByLabel("Dictionary name", { exact: true });
   const url = page.getByLabel("Custom lookup URL", { exact: true });
+  await name.fill("Example");
   await url.fill("http://example.com/?q={word}");
   await page.getByRole("button", { name: "Add tab", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("HTTPS address");
   await url.fill("https://example.com/?q={word}");
   await page.getByRole("button", { name: "Add tab", exact: true }).click();
-  await expect(page.getByRole("checkbox", { name: "example.com", exact: true })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Example", exact: true })).toBeChecked();
+  await name.fill("Duplicate");
   await url.fill("https://example.com/?q={word}");
   await page.getByRole("button", { name: "Add tab", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("That dictionary is already listed.");
   await page.reload();
   await category(page, "Dictionaries").click();
-  await expect(page.getByRole("checkbox", { name: "example.com", exact: true })).toBeChecked();
-  await page.getByRole("button", { name: "Remove example.com", exact: true }).click();
-  await expect(page.getByRole("checkbox", { name: "example.com", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Example", exact: true })).toBeChecked();
+  await page.getByRole("button", { name: "Remove Example", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "Example", exact: true })).toHaveCount(0);
 });
 
 test("Settings load failures stay separate from offline preferences and recover per section", async ({
@@ -215,16 +241,22 @@ test("Settings load failures stay separate from offline preferences and recover 
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await category(page, "Dictionaries").click();
   await expect(page.getByRole("alert")).toHaveText("Could not read connection settings.");
-  await expect(page.getByLabel("KRDict API key", { exact: true })).toBeDisabled();
+  const provider = page.getByRole("combobox", { name: "Analysis provider" });
+  await expect(provider).toBeDisabled();
   await page.evaluate(() => {
     (window as any).settingsFail = false;
   });
   await page.getByRole("button", { name: "Retry dictionary settings" }).click();
+  await expect(provider).toBeEnabled();
+  await choose(page, "Analysis provider", "KRDict");
   await expect(page.getByLabel("KRDict API key", { exact: true })).toBeEnabled();
   await category(page, "Connections").click();
   await expect(page.getByRole("alert")).toHaveText("Could not read connection settings.");
   await page.getByRole("button", { name: "Retry YouTube settings" }).click();
-  await expect(page.getByTestId("youtube-key-state")).toHaveText("Using the environment API key.");
+  await expect(page.getByLabel("YouTube API key", { exact: true })).toHaveAttribute(
+    "placeholder",
+    "Using the environment API key",
+  );
 });
 
 test("Mobile drawer hands Settings focus to the sheet without navigating or losing controls", async ({
@@ -282,21 +314,23 @@ test("YouTube key changes refresh the page beneath Settings without navigation",
   await expect(search).toBeEnabled();
   await page.getByTestId("nav-settings").click();
   await category(page, "Connections").click();
-  await page.getByLabel("YouTube API key", { exact: true }).fill("fake-key");
-  await page.getByRole("button", { name: "Save YouTube key", exact: true }).click();
-  await expect(page.getByTestId("youtube-key-state")).toHaveText("API key saved locally.");
+  const key = page.getByLabel("YouTube API key", { exact: true });
+  await key.fill("fake-key");
+  await key.press("Enter");
+  await expect(page.getByText("YouTube API key saved.", { exact: true })).toBeVisible();
   await page.evaluate(() => {
     (window as any).settingsCore.environment = false;
   });
-  await page.getByRole("button", { name: "Remove YouTube key", exact: true }).click();
-  await expect(page.getByTestId("youtube-key-state")).toHaveText("No YouTube API key configured.");
+  await key.fill("");
+  await key.press("Enter");
+  await expect(key).toHaveAttribute("placeholder", "Paste your YouTube Data API key");
   await page.keyboard.press("Escape");
   await expect(search).toBeDisabled();
   await page.getByTestId("nav-settings").click();
   await category(page, "Connections").click();
-  await page.getByLabel("YouTube API key", { exact: true }).fill("fake-key");
-  await page.getByRole("button", { name: "Save YouTube key", exact: true }).click();
-  await expect(page.getByTestId("youtube-key-state")).toHaveText("API key saved locally.");
+  await key.fill("fake-key");
+  await key.press("Enter");
+  await expect(page.getByText("YouTube API key saved.", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(search).toBeEnabled();
   await expect(page).toHaveURL(/#\/explore$/);

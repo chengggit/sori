@@ -115,12 +115,14 @@ refuses embedding, use Open in browser. Sources lists the loaded definition link
 
 ## Dictionaries
 
-Choose the analysis dictionary in Settings. Wiktionary doesn't need an API key.
-KRDict requires an API key and falls back to Wiktionary when no definitions are
-found. Saved meanings remain available offline; live lookups need internet.
+Choose the analysis dictionary in Settings. Wiktionary is the default and
+doesn't need an API key. Selecting KRDict reveals its key field; saving a key
+switches analysis to KRDict, which falls back to Wiktionary when no definitions
+are found. Saved meanings remain available offline; live lookups need internet.
 
-Embedded lookup tabs (Naver, Papago and custom HTTPS templates) are separate
-from the analysis provider. Enable, drag-reorder, or remove them in Settings.
+Embedded lookup tabs (Naver, Papago and named custom HTTPS templates) are
+separate from the analysis provider. Enable, drag-reorder, or remove them in
+Settings.
 
 ## YouTube
 
@@ -152,15 +154,15 @@ tabs, or **Connections** for YouTube. Escape or the close button returns to your
 page. The direct `#/settings` route offers the same controls. Ctrl/Cmd + Shift +
 Plus / Minus zooms the application, and 0 resets it.
 
-Keys can be replaced without removing them first. Removing the KRDict key returns
-analysis to Wiktionary. YouTube distinguishes a locally saved key from an
-environment key; removing the saved key restores the environment fallback, if
-configured. Failed saves keep the entered text for retry. Draft keys are cleared
-when Settings closes; saved keys are never filled back into the inputs.
+Keys save when you press Enter or leave their field. Saved keys appear masked in
+the field, so you can edit or replace them directly. Clearing a key field and
+leaving it removes the saved key; removing the KRDict key also returns analysis
+to Wiktionary, and removing the YouTube key restores the environment fallback,
+if configured. Failed saves keep the entered text for retry.
 
 Embedded tabs can be disabled and re-enabled. Drag enabled tabs or use their
-up/down arrows to change their order. Custom dictionary URLs must use HTTPS
-without a username or password; use `{word}` for the selected word.
+up/down arrows to change their order. Custom dictionaries need a name and an
+HTTPS URL without a username or password; use `{word}` for the selected word.
 
 ## Offline behavior
 

@@ -67,7 +67,7 @@
       embeddedProviders.find((entry) => entry.value === id)?.label ??
       (() => {
         const custom = $embedSettings.custom.find((entry) => entry.id === id);
-        return custom ? new URL(custom.url).hostname : id;
+        return custom?.label || (custom ? new URL(custom.url).hostname : id);
       })()
     );
   }

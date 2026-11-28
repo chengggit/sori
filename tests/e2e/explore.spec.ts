@@ -180,7 +180,7 @@ test("new searches discard stale responses, and errors and empty results stay di
   await expect(page.locator(".video-card")).toHaveCount(16);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await search(page, "empty");
-  await expect(page.getByRole("status")).toHaveText("No videos found.");
+  await expect(page.getByRole("status").filter({ hasText: "No videos found." })).toBeVisible();
   await expect(page.locator(".video-card")).toHaveCount(0);
 });
 
@@ -246,7 +246,7 @@ test("empty subscriptions offer a real action and missing keys still allow paste
 }) => {
   await seed(page, true, false);
   await page.getByRole("button", { name: "Your feed", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Subscribe to channels");
+  await expect(page.getByRole("status").filter({ hasText: "Subscribe to channels" })).toBeVisible();
   await page.getByRole("button", { name: "Add a channel", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("No subscriptions yet.");
 });

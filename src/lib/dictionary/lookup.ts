@@ -12,7 +12,11 @@ export type DictionaryDefinition = {
   note?: string | null;
 };
 
-export type DictionarySettings = { provider: DictionaryProvider; hasKey: boolean };
+export type DictionarySettings = {
+  provider: DictionaryProvider;
+  hasKey: boolean;
+  key: string | null;
+};
 
 export function lookupWord(term: string, provider: DictionaryProvider) {
   return platform.invoke<DictionaryDefinition[]>("dictionary:lookup", { term, provider });

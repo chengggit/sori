@@ -280,7 +280,7 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
         })()),
         "dictionary:settings" => bridge::reply((|| {
             let (key, provider) = krdict::read_settings(&library()?.connection()?)?;
-            Ok(json!({ "provider": provider, "hasKey": key.is_some() }))
+            Ok(json!({ "provider": provider, "hasKey": key.is_some(), "key": key }))
         })()),
         "dictionary:saveKey" => bridge::reply((|| {
             let key = text(payload, "key")?;
@@ -369,6 +369,7 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
         "youtube:settings" => bridge::reply(Ok(json!({
             "hasKey": youtube::has_api_key(),
             "saved": youtube::has_saved_api_key(),
+            "key": youtube::saved_api_key(),
         }))),
         "youtube:saveKey" => bridge::reply((|| {
             let key = text(payload, "key")?;

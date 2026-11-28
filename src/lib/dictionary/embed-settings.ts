@@ -3,7 +3,7 @@ import { embeddedProviders, validCustomEmbed } from "./embedded";
 
 export type EmbedSettings = {
   enabled: string[];
-  custom: { id: string; url: string }[];
+  custom: { id: string; label: string; url: string }[];
 };
 
 export const embedSettings = writable<EmbedSettings>({
@@ -18,7 +18,7 @@ export function loadEmbedSettings() {
       const enabled = saved.enabled.map((provider: unknown) =>
         provider === "naver" ? "naver-ko" : provider,
       );
-      const custom: { id: string; url: string }[] = [];
+      const custom: { id: string; label: string; url: string }[] = [];
       for (const item of Array.isArray(saved.custom) ? saved.custom : []) {
         if (
           typeof item?.id === "string" &&
@@ -27,11 +27,22 @@ export function loadEmbedSettings() {
           validCustomEmbed(item.url) &&
           !custom.some((entry) => entry.id === item.id)
         ) {
-          custom.push({ id: item.id, url: item.url });
+          custom.push({
+            id: item.id,
+            label:
+              typeof item.label === "string" && item.label.trim()
+                ? item.label.trim()
+                : new URL(item.url.replaceAll("{word}", "test")).hostname,
+            url: item.url,
+          });
         }
       }
       if (typeof saved.customUrl === "string" && validCustomEmbed(saved.customUrl)) {
-        custom.push({ id: "custom-legacy", url: saved.customUrl });
+        custom.push({
+          id: "custom-legacy",
+          label: new URL(saved.customUrl.replaceAll("{word}", "test")).hostname,
+          url: saved.customUrl,
+        });
         if (enabled.includes("custom")) enabled.push("custom-legacy");
       }
       embedSettings.set({

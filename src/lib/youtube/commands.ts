@@ -19,7 +19,7 @@ export type Subscription = {
   uploadsPlaylistId: string;
 };
 
-export type YouTubeSettings = { hasKey: boolean; saved: boolean };
+export type YouTubeSettings = { hasKey: boolean; saved: boolean; key: string | null };
 
 export function fetchMetadata(id: string) {
   return platform.invoke<{ title: string; channel: string }>("youtube:metadata", { id });
