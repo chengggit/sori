@@ -102,6 +102,22 @@ test("library renders portrait covers, video progress and searches display and o
   await expect(page.getByRole("status")).toContainText("No matching items");
 });
 
+test("library titles and text editor use Inter with a Korean fallback", async ({ page }) => {
+  await seed(page);
+  await page.goto("/#/library");
+  const titles = page.locator(".media-card h3");
+  await expect(titles.first()).toHaveCSS("font-family", 'Inter, "Noto Sans KR", sans-serif');
+  for (const title of await titles.all()) {
+    await expect(title).toHaveCSS("font-size", "14px");
+    await expect(title).toHaveCSS("font-weight", "500");
+  }
+  await page.getByTestId("import-text").click();
+  await expect(page.getByLabel("Text", { exact: true })).toHaveCSS(
+    "font-family",
+    'Inter, "Noto Sans KR", sans-serif',
+  );
+});
+
 test("paste, edit, save errors, cancel and delete work through item menus", async ({ page }) => {
   await seed(page);
   await page.goto("/#/library");

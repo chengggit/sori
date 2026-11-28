@@ -195,10 +195,10 @@
   }
   h3 {
     margin-top: 8px;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 500;
     line-height: 1.5;
-    font-family: var(--font-korean);
+    font-family: var(--font-mixed);
     word-break: keep-all;
     overflow-wrap: anywhere;
     display: -webkit-box;
@@ -206,9 +206,6 @@
     line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-  }
-  .media-card:not(.video) h3 {
-    font-size: 14px;
   }
   .metadata {
     margin-top: 4px;

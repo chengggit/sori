@@ -49,6 +49,8 @@
   --page-padding: 28px;
   --font-ui: Inter, system-ui, sans-serif;
   --font-korean: "Noto Sans KR", Inter, sans-serif;
+  /* Mixed text: Inter for Latin, Noto Sans KR for Korean glyphs it lacks. */
+  --font-mixed: Inter, "Noto Sans KR", sans-serif;
 }
 
 :root.dark {
