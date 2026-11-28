@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MediaTitle from "$lib/components/media/MediaTitle.svelte";
   import { Film } from "@lucide/svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import type { YouTubeVideo } from "./commands";
@@ -23,7 +24,7 @@
     </MediaHover>
   </div>
   <h3 class="mt-2 line-clamp-2 text-sm font-medium" title={video.title} lang="ko">
-    {video.title.normalize("NFC")}
+    <MediaTitle text={video.title} />
   </h3>
   <p class="mt-1 truncate text-xs text-muted-foreground">{video.channel.normalize("NFC")}</p>
 </a>

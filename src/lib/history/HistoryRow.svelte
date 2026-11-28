@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MediaTitle from "$lib/components/media/MediaTitle.svelte";
   import { onMount } from "svelte";
   import { Film } from "@lucide/svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
@@ -81,7 +82,7 @@
       </span>{/if}
   </div>
   <div class="details">
-    <h2 {title} lang="ko">{title}</h2>
+    <h2 {title} lang="ko"><MediaTitle text={title} /></h2>
     {#if entry.channel}<p class="channel">{normalizeDisplayText(entry.channel)}</p>{/if}
     <p class:sr-only={entry.duration > 0} class="position">
       {entry.seconds > 0
@@ -144,7 +145,7 @@
   h2 {
     font-size: 16px;
     line-height: 22px;
-    font-weight: 600;
+    font-weight: 500;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;

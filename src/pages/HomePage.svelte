@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MediaTitle from "$lib/components/media/MediaTitle.svelte";
   import { onMount } from "svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
@@ -66,7 +67,7 @@
         </MediaHover>
       </div>
       <div class="min-w-0 flex-1 py-3">
-        <h3 class="truncate font-semibold">{recent.displayTitle || recent.title}</h3>
+        <h3 class="truncate font-medium"><MediaTitle text={recent.displayTitle || recent.title} /></h3>
         <p class="mt-1 text-sm text-muted-foreground">
           {recent.youtubeId ? recent.channel || "YouTube" : "Local video"}
         </p>

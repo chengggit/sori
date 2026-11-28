@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MediaTitle from "$lib/components/media/MediaTitle.svelte";
   import {
     ArrowLeft,
     Maximize,
@@ -466,7 +467,9 @@
           testId="watch-analysis"
         />{/if}
     </div>
-    <h1 class="video-title" data-testid="watch-title">{session.title || "Video"}</h1>
+    <h1 class="video-title" data-testid="watch-title">
+      <MediaTitle text={session.title || "Video"} />
+    </h1>
     <section class="transcript-card" aria-label="Transcript">
       <header class="transcript-header">
         <h2>Transcript</h2>
@@ -761,7 +764,7 @@
   }
   .video-title {
     font-size: 20px;
-    font-weight: 600;
+    font-weight: 500;
     margin: 16px 0 20px;
     overflow: hidden;
     text-overflow: ellipsis;
