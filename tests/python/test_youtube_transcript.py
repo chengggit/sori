@@ -21,6 +21,29 @@ class TranscriptHelperTests(unittest.TestCase):
             api.return_value.fetch.assert_called_once_with("dQw4w9WgXcQ", languages=["ko"])
         self.assertEqual(result, {"language": "ko", "cues": [{"start": 1.5, "end": 3.5, "text": "한국어"}]})
 
+    def test_lists_metadata_without_downloading_tracks(self):
+        tracks = [SimpleNamespace(language="Korean", language_code="ko", is_generated=False),
+                  SimpleNamespace(language="Japanese", language_code="ja", is_generated=True)]
+        with patch("youtube_transcript_api.YouTubeTranscriptApi") as api:
+            api.return_value.list.return_value = tracks
+            result = fetch("dQw4w9WgXcQ", "--list")
+            api.return_value.fetch.assert_not_called()
+        self.assertEqual([track["id"] for track in result["tracks"]], ["ko:manual", "ja:auto"])
+        self.assertEqual(result["tracks"][1]["label"], "Japanese (automatic)")
+
+    def test_fetches_the_selected_manual_or_automatic_track(self):
+        for generated in (True, False):
+            with patch("youtube_transcript_api.YouTubeTranscriptApi") as api:
+                tracks = api.return_value.list.return_value
+                find = tracks.find_generated_transcript if generated else tracks.find_manually_created_transcript
+                class Result(list):
+                    language_code = "ja"
+                find.return_value.fetch.return_value = Result([SimpleNamespace(start=0, duration=2, text="こんにちは")])
+                result = fetch("dQw4w9WgXcQ", "ja", generated)
+                find.assert_called_once_with(["ja"])
+                self.assertEqual(result["language"], "ja")
+                self.assertEqual(len(result["cues"]), 1)
+
     def test_errors_are_actionable_without_tracebacks(self):
         for error, phrase in [(TranscriptsDisabled("dQw4w9WgXcQ"), "No transcript"),
                               (RequestBlocked("dQw4w9WgXcQ"), "blocked"),

@@ -10,6 +10,7 @@
     VolumeX,
     Plus,
     MoreVertical,
+    Captions,
   } from "@lucide/svelte";
   import { Popover } from "bits-ui";
   import { onMount, onDestroy, untrack } from "svelte";
@@ -22,6 +23,7 @@
   import TextTranscript from "$lib/video/TextTranscript.svelte";
   import YouTubePlayer from "$lib/video/YouTubePlayer.svelte";
   import TokenPassage from "$lib/reader/TokenPassage.svelte";
+  import { platform } from "../platform";
   import { WatchSession } from "$lib/video/session.svelte";
   import { formatTime } from "$lib/video/time";
   import { activeSubtitleCues, type SubtitleCue } from "$lib/video/subtitles";
@@ -195,18 +197,107 @@
     }
     wake();
   }
+  let stopPointer = () => {};
   onMount(() => {
+    stopPointer = platform.onEvent("player-pointer-activity", (payload) => {
+      if (!youtubeId || !stage) return;
+      const point = (payload as { data?: { x: number; y: number } }).data;
+      const box = stage.getBoundingClientRect();
+      if (
+        point &&
+        point.x >= box.left &&
+        point.x <= box.right &&
+        point.y >= box.top &&
+        point.y <= box.bottom
+      )
+        wake();
+    });
     void session.load();
     window.addEventListener("pagehide", checkpoint);
   });
   onDestroy(() => {
     checkpoint();
     alive = false;
+    stopPointer();
     session.destroy();
     clearTimeout(hideTimer);
     window.removeEventListener("pagehide", checkpoint);
   });
 </script>
+
+{#snippet captionMenu(youtube: boolean)}
+  <Popover.Root bind:open={menuOpen}>
+    <Popover.Trigger
+      class={youtube ? "youtube-captions-button" : "player-button cc"}
+      aria-label={youtube ? "Subtitle settings" : "Subtitle and audio settings"}
+    >
+      {#if youtube}<Captions size={22} strokeWidth={1.8} />{:else}CC{/if}
+    </Popover.Trigger><Popover.Content
+      side="top"
+      align="end"
+      sideOffset={12}
+      class="track-menu"
+      data-testid="track-menu"
+      onInteractOutside={(event) => {
+        const detail = (
+          event as unknown as CustomEvent<{
+            originalEvent?: { target?: EventTarget | null };
+          }>
+        ).detail;
+        const target = (detail?.originalEvent?.target ?? event.target) as Element | null;
+        if (target?.closest?.(".sori-select-content")) event.preventDefault();
+      }}
+    >
+      <div class="track-field">
+        <span>Primary subtitle</span>
+        <Select
+          label="Primary subtitle track"
+          value={session.primary}
+          options={session.options}
+          onValueChange={(value) => void session.selectTrack("primary", value)}
+        />
+      </div>
+      <div class="track-field">
+        <span>Secondary subtitle</span>
+        <Select
+          label="Secondary subtitle track"
+          value={session.secondary}
+          options={session.options}
+          onValueChange={(value) => void session.selectTrack("secondary", value)}
+        />
+      </div>
+      <Checkbox label="Show subtitles" bind:checked={captionsVisible} />
+      {#if !youtube}
+        <Button
+          variant="outline"
+          size="sm"
+          class="w-full"
+          disabled={session.importing}
+          onclick={() => void session.attachSubtitles()}
+          data-testid="attach-subtitles"
+        >
+          Add subtitle files
+        </Button>
+      {/if}
+      {#if youtube && session.captionsError}<p role="alert" class="text-destructive">
+          {session.captionsError}
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={session.trackLoading}
+          onclick={() => void session.loadCaptionTracks()}
+        >
+          Retry caption list
+        </Button>
+      {/if}
+      {#if session.trackLoading}<p role="status">Loading subtitles…</p>{/if}
+      {#if session.trackError}<p role="alert" class="text-destructive">
+          {session.trackError}
+        </p>{/if}
+    </Popover.Content>
+  </Popover.Root>
+{/snippet}
 
 <svelte:window
   onkeydown={onKey}
@@ -239,6 +330,20 @@
       role="region"
       aria-label="Video player"
     >
+      {#if youtubeId}<div
+          class="youtube-caption-controls"
+          class:visible={showControls}
+          inert={!showControls}
+        >
+          <div class="youtube-caption-position">{@render captionMenu(true)}</div>
+          <button
+            class="youtube-captions-button youtube-fullscreen-button"
+            aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+            onclick={() => void toggleFullscreen()}
+          >
+            {#if fullscreen}<Minimize size={22} />{:else}<Maximize size={22} />{/if}
+          </button>
+        </div>{/if}
       {#if youtubeId && !session.loading}
         <YouTubePlayer
           id={youtubeId}
@@ -246,7 +351,10 @@
           start={session.start}
           events={{
             onTime: (time, total) => onTime(time, total),
-            onState: (value) => (playing = value),
+            onState: (value) => {
+              playing = value;
+              wake();
+            },
             onError: (message) => (session.error = message),
             onSave: (time, total) => void session.save(time, total ?? duration),
             onControls: (next) => {
@@ -396,60 +504,7 @@
                 audio();
               }}
             />
-            <Popover.Root bind:open={menuOpen}>
-              <Popover.Trigger class="player-button cc" aria-label="Subtitle and audio settings">
-                CC
-              </Popover.Trigger><Popover.Content
-                side="top"
-                align="end"
-                sideOffset={12}
-                class="track-menu"
-                data-testid="track-menu"
-                onInteractOutside={(event) => {
-                  const detail = (
-                    event as unknown as CustomEvent<{
-                      originalEvent?: { target?: EventTarget | null };
-                    }>
-                  ).detail;
-                  const target = (detail?.originalEvent?.target ?? event.target) as Element | null;
-                  if (target?.closest?.(".sori-select-content")) event.preventDefault();
-                }}
-              >
-                <div class="track-field">
-                  <span>Primary subtitle</span>
-                  <Select
-                    label="Primary subtitle track"
-                    value={session.primary}
-                    options={session.options}
-                    onValueChange={(value) => void session.selectTrack("primary", value)}
-                  />
-                </div>
-                <div class="track-field">
-                  <span>Secondary subtitle</span>
-                  <Select
-                    label="Secondary subtitle track"
-                    value={session.secondary}
-                    options={session.options}
-                    onValueChange={(value) => void session.selectTrack("secondary", value)}
-                  />
-                </div>
-                <Checkbox label="Show subtitles" bind:checked={captionsVisible} />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  class="w-full"
-                  disabled={session.importing}
-                  onclick={() => void session.attachSubtitles()}
-                  data-testid="attach-subtitles"
-                >
-                  Add subtitle files
-                </Button>
-                {#if session.trackLoading}<p role="status">Loading subtitles…</p>{/if}
-                {#if session.trackError}<p role="alert" class="text-destructive">
-                    {session.trackError}
-                  </p>{/if}
-              </Popover.Content>
-            </Popover.Root>
+            {@render captionMenu(false)}
             <button
               class="player-button"
               aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
@@ -543,7 +598,9 @@
           <p>
             {session.loading || session.trackLoading
               ? "Loading subtitles…"
-              : "Select a primary text track in CC or add an SRT or VTT file."}
+              : youtubeId
+                ? "Choose a primary subtitle using the captions button near the bottom-right corner."
+                : "Select a primary text track in CC or add an SRT or VTT file."}
           </p>
           {#if !youtubeId}<Button
               variant="outline"
@@ -584,6 +641,52 @@
   :global(.back) {
     align-self: flex-start;
     margin-bottom: 16px;
+  }
+  .youtube-caption-controls {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+  .youtube-caption-controls.visible {
+    opacity: 1;
+  }
+  .youtube-caption-controls.visible .youtube-caption-position,
+  .youtube-caption-controls.visible .youtube-fullscreen-button {
+    pointer-events: auto;
+  }
+  .youtube-caption-position {
+    position: absolute;
+    bottom: 104px;
+    right: 62px;
+  }
+  .youtube-fullscreen-button {
+    position: absolute;
+    bottom: 104px;
+    right: 16px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .youtube-caption-controls {
+      transition: none;
+    }
+  }
+  :global(.youtube-captions-button) {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 36px;
+    border-radius: 10px;
+    background: #0009;
+    color: white;
+    border: 0;
+    cursor: pointer;
+    transition: background 150ms;
+  }
+  :global(.youtube-captions-button:hover),
+  :global(.youtube-captions-button[data-state="open"]) {
+    background: #000c;
   }
   .stage {
     position: relative;

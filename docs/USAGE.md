@@ -149,8 +149,18 @@ pages. Search settings and channel errors remain separate.
 
 Watch's Back action returns to Explore for videos opened there. Explore keeps
 its last results and scroll position in memory for up to 15 minutes; restarting
-the app clears this view state. Capture Korean captions in Watch with **Fetch
-captions** when the optional helper is available.
+the app clears this view state.
+
+YouTube Watch has a captions icon over the bottom-right area of the embed. Its
+primary and secondary selectors list available manual and automatic captions
+without downloading every
+track. Korean is selected first when available; secondary starts Off. Other tracks
+are fetched when selected and reused during the watch session. Saved Korean
+captions remain available offline. Listing and fetching captions use the optional
+YouTube transcript helper; a failed request shows an error and the list can be retried.
+The captions and fullscreen icons fade after about 2.5 seconds of inactivity during
+playback and reappear on pointer movement. Use Sori's fullscreen icon beside captions
+to keep subtitle controls and lookup available in fullscreen.
 
 ## Settings
 

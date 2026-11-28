@@ -51,7 +51,9 @@
     </span>
     <ChevronDown size={15} class="sori-select-chevron" />
   </SelectPrimitive.Trigger>
-  <SelectPrimitive.Portal>
+  <SelectPrimitive.Portal
+    to={document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : undefined}
+  >
     <SelectPrimitive.Content class="sori-select-content" sideOffset={6}>
       {#each options as option (option.value)}
         <SelectPrimitive.Item

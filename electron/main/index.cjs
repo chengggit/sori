@@ -58,6 +58,18 @@ function createWindow() {
     },
   });
   window.removeMenu();
+  // Cross-origin embeds do not bubble pointer events to the renderer shell.
+  let lastMouseActivity = 0;
+  window.webContents.on("before-mouse-event", (_event, mouse) => {
+    if (!["mouseMove", "mouseDown", "mouseWheel"].includes(mouse.type)) return;
+    const now = Date.now();
+    if (mouse.type === "mouseMove" && now - lastMouseActivity < 80) return;
+    lastMouseActivity = now;
+    window.webContents.send("core:event", {
+      name: "player-pointer-activity",
+      data: { x: mouse.x, y: mouse.y },
+    });
+  });
   window.webContents.on("before-input-event", (event, input) => {
     const primary = process.platform === "darwin" ? input.meta : input.control;
     if (
