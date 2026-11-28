@@ -287,6 +287,18 @@ test("manual transcript scrolling pauses follow, resumes and fullscreen preserve
   await expect(page.getByTestId("resume-follow")).toBeVisible();
   await page.getByTestId("resume-follow").click();
   await expect(page.getByTestId("resume-follow")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.getByTestId("transcript").evaluate((el) => {
+        const active = el.querySelector<HTMLElement>(".cue.active");
+        return Math.abs(el.scrollTop - (active?.offsetTop ?? 0));
+      }),
+    )
+    .toBeLessThan(2);
+  const row = page.getByTestId("transcript").locator('[data-row="5"]');
+  await row.click({ position: { x: 300, y: 40 } });
+  await expect(page.getByTestId("watch-clock")).toContainText("0:05");
+  await expect(row).toHaveClass(/active/);
   await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
   await expect(page.getByRole("button", { name: "Exit fullscreen", exact: true })).toBeVisible();
   await page.getByTestId("primary-caption").getByRole("button", { name: "Analyze 학교에" }).click();

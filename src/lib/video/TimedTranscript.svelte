@@ -20,27 +20,60 @@
   let root = $state<HTMLDivElement>();
   let follow = $state(true);
   let resumeTimer: ReturnType<typeof setTimeout>;
-  const current = $derived(cues.findIndex((cue) => cue.start <= seconds && cue.end > seconds));
+  let scrollFrame = 0;
+  let disposed = false;
+  const current = $derived.by(() => {
+    let index = -1;
+    for (let i = 0; i < cues.length; i++) {
+      if (cues[i].start <= seconds) index = i;
+    }
+    return index;
+  });
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function pauseFollow() {
+    cancelAnimationFrame(scrollFrame);
     follow = false;
     clearTimeout(resumeTimer);
     resumeTimer = setTimeout(() => (follow = true), 5000);
   }
+  function scrollToCurrent() {
+    const index = current;
+    void tick().then(() => {
+      if (disposed || !follow || !root || index < 0) return;
+      const node = root.querySelector<HTMLElement>(`[data-row="${index}"]`);
+      if (!node) return;
+      cancelAnimationFrame(scrollFrame);
+      const element = root;
+      const from = element.scrollTop;
+      const to = Math.min(node.offsetTop, element.scrollHeight - element.clientHeight);
+      if (reduced) {
+        element.scrollTo({ top: to, behavior: "instant" });
+        return;
+      }
+      const started = performance.now();
+      // Match Qt's 650 ms follow motion rather than the browser's short smooth scroll.
+      function step(now: number) {
+        const progress = Math.min(1, (now - started) / 650);
+        const eased = progress * progress * (3 - 2 * progress);
+        element.scrollTo({ top: from + (to - from) * eased, behavior: "instant" });
+        if (progress < 1) scrollFrame = requestAnimationFrame(step);
+      }
+      scrollFrame = requestAnimationFrame(step);
+    });
+  }
   function resume() {
     clearTimeout(resumeTimer);
     follow = true;
+    scrollToCurrent();
   }
   $effect(() => {
-    const index = current;
-    if (!follow || !root || index < 0) return;
-    void tick().then(() => {
-      if (!follow || !root) return;
-      const node = root.querySelector<HTMLElement>(`[data-row="${index}"]`);
-      if (node) root.scrollTo({ top: node.offsetTop, behavior: reduced ? "instant" : "smooth" });
-    });
+    if (follow && root) scrollToCurrent();
   });
-  onDestroy(() => clearTimeout(resumeTimer));
+  onDestroy(() => {
+    disposed = true;
+    clearTimeout(resumeTimer);
+    cancelAnimationFrame(scrollFrame);
+  });
 </script>
 
 <div class="transcript-body">
@@ -69,7 +102,19 @@
     tabindex="0"
   >
     {#each cues as cue, index (index)}
-      <div class="cue" class:active={index === current} data-row={index} data-cue={cue.start}>
+      <!-- The timestamp button provides the keyboard equivalent of clicking row space. -->
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div
+        class="cue"
+        class:active={index === current}
+        data-row={index}
+        data-cue={cue.start}
+        onclick={(event) => {
+          if (event.target instanceof Element && event.target.closest('button,[role="button"]')) return;
+          onSeek(cue.start);
+          resume();
+        }}
+      >
         <button
           class="timestamp"
           type="button"
@@ -108,6 +153,7 @@
     height: 100%;
     overflow: auto;
     padding: 0 24px;
+    overflow-anchor: none;
   }
   .cue {
     display: flex;
@@ -116,6 +162,7 @@
     min-height: 48px;
     margin: 4px 0;
     position: relative;
+    cursor: pointer;
   }
   .cue:hover {
     background: var(--neutral-hover);
