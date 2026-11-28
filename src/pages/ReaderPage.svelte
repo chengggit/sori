@@ -26,6 +26,22 @@
   let selectedStart = $state<number>();
   let selectionRequest = 0;
   let scroller = $state<HTMLElement>();
+  let textZoom = $state(1);
+
+  $effect(() => {
+    if (!scroller) return;
+    const element = scroller;
+    function zoomText(event: WheelEvent) {
+      if ((!event.ctrlKey && !event.metaKey) || !event.deltaY) return;
+      event.preventDefault();
+      textZoom = Math.max(
+        0.5,
+        Math.min(2, Math.round((textZoom - Math.sign(event.deltaY) * 0.1) * 10) / 10),
+      );
+    }
+    element.addEventListener("wheel", zoomText, { passive: false });
+    return () => element.removeEventListener("wheel", zoomText);
+  });
   let stopTracking: (() => void) | undefined;
 
   let active = true;
@@ -127,8 +143,8 @@
       data-testid="reader-text"
       class="text-scroller"
       style:font-family={ui.readingFont === "noto" ? "var(--font-korean)" : "var(--font-ui)"}
-      style:font-size={`${ui.readerTextSize}px`}
-      style:line-height={`${ui.readerLineHeight}px`}
+      style:font-size={`${ui.readerTextSize * textZoom}px`}
+      style:line-height={`${ui.readerLineHeight * textZoom}px`}
     >
       <article class="text-column" lang="ko">
         {#each passages as passage (passage.start)}<TokenPassage

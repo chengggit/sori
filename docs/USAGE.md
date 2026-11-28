@@ -36,7 +36,8 @@ analyze them and save vocabulary with context. Meanings, notes, and tags can be
 edited later; saving words with your own meaning works offline.
 Only Korean ranges respond to hover and clicks; foreign text, punctuation, emoji
 and standalone numbers stay plain. Numbers attached to Korean, such as `3,000회`,
-remain part of the word.
+remain part of the word. In normal text documents, Ctrl/Cmd + scroll wheel zooms
+the reading text and line spacing without changing the application zoom.
 
 Vocabulary lists your saved words with search, type filters and sorting. Click a
 word to open its details on the right; drag the divider to resize it, or focus

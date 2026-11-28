@@ -75,6 +75,18 @@ test("text reader uses its document title, plain column and preserved progress",
   await page.getByRole("button", { name: "Close analysis", exact: true }).click();
   await expect(page.getByTestId("reader-analysis")).toHaveCount(0);
   await page.screenshot({ path: "test-results/reader-baseline/text.png" });
+  const appZoom = await page.locator("html").evaluate((el) => getComputedStyle(el).zoom);
+  const fontSize = await reader.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const lineHeight = await reader.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+  await reader.hover();
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -100);
+  await expect(reader).toHaveCSS("font-size", `${fontSize * 1.1}px`);
+  await expect(reader).toHaveCSS("line-height", `${lineHeight * 1.1}px`);
+  await expect(page.locator("html")).toHaveCSS("zoom", appZoom);
+  await page.mouse.wheel(0, 100);
+  await expect(reader).toHaveCSS("font-size", `${fontSize}px`);
+  await page.keyboard.up("Control");
   await page.evaluate(() => {
     location.hash = "/reader?id=2";
   });
