@@ -80,11 +80,9 @@ export class Explore {
     return this.discovery.load("");
   }
   refresh() {
-    return this.selection?.kind === "feed"
-      ? this.feed()
-      : this.selection
-        ? this.browse(this.selection.query, this.selection.label)
-        : Promise.resolve();
+    return this.selection
+      ? this.discovery.refresh(this.selection.kind === "search" ? this.selection.query : "")
+      : Promise.resolve();
   }
   retry() {
     return this.discovery.videos.length && this.discovery.hasMore ? this.more() : this.refresh();

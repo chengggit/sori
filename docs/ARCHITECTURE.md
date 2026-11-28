@@ -117,6 +117,14 @@ errors, and deduplicated append-only pagination. Search uses one page cursor;
 feeds use per-channel cursors and omit exhausted channels. Repeated response
 cursors stop pagination. Disposed models reject late configuration/results.
 Explore-origin Watch links carry a return destination so Back restores browsing.
+Manual refresh rereads key/channel configuration and reloads the first results
+page. Home and Explore share a compact loading indicator at the top of the grid;
+loaded cards remain available until the refreshed response succeeds.
+Rust returns subscription uploads newest-first. On an initial feed or refresh,
+Discovery deduplicates them, pins the newest upload and shuffles the tail, as Qt's
+`showFeed` did. This is presentation ordering in `lib/youtube/feed.ts`; search and
+appended pages preserve their returned order, and existing cards never reshuffle
+during pagination.
 
 ## Viewing history
 

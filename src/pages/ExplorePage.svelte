@@ -5,6 +5,7 @@
   import { Input } from "$lib/components/ui/input";
   import * as Sheet from "$lib/components/ui/sheet";
   import VideoGrid from "$lib/youtube/VideoGrid.svelte";
+  import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
   import VideoLinkDialog from "$lib/youtube/VideoLinkDialog.svelte";
   import { Explore } from "$lib/explore/state.svelte";
   import { topics } from "$lib/explore/topics";
@@ -165,9 +166,7 @@
           </button>{/if}
       </p>{/if}
     <div class="grid-region">
-      {#if discovery.loading}<div class="loading-indicator" role="status">
-          <span class="spinner" aria-hidden="true"></span><span class="sr-only">Loading videos…</span>
-        </div>{/if}
+      {#if discovery.loading}<LoadingIndicator />{/if}
       <VideoGrid videos={discovery.videos} from="explore" />
     </div>
     {#if discovery.hasMore}<div class="load-more">
@@ -324,29 +323,7 @@
     position: relative;
   }
   .loading .grid-region {
-    min-height: 180px;
-  }
-  .loading-indicator {
-    position: absolute;
-    z-index: 2;
-    top: 8px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 48px;
-    height: 48px;
-    display: grid;
-    place-items: center;
-    background: var(--card);
-    border-radius: 50%;
-    box-shadow: 0 3px 14px #0003;
-  }
-  .spinner {
-    width: 22px;
-    height: 22px;
-    border: 2px solid var(--chip);
-    border-top-color: var(--dashboard-accent);
-    border-radius: 50%;
-    animation: spin 700ms linear infinite;
+    min-height: 64px;
   }
   .load-more {
     display: flex;
@@ -374,11 +351,6 @@
     padding: 10px 12px;
     font-size: 14px;
   }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
   @media (max-width: 600px) {
     .search {
       max-width: none;
@@ -388,11 +360,6 @@
     }
     :global(.feed-topic) {
       margin-left: 0;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .spinner {
-      animation-duration: 1.6s;
     }
   }
 </style>

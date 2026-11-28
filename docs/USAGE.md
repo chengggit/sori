@@ -8,7 +8,10 @@ Open Library takes you to your imported media.
 
 The search field in the header searches YouTube. With an API key configured,
 Home discovers uploads from the channels managed in Explore. Refresh reloads
-the feed; Load more appends another page. Paste YouTube link opens an embeddable
+the feed, keeps the newest upload first and shuffles the remaining subscribed
+uploads, matching Qt's discovery mix. Load more appends another page without
+reordering existing cards. Search results keep YouTube's order.
+Paste YouTube link opens an embeddable
 video without an API key. YouTube videos open in Watch.
 
 ## Library

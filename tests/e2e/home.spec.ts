@@ -23,6 +23,8 @@ async function seed(page: Page, hasKey = true) {
         invoke: async (_channel: string, command: string, payload: any) => {
           (window as any).homeRequests.push({ command, payload });
           let data: any = null;
+          if (command === "youtube:settings" && (window as any).homeConfigFails)
+            return { ok: false, data: null, error: "Could not read YouTube settings." };
           if (command === "library:state")
             data = {
               documents: [],
@@ -42,13 +44,29 @@ async function seed(page: Page, hasKey = true) {
           if (command === "youtube:settings") data = { hasKey, saved: hasKey };
           if (command === "youtube:subscriptions")
             data = [{ channelId: "channel", title: "Korean culture" }];
-          if (command === "youtube:feed")
-            data = { videos, nextPageTokens: payload.tokens?.channel ? {} : { channel: "next" } };
+          if (command === "youtube:feed") {
+            await new Promise((resolve) => setTimeout(resolve, (window as any).homeDelay ?? 0));
+            const updated = (window as any).homeUpdated;
+            data = {
+              videos: updated
+                ? videos.map((video) => ({ ...video, title: `Refreshed ${video.title}` }))
+                : videos,
+              nextPageTokens: payload.tokens?.channel ? {} : { channel: "next" },
+            };
+            if (payload.tokens?.channel && (window as any).homeOlderPage)
+              data.videos = [
+                videos[0],
+                { id: "olderupload", title: "Older Korean upload", channel: "Korean Culture Podcast" },
+              ];
+          }
           if (command === "youtube:search") {
             await new Promise((resolve) => setTimeout(resolve, payload.query === "slow" ? 400 : 10));
             if (payload.query === "error")
               return { ok: false, data: null, error: "YouTube is unavailable. Try again." };
-            data = { videos: [{ ...videos[0], title: payload.query }], nextPageToken: "" };
+            data = {
+              videos: payload.query === "ranked" ? videos : [{ ...videos[0], title: payload.query }],
+              nextPageToken: "",
+            };
           }
           if (command === "youtube:metadata") data = { title: "Pasted video", channel: "Channel" };
           if (command === "video:thumbnail") return { ok: false, data: null, error: "No thumbnail" };
@@ -142,4 +160,124 @@ test("home visual baselines fit desktop, dark mode and narrow windows", async ({
   await page.setViewportSize({ width: 640, height: 720 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/home-baseline/mobile.png", animations: "disabled" });
+});
+
+test("manual refresh reloads the first page and keeps a compact spinner visible above populated results", async ({
+  page,
+}) => {
+  await seed(page);
+  await page.goto("/#/home");
+  await expect(page.locator(".video-card")).toHaveCount(8);
+  await page.getByRole("button", { name: "Load more", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
+  await page.evaluate(() => {
+    (window as any).homeDelay = 600;
+    (window as any).homeUpdated = true;
+  });
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+  await refresh.click();
+  const spinner = page.getByTestId("video-loading");
+  await expect(spinner).toBeInViewport();
+  await expect(spinner).toHaveCSS("width", "40px");
+  await expect(refresh).toBeDisabled();
+  await page.screenshot({ path: "test-results/home-baseline/refresh.png" });
+  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(page.locator(".video-card h3").first()).toContainText("Refreshed");
+  await expect(spinner).toHaveCount(0);
+  await expect(refresh).toBeEnabled();
+  const requests = await page.evaluate(() => (window as any).homeRequests);
+  expect(requests.filter((r: any) => r.command === "youtube:settings")).toHaveLength(2);
+  expect(requests.filter((r: any) => r.command === "youtube:feed").at(-1).payload.tokens).toEqual({});
+  await expect(page.getByRole("button", { name: "Load more", exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: "Search YouTube", exact: true }).fill("latest");
+  await page.getByRole("textbox", { name: "Search YouTube", exact: true }).press("Enter");
+  await expect(page.locator(".video-card h3")).toHaveText(["latest"]);
+  await refresh.click();
+  await expect(spinner).toBeInViewport();
+  await expect(spinner).toHaveCount(0);
+  const search = await page.evaluate(() =>
+    (window as any).homeRequests.filter((r: any) => r.command === "youtube:search").at(-1),
+  );
+  expect(search.payload).toEqual({ query: "latest", page: "" });
+});
+
+test("manual refresh retries failed configuration rather than reusing its initial error", async ({
+  page,
+}) => {
+  await seed(page);
+  await page.addInitScript(() => {
+    (window as any).homeConfigFails = true;
+  });
+  await page.goto("/#/home");
+  await expect(page.getByRole("alert")).toContainText("Could not read YouTube settings.");
+  await page.evaluate(() => {
+    (window as any).homeConfigFails = false;
+  });
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("refresh remixes unchanged subscription uploads while pinning the newest and leaving appended cards in place", async ({
+  page,
+}) => {
+  await seed(page);
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+    (window as any).homeOlderPage = true;
+  });
+  await page.goto("/#/home");
+  await expect(page.locator(".video-card")).toHaveCount(8);
+  const order = () =>
+    page.locator(".video-card").evaluateAll((cards) => cards.map((card) => card.getAttribute("href")));
+  const first = await order();
+  expect(first[0]).toContain("abcdefghij0");
+  await page.evaluate(() => {
+    Math.random = () => 0.9999;
+  });
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+  await refresh.click();
+  await expect(refresh).toBeEnabled();
+  const mixed = await order();
+  expect(mixed[0]).toEqual(first[0]);
+  expect(mixed.slice(1)).not.toEqual(first.slice(1));
+  expect([...mixed].sort()).toEqual([...first].sort());
+  const feeds = await page.evaluate(() =>
+    (window as any).homeRequests.filter((request: any) => request.command === "youtube:feed"),
+  );
+  expect(feeds).toHaveLength(2);
+  expect(feeds[1].payload.tokens).toEqual({});
+  await page.evaluate(() => {
+    (window as any).savedCard = document.querySelector(".video-card");
+  });
+  await page.getByRole("button", { name: "Load more", exact: true }).click();
+  await expect(page.locator(".video-card")).toHaveCount(9);
+  expect((await order()).slice(0, 8)).toEqual(mixed);
+  expect(
+    await page.evaluate(() => (window as any).savedCard === document.querySelector(".video-card")),
+  ).toBe(true);
+  await refresh.click();
+  await expect(page.locator(".video-card")).toHaveCount(8);
+  expect((await order())[0]).toEqual(first[0]);
+});
+
+test("refresh keeps ranked search results in the server order instead of shuffling them", async ({
+  page,
+}) => {
+  await seed(page);
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.goto("/#/home");
+  await expect(page.locator(".video-card")).toHaveCount(8);
+  const input = page.getByRole("textbox", { name: "Search YouTube", exact: true });
+  await input.fill("ranked");
+  await input.press("Enter");
+  const ranked = Array.from({ length: 8 }, (_, i) => `#/watch?v=abcdefghij${i}`);
+  const order = () =>
+    page.locator(".video-card").evaluateAll((cards) => cards.map((card) => card.getAttribute("href")));
+  await expect.poll(order).toEqual(ranked);
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
+  expect(await order()).toEqual(ranked);
 });

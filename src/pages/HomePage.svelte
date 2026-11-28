@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
-  import { fly } from "svelte/transition";
+  import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
   import { Film, Link, Play, RefreshCw } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import VideoGrid from "$lib/youtube/VideoGrid.svelte";
@@ -30,7 +30,8 @@
   );
 
   $effect(() => {
-    void discovery.load(request.query);
+    const query = request.query;
+    untrack(() => void discovery.load(query));
   });
   onMount(() => {
     async function refresh() {
@@ -123,7 +124,12 @@
       >
         <Link size={15} />Paste YouTube link
       </Button>
-      <Button variant="outline" size="sm" onclick={() => discovery.load(discovery.query)}>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={discovery.loading || discovery.loadingMore}
+        onclick={() => discovery.refresh()}
+      >
         <RefreshCw size={15} />Refresh
       </Button>
     </div>
@@ -135,20 +141,8 @@
         {discovery.hasKey ? "Explore" : "Open Settings"}
       </a>
     </p>{/if}
-  <div class="relative">
-    {#if discovery.loading || discovery.loadingMore}
-      <div
-        class="pointer-events-none absolute inset-0 z-10 grid place-items-center"
-        aria-hidden="true"
-        transition:fly={{ y: -12, duration: 180 }}
-      >
-        <span
-          class="grid size-14 place-items-center rounded-full bg-white text-dashboard-accent shadow-lg"
-        >
-          <span class="refresh-spinner"></span>
-        </span>
-      </div>
-    {/if}
+  <div class="video-results" class:loading={discovery.loading || discovery.loadingMore}>
+    {#if discovery.loading || discovery.loadingMore}<LoadingIndicator />{/if}
     <VideoGrid videos={discovery.videos} />
   </div>
   {#if discovery.hasMore}<div class="mt-6 flex justify-center">
@@ -192,23 +186,11 @@
     border-radius: 12px;
     overflow: hidden;
   }
-  .refresh-spinner {
-    width: 26px;
-    height: 26px;
-    border: 3px solid color-mix(in oklch, var(--dashboard-accent) 25%, transparent);
-    border-top-color: var(--dashboard-accent);
-    border-radius: 50%;
-    animation: refresh-spin 700ms linear infinite;
+  .video-results {
+    position: relative;
   }
-  @keyframes refresh-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .refresh-spinner {
-      animation-duration: 1.6s;
-    }
+  .video-results.loading {
+    min-height: 64px;
   }
   .resume-progress {
     display: block;
