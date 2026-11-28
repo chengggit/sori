@@ -753,7 +753,7 @@
   .caption :global([role="button"]:hover),
   .caption :global([role="button"][aria-pressed="true"]) {
     color: #fde68a;
-    text-decoration: underline dotted;
+    text-decoration: underline dotted 2px;
     text-underline-offset: 4px;
   }
   .secondary {
