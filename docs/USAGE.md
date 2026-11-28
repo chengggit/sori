@@ -18,6 +18,10 @@ Search results keep YouTube's order.
 Paste YouTube link opens an embeddable
 video without an API key. YouTube videos open in Watch.
 
+Home keeps its discovery feed and loaded pages for the app session. Switching
+pages does not reload the feed; use Refresh to fetch new videos. Continue Watching
+updates from local playback progress when you return.
+
 ## Library
 
 My Library separates text/PDF covers and local video cards. Search matches titles;

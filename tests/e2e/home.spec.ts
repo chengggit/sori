@@ -147,6 +147,28 @@ test("home shows stored progress, subscription videos, and deduplicated paginati
   await expect(page.locator(".video-card")).toHaveCount(8);
 });
 
+test("Home retains its feed across page switches and refreshes only on request", async ({ page }) => {
+  await seed(page);
+  await page.goto("/#/home");
+  await expect(page.locator(".video-card")).toHaveCount(8);
+  await nextPage(page);
+  const titles = await page.locator(".video-card h3").allTextContents();
+  const feedCount = () =>
+    page.evaluate(
+      () => (window as any).homeRequests.filter((r: any) => r.command === "youtube:feed").length,
+    );
+  const count = await feedCount();
+  await page.getByRole("link", { name: "My Library", exact: true }).click();
+  await expect(page.getByLabel("Search your library")).toBeVisible();
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page.locator(".video-card")).toHaveCount(8);
+  expect(await page.locator(".video-card h3").allTextContents()).toEqual(titles);
+  expect(await feedCount()).toBe(count);
+  await expect(page.getByTestId("video-loading")).toHaveCount(0);
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect.poll(feedCount).toBe(count + 1);
+});
+
 test("search discards obsolete responses and exposes recoverable errors", async ({ page }) => {
   await seed(page);
   await page.goto("/#/home");

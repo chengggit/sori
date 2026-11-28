@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount } from "svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
   import { Film, Link, Play, RefreshCw } from "@lucide/svelte";
@@ -7,12 +7,11 @@
   import DiscoveryResults from "$lib/home/DiscoveryResults.svelte";
   import VideoLinkDialog from "$lib/youtube/VideoLinkDialog.svelte";
   import { loadLibraryState } from "$lib/library/commands";
-  import { Discovery } from "$lib/home/discovery.svelte";
+  import type { Discovery } from "$lib/home/discovery.svelte";
   import { formatTime, recentVideo, watchLink, type ResumeEntry } from "$lib/home/resume";
   import { platform } from "../platform";
 
-  let { request }: { request: { query: string; sequence: number } } = $props();
-  const discovery = new Discovery();
+  let { discovery }: { discovery: Discovery } = $props();
   let recent = $state<ResumeEntry>();
   let libraryError = $state("");
   let linkOpen = $state(false);
@@ -29,10 +28,6 @@
         : "",
   );
 
-  $effect(() => {
-    const query = request.query;
-    untrack(() => void discovery.load(query));
-  });
   onMount(() => {
     async function refresh() {
       const reply = await loadLibraryState();
@@ -52,7 +47,6 @@
     // Only refresh on returning to Home; thumbnail reads do not trigger mutations.
     return () => {
       active = false;
-      discovery.destroy();
     };
   });
 </script>
