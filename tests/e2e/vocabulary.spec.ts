@@ -169,6 +169,8 @@ test("Details open against the right edge, resize, retain orphaned context and r
   await expect(details).toContainText("새로운 기술을 개발했다고 밝혔다.");
   await expect(details).toContainText("KAIST");
   await expect(page.getByRole("button", { name: "Close word details" })).toBeFocused();
+  await expect(details.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  await expect(details.getByRole("button", { name: "Remove", exact: true })).toHaveCount(0);
   await expect
     .poll(async () => (await details.boundingBox())!.x + (await details.boundingBox())!.width)
     .toBeCloseTo(1280, 0);
@@ -189,10 +191,9 @@ test("Failed edits retain drafts and successful edits refresh the selected detai
 }) => {
   await seed(page);
   await page.getByTestId("vocabulary-1").click();
-  await page
-    .getByTestId("vocabulary-details")
-    .getByRole("button", { name: "Edit", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Close word details" }).click();
+  await page.getByRole("button", { name: "More actions for 개발하다", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Edit saved word" });
   await expect(dialog.getByLabel("Dictionary form")).toBeFocused();
   await dialog.getByLabel("Meaning", { exact: true }).fill("develop a technology");
@@ -214,11 +215,14 @@ test("Failed edits retain drafts and successful edits refresh the selected detai
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
   await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "More actions for 개발하다", exact: true }),
+  ).toBeFocused();
+  await page.getByTestId("vocabulary-1").click();
   const details = page.getByTestId("vocabulary-details");
   await expect(details).toContainText("develop a technology");
   await expect(details).toContainText("An updated note");
   await expect(details).toContainText("KAIST");
-  await expect(details.getByRole("button", { name: "Edit", exact: true })).toBeFocused();
   expect(await page.evaluate(() => (window as any).vocabEntries[0].tags)).toEqual([
     "science",
     "reading",
@@ -261,16 +265,20 @@ test("Removal keeps entries on cancel/failure and closes details only after succ
     page.getByRole("button", { name: "More actions for 개발하다", exact: true }),
   ).toBeFocused();
   await page.getByTestId("vocabulary-1").click();
-  await page
-    .getByTestId("vocabulary-details")
-    .getByRole("button", { name: "Remove", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Close word details" }).click();
+  await page.getByRole("button", { name: "More actions for 개발하다", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Remove", exact: true }).click();
   await page.evaluate(() => {
     (window as any).vocabRemoveFail = true;
   });
   await dialog.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("Could not remove");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByTestId("vocabulary-1").click();
   await expect(page.getByTestId("vocabulary-details")).toBeVisible();
+  await page.getByRole("button", { name: "Close word details" }).click();
+  await page.getByRole("button", { name: "More actions for 개발하다", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Remove", exact: true }).click();
   await page.evaluate(() => {
     (window as any).vocabRemoveFail = false;
   });
@@ -334,10 +342,9 @@ test("Vocabulary visual baselines fit themes, details, editing, narrow windows a
   await expect(page.getByTestId("vocabulary-list").locator("article")).toHaveCount(3);
   await page.screenshot({ path: "test-results/vocabulary-baseline/light.png", animations: "disabled" });
   await page.getByTestId("vocabulary-1").click();
-  await page
-    .getByTestId("vocabulary-details")
-    .getByRole("button", { name: "Edit", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Close word details" }).click();
+  await page.getByRole("button", { name: "More actions for 개발하다", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await page.screenshot({
     path: "test-results/vocabulary-baseline/editor.png",
     animations: "disabled",

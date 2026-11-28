@@ -625,9 +625,16 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         const panel = document.querySelector('[data-testid=vocabulary-details]');
         return panel.textContent.includes('단어 스모크') && panel.textContent.includes('안녕하세요');
       })()`);
+        await window.webContents.executeJavaScript(
+          'document.querySelector("[aria-label=\"Close word details\"]").click()',
+        );
         await window.webContents.executeJavaScript(`(() => {
-        [...document.querySelectorAll('[data-testid=vocabulary-details] button')]
-          .find((button) => button.textContent.trim() === 'Edit').click();
+        document.querySelector('[aria-label="More actions for 안녕"]').click();
+      })()`);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await window.webContents.executeJavaScript(`(() => {
+        [...document.querySelectorAll('[role=menuitem]')]
+          .find((item) => item.textContent.includes('Edit')).click();
       })()`);
         await new Promise((resolve) => setTimeout(resolve, 300));
         await window.webContents.executeJavaScript(`(() => {
@@ -644,12 +651,23 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         const state = await window.sori.invoke('core:invoke', 'library:state', {});
         return state.data.vocabulary[0];
       })()`);
+        await window.webContents.executeJavaScript(
+          'document.querySelector("[aria-label=\"Open details for 안녕\"]").click()',
+        );
+        await new Promise((resolve) => setTimeout(resolve, 300));
         const detailsUpdated = await window.webContents.executeJavaScript(
           'document.querySelector("[data-testid=vocabulary-details]").textContent.includes("hello")',
         );
+        await window.webContents.executeJavaScript(
+          'document.querySelector("[aria-label=\"Close word details\"]").click()',
+        );
         await window.webContents.executeJavaScript(`(() => {
-        [...document.querySelectorAll('[data-testid=vocabulary-details] button')]
-          .find((button) => button.textContent.trim() === 'Remove').click();
+        document.querySelector('[aria-label="More actions for 안녕"]').click();
+      })()`);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await window.webContents.executeJavaScript(`(() => {
+        [...document.querySelectorAll('[role=menuitem]')]
+          .find((item) => item.textContent.includes('Remove')).click();
       })()`);
         await new Promise((resolve) => setTimeout(resolve, 600));
         const dialogVisible = await window.webContents.executeJavaScript(

@@ -162,8 +162,6 @@
     entry={vocabulary.selected}
     bind:width={panelWidth}
     onClose={closeDetails}
-    onEdit={() => vocabulary.selected && edit(vocabulary.selected)}
-    onRemove={() => vocabulary.selected && remove(vocabulary.selected)}
   />{/if}
 
 <Sheet.Root bind:open={editorOpen}>
