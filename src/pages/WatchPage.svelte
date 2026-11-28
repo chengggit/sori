@@ -23,7 +23,7 @@
   import TokenPassage from "$lib/reader/TokenPassage.svelte";
   import { WatchSession } from "$lib/video/session.svelte";
   import { formatTime } from "$lib/video/time";
-  import { activeSubtitleCues } from "$lib/video/subtitles";
+  import { activeSubtitleCues, type SubtitleCue } from "$lib/video/subtitles";
   import type { Analysis } from "$lib/reader/analysis";
   import type { TokenBlock } from "$lib/reader/tokens";
   import type { PlaybackControls } from "$lib/video/playback";
@@ -52,6 +52,7 @@
     captionsVisible = $state(true);
   let selected = $state<Analysis | null>(null),
     compact = $state(false);
+  let selectedCaption = $state.raw<{ cue: SubtitleCue; start: number } | null>(null);
   let captionHeight = $state(0);
   let resumeAfterLookup = false,
     lastSaved = 0,
@@ -125,6 +126,7 @@
   }
   function closeLookup(resume = true) {
     selected = null;
+    selectedCaption = null;
     compact = false;
     if (resume && resumeAfterLookup) play();
     resumeAfterLookup = false;
@@ -132,6 +134,7 @@
   function analyze(block: TokenBlock, context: string, caption = false) {
     if (!selected) resumeAfterLookup = playing;
     pause();
+    selectedCaption = null;
     selected = { word: block.text, context, tokens: block.morphemes };
     compact = caption;
   }
@@ -304,25 +307,32 @@
         bind:clientHeight={captionHeight}
         data-testid="subtitle-overlay"
       >
-        {#each activePrimary as cue, index (`${cue.start}-${index}`)}<div
-            class="caption primary"
-            data-testid="primary-caption"
-            lang="ko"
-          >
-            <TokenPassage
-              text={cue.text}
-              start={0}
-              root={stage}
-              selectedStart={undefined}
-              onToken={(block) => analyze(block, cue.text, true)}
-            />
-          </div>{/each}
-        {#each activeSecondary as cue, index (`${cue.start}-${index}`)}<div
-            class="caption secondary"
-            data-testid="secondary-caption"
-          >
-            {cue.text}
-          </div>{/each}
+        {#if activePrimary.length || activeSecondary.length}
+          <div class="caption-group">
+            {#each activePrimary as cue, index (`${cue.start}-${index}`)}<div
+                class="caption primary"
+                data-testid="primary-caption"
+                lang="ko"
+              >
+                <TokenPassage
+                  text={cue.text}
+                  start={0}
+                  root={stage}
+                  selectedStart={selectedCaption?.cue === cue ? selectedCaption.start : undefined}
+                  onToken={(block) => {
+                    analyze(block, cue.text, true);
+                    selectedCaption = { cue, start: block.start };
+                  }}
+                />
+              </div>{/each}
+            {#each activeSecondary as cue, index (`${cue.start}-${index}`)}<div
+                class="caption secondary"
+                data-testid="secondary-caption"
+              >
+                {cue.text}
+              </div>{/each}
+          </div>
+        {/if}
       </div>
       {#if selected && compact}<div
           class="caption-popup"
@@ -714,16 +724,21 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
     pointer-events: none;
   }
   .captions.raised {
     bottom: 82px;
   }
-  .caption {
+  .caption-group {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-width: 100%;
     background: #000d;
     padding: 4px 12px;
     border-radius: 6px;
+  }
+  .caption {
     color: white;
     text-align: center;
     white-space: pre-wrap;
@@ -735,11 +750,17 @@
     font-family: var(--font-korean);
     font-size: 21px;
   }
-  .caption :global([role="button"]:hover) {
+  .caption :global([role="button"]:hover),
+  .caption :global([role="button"][aria-pressed="true"]) {
     color: #fde68a;
+    text-decoration: underline dotted;
+    text-underline-offset: 4px;
   }
   .secondary {
-    font-size: 16px;
+    font-size: 15px;
+  }
+  .stage:fullscreen .secondary {
+    font-size: 20px;
   }
   .caption-popup {
     position: absolute;

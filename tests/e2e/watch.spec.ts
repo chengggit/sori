@@ -213,6 +213,13 @@ test("caption lookup pauses and resumes playback; full sidebar saves video conte
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByTestId("primary-caption").getByRole("button", { name: "Analyze 학교에" }).click();
   await expect(page.getByTestId("caption-definition")).toContainText("school");
+  const selectedWord = page
+    .getByTestId("primary-caption")
+    .getByRole("button", { name: "Analyze 학교에" });
+  await page.getByTestId("caption-definition").hover();
+  await expect(selectedWord).toHaveAttribute("aria-pressed", "true");
+  await expect(selectedWord).toHaveCSS("text-decoration-style", "dotted");
+  await expect(selectedWord).toHaveCSS("color", "rgb(253, 230, 138)");
   await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close subtitle definition" }).click();
   await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
