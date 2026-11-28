@@ -338,6 +338,7 @@
       {#if !youtubeId}<div class="controls" class:visible={showControls} inert={!showControls}>
           <input
             class="timeline"
+            style:--range-progress={`${duration ? Math.max(0, Math.min(100, (seconds / duration) * 100)) : 0}%`}
             type="range"
             min="0"
             max={duration || 1}
@@ -371,6 +372,7 @@
             </button>
             <input
               class="volume"
+              style:--range-progress={`${muted ? 0 : volume * 100}%`}
               type="range"
               min="0"
               max="1"
@@ -644,8 +646,39 @@
     height: 14px;
   }
   input[type="range"] {
-    accent-color: white;
+    appearance: none;
+    background: transparent;
+    border: 0;
+    padding: 0;
     cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 3px;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(to right, white var(--range-progress), #ffffff40 var(--range-progress));
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 10px;
+    height: 10px;
+    margin-top: -3.5px;
+    border: 0;
+    border-radius: 50%;
+    background: white;
+  }
+  input[type="range"]::-moz-range-track {
+    height: 3px;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(to right, white var(--range-progress), #ffffff40 var(--range-progress));
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    border: 0;
+    border-radius: 50%;
+    background: white;
   }
   .clock {
     font-size: 12px;
