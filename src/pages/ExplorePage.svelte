@@ -291,6 +291,7 @@
   .search-field :global(input) {
     padding-left: 36px;
     border-radius: 12px;
+    background: var(--card);
   }
   .actions {
     display: flex;

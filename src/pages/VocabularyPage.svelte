@@ -269,6 +269,7 @@
     padding-left: 36px;
     border-radius: 10px;
     height: 38px;
+    background: var(--card);
   }
   .word-list {
     display: grid;

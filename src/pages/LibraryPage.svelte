@@ -126,7 +126,7 @@
       <Search class="pointer-events-none absolute left-3 top-3 text-muted-foreground" size={15} />
       <Input
         bind:ref={searchField}
-        class="h-[38px] pl-9 text-[13px]"
+        class="h-[38px] bg-card pl-9 text-[13px]"
         placeholder="Search your library"
         aria-label="Search your library"
         bind:value={query}
