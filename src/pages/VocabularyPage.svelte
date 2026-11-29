@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { Bookmark, Search, ArrowUpDown, X } from "@lucide/svelte";
+  import { Bookmark, Search, ArrowUpDown, Filter, X } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { Select } from "$lib/components/ui/select";
@@ -97,13 +97,17 @@
       />
     </div>
     <Select
+      class="font-medium"
       label="Filter by type"
       value={vocabulary.typeFilter}
       options={vocabulary.types.map((type) => ({ value: type, label: type }))}
       style="width: 132px"
       onValueChange={(value) => (vocabulary.typeFilter = value)}
-    />
+    >
+      {#snippet icon()}<Filter size={14} aria-hidden="true" />{/snippet}
+    </Select>
     <Select
+      class="font-medium"
       label="Sort vocabulary"
       value={vocabulary.sort}
       options={sortOptions.map((sort) => ({ value: sort, label: sort }))}
