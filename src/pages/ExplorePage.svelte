@@ -1,20 +1,18 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { Search, Play, RefreshCw, Users, Trash2, Plus } from "@lucide/svelte";
+  import { Search, RefreshCw, Users, Trash2, Plus } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import * as Sheet from "$lib/components/ui/sheet";
   import VideoGrid from "$lib/youtube/VideoGrid.svelte";
   import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
-  import VideoLinkDialog from "$lib/youtube/VideoLinkDialog.svelte";
   import { Explore } from "$lib/explore/state.svelte";
   import { topics } from "$lib/explore/topics";
 
   const model = new Explore();
   const discovery = model.discovery;
   let query = $state("");
-  let linkOpen = $state(false),
-    subscriptionsOpen = $state(false);
+  let subscriptionsOpen = $state(false);
   let scroller: HTMLElement | null = null;
   let active = true;
   const busy = $derived(discovery.loading || discovery.loadingMore);
@@ -92,9 +90,6 @@
             {discovery.channels.length}
           </span>{/if}
       </Button>
-      <Button variant="outline" onclick={() => (linkOpen = true)}>
-        <Play size={15} />Paste video link
-      </Button>
     </div>
   </div>
   <nav class="topics" aria-label="Video topics">
@@ -108,20 +103,6 @@
       >
         {topic.label}
       </Button>{/each}
-    <Button
-      variant="outline"
-      size="sm"
-      class="topic feed-topic"
-      aria-pressed={model.selection?.kind === "feed"}
-      disabled={!discovery.hasKey}
-      onclick={() => {
-        query = "";
-        void model.feed();
-        if (scroller) scroller.scrollTop = 0;
-      }}
-    >
-      Your feed
-    </Button>
   </nav>
   {#if discovery.configurationError}<div class="status" role="alert">
       <p>{discovery.configurationError}</p>
@@ -177,7 +158,6 @@
   </section>
 </div>
 
-<VideoLinkDialog bind:open={linkOpen} from="explore" />
 <Sheet.Root bind:open={subscriptionsOpen}>
   <Sheet.Content class="w-[560px] max-w-[calc(100vw-32px)] rounded-2xl border-transparent gap-0 pb-0">
     <Sheet.Header>
@@ -309,9 +289,6 @@
     border-color: transparent;
     box-shadow: none;
   }
-  :global(.feed-topic) {
-    margin-left: auto;
-  }
   .status {
     font-size: 14px;
     display: flex;
@@ -358,9 +335,6 @@
     }
     .actions {
       width: 100%;
-    }
-    :global(.feed-topic) {
-      margin-left: 0;
     }
   }
 </style>
