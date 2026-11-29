@@ -181,7 +181,7 @@ test("lookup failures retain morphology and allow offline custom meanings", asyn
   await expect(page.getByTestId("analysis-panel")).toContainText("available offline");
 });
 
-test("dictionary tabs retain frames and drafts, reorder by keyboard, and dismiss cleanly", async ({
+test("dictionary tabs retain frames and drafts, reorder by dragging, and dismiss cleanly", async ({
   page,
 }) => {
   await page.clock.install();
@@ -201,8 +201,7 @@ test("dictionary tabs retain frames and drafts, reorder by keyboard, and dismiss
   await page.clock.fastForward(31_000);
   await expect(page.locator('iframe[title="Naver"]')).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Meanings" })).toHaveValue("draft survives tabs");
-  await page.getByTestId("embed-tab-krdict").focus();
-  await page.keyboard.press("Alt+ArrowRight");
+  await page.getByTestId("embed-tab-krdict").dragTo(page.getByTestId("embed-tab-papago"));
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sori-embeds")!).enabled)).toEqual([
     "naver-ko",
     "papago",

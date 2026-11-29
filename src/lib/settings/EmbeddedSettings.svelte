@@ -106,6 +106,7 @@
     }
     const id = `custom-${crypto.randomUUID()}`;
     embedSettings.update((s) => ({
+      ...s,
       enabled: [...s.enabled, id],
       order: [...s.order, id],
       custom: [...s.custom, { id, label, url }],
@@ -146,6 +147,7 @@
             aria-label={`Remove ${label(id)}`}
             onclick={() =>
               embedSettings.update((s) => ({
+                ...s,
                 enabled: s.enabled.filter((p) => p !== id),
                 order: s.order.filter((p) => p !== id),
                 custom: s.custom.filter((p) => p.id !== id),

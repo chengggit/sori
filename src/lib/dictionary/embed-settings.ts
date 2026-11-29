@@ -2,6 +2,7 @@ import { writable } from "svelte/store";
 import { embeddedProviders, validCustomEmbed } from "./embedded";
 
 export type EmbedSettings = {
+  defaultsVersion?: number;
   enabled: string[];
   /** Every row in display order, including disabled ones. */
   order: string[];
@@ -9,6 +10,7 @@ export type EmbedSettings = {
 };
 
 export const embedSettings = writable<EmbedSettings>({
+  defaultsVersion: 1,
   enabled: ["naver-ko", "krdict", "papago"],
   order: ["naver-ko", "krdict", "papago"],
   custom: [],
@@ -21,6 +23,7 @@ export function loadEmbedSettings() {
       const enabled = saved.enabled.map((provider: unknown) =>
         provider === "naver" ? "naver-ko" : provider,
       );
+      if (saved.defaultsVersion !== 1 && !enabled.includes("papago")) enabled.push("papago");
       const custom: { id: string; label: string; url: string }[] = [];
       for (const item of Array.isArray(saved.custom) ? saved.custom : []) {
         if (
@@ -67,6 +70,7 @@ export function loadEmbedSettings() {
       ].filter(allowed);
       const selected = new Set([...new Set(enabled)].filter(allowed));
       embedSettings.set({
+        defaultsVersion: 1,
         enabled: order.filter((id) => selected.has(id)),
         order,
         custom,

@@ -113,14 +113,9 @@
     dragged = null;
   }
   async function tabKey(event: KeyboardEvent, id: string) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const ids = ["analysis", ...$embedSettings.enabled];
     const index = ids.indexOf(id);
-    if (event.altKey && id !== "analysis" && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
-      event.preventDefault();
-      const to = ids[index + (event.key === "ArrowRight" ? 1 : -1)];
-      if (to && to !== "analysis") reorder(id, to);
-      return;
-    }
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     const next =
@@ -197,7 +192,7 @@
           onkeydown={(event) => tabKey(event, id)}
           onclick={() => showTab(id)}
           data-testid={id === "analysis" ? "analysis-tab" : `embed-tab-${id}`}
-          title={id === "analysis" ? "Analysis" : `${label(id)} · Drag or Alt+Arrow keys to reorder`}
+          title={id === "analysis" ? "Analysis" : `${label(id)} · Drag to reorder`}
         >
           {id === "analysis" ? "Analysis" : label(id)}
         </button>

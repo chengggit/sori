@@ -131,8 +131,8 @@ change the word, meaning, comma-separated tags and optional note before saving.
 Words can also be saved with your own meaning offline, or without a meaning.
 Open a filled bookmark to edit or remove the saved entry.
 
-Dictionary tabs stay beside Analysis. Use arrow keys to switch tabs, or drag /
-Alt+Arrow keys to reorder the enabled dictionaries. The save draft survives tab
+Dictionary tabs stay beside Analysis. Papago is included by default. Use arrow
+keys to switch tabs and drag to reorder the enabled dictionaries. The save draft survives tab
 switches; inactive embedded pages are released after 30 seconds. If a dictionary
 refuses embedding, use Open in browser. Embedded pages use slim 4px scrollbars.
 Sources lists the loaded definition links.

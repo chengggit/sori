@@ -33,3 +33,23 @@ it("restores saved row positions, including disabled tabs, and filters invalid p
   ]);
   stop();
 });
+
+it("adds Papago once for older saved defaults and preserves later disabling", () => {
+  let stored = JSON.stringify({
+    enabled: ["naver-ko", "krdict"],
+    order: ["naver-ko", "krdict"],
+    custom: [],
+  });
+  vi.stubGlobal("localStorage", {
+    getItem: () => stored,
+    setItem: (_key: string, value: string) => (stored = value),
+  });
+  const stop = loadEmbedSettings();
+  expect(get(embedSettings).enabled).toContain("papago");
+  expect(JSON.parse(stored).defaultsVersion).toBe(1);
+  stop();
+  stored = JSON.stringify({ ...JSON.parse(stored), enabled: ["naver-ko", "krdict"] });
+  const stopAgain = loadEmbedSettings();
+  expect(get(embedSettings).enabled).not.toContain("papago");
+  stopAgain();
+});
