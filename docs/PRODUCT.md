@@ -31,7 +31,9 @@ vocabulary with its original context.
 - Saved meanings and attribution remain available offline.
 - Full entries open in the browser. Embedded tabs support Naver, KRDict, Papago,
   and custom lookup URLs, with a saved, user-controlled order.
-- Embedded KRDict uses its mobile website without an API key.
+- The KRDict tab loads its mobile website in an isolated Electron browser view
+  without an API key. Other dictionary tabs use iframes. The Analysis provider
+  remains a separate API-backed lookup requiring a key when KRDict is selected.
 
 Online definitions are separate from local morphological analysis.
 

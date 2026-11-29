@@ -194,3 +194,16 @@ service commands are introduced.
 - CI targets Ubuntu 24.04 LTS, Windows x86_64, and macOS arm64, uploads packages
   and SHA-256 checksums, and runs Rust/Vitest/Playwright/smoke checks.
 - Signing/notarization are separate release steps and are not configured.
+
+### KRDict website view
+
+`electron/main/dictionary-view.cjs` owns an isolated `WebContentsView` for the
+KRDict mobile website, whose framing restrictions prevent iframe embedding.
+The renderer requests it through `platform` and the trusted top-level IPC route.
+The view has no preload or Node integration, uses a separate nonpersistent
+session, denies permissions/downloads, and restricts navigation to HTTPS KRDict.
+Svelte reports visible bounds during sidebar animation, resizing, scrolling and
+zoom. Inactive tabs and application dialogs hide the view; sidebar disposal,
+window closure and renderer failure close its web contents. View IDs prevent an
+old component's cleanup from closing a replacement. Website loading states are
+sent through the existing event envelope. API-based Analysis lookup is separate.

@@ -8,7 +8,8 @@ function loadMainModule(name, mocks, globals = {}) {
   const module = { exports: {} };
   runInNewContext(readFileSync(join(__dirname, "../../electron/main", name), "utf8"), {
     module,
-    require: (id) => (Object.hasOwn(mocks, id) ? mocks[id] : require(id)),
+    require: (id) =>
+      Object.hasOwn(mocks, id) ? mocks[id] : id === "./dictionary-view.cjs" ? () => {} : require(id),
     ...globals,
   });
   return module.exports;

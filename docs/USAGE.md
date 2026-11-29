@@ -102,7 +102,11 @@ YouTube. Local playback uses Chromium's supported codecs; alternate local audio
 track selection is not currently exposed.
 
 The sidebar's Sources section appears only on Analysis. Embedded dictionary hints
-hide after the frame loads.
+hide after the frame loads. KRDict loads the same mobile website used by the Qt
+app in an isolated Electron browser view instead of an iframe. No API key is
+needed for this website tab. It follows sidebar resizing and zoom, hides behind
+app dialogs and when inactive, and closes when the sidebar is dismissed. Open in
+browser remains available.
 
 ## History
 

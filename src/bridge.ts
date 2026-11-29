@@ -1,5 +1,6 @@
 export type Command =
   | "app:ping"
+  | "dictionary:view"
   | "core:invoke"
   | "dev:emit"
   | "dialog:openDocument"

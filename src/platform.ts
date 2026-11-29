@@ -29,6 +29,8 @@ const desktopPlatform: Platform = {
     const host = bridge();
     if (!host) return { ok: false, data: null, error: "Desktop bridge unavailable." };
     switch (command) {
+      case "dictionary:view":
+        return host.invoke<Response<T>>("dictionary:view", payload);
       case "app:ping":
         return host.invoke<Response<T>>("app:ping");
       case "dev:emit":

@@ -15,6 +15,10 @@ async function seed(page: Page, offline = false, provider = "wiktionary") {
       (window as any).failSave = false;
       (window as any).sori = {
         invoke: async (channel: string, command: any, payload: any) => {
+          if (channel === "dictionary:view") {
+            ((window as any).dictionaryViews ??= []).push(command);
+            return { ok: true, data: { status: "loaded", error: "" }, error: "" };
+          }
           if (channel === "shell:openExternal") return null;
           (window as any).analysisCalls.push({ command, payload });
           let data: any = null;
@@ -295,4 +299,27 @@ test("breakdown fetches lexical meanings independently of the current dictionary
   await expect(page.getByTestId("word-breakdown")).toContainText(
     "Fetched ending definition from the dictionary.",
   );
+});
+
+test("KRDict tab loads the mobile website in an isolated native view and hides it on tab switch", async ({
+  page,
+}) => {
+  await seed(page);
+  await page.getByTestId("embed-tab-krdict").click();
+  await expect(page.getByTestId("krdict-site")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as any).dictionaryViews?.some(
+          (view: any) => view.visible && view.word === "개발했다고",
+        ),
+      ),
+    )
+    .toBe(true);
+  await expect(page.locator('iframe[title="KRDict"]')).toHaveCount(0);
+  await expect(page.locator("details.sources")).toHaveCount(0);
+  await page.getByTestId("analysis-tab").click();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).dictionaryViews?.at(-1)?.visible))
+    .toBe(false);
 });

@@ -8,6 +8,7 @@
   import { partOfSpeechLabel } from "./tokens";
   import { AnalysisModel, type WordSource, type WordDraft } from "$lib/analysis/state.svelte";
   import SaveWordPanel from "$lib/analysis/SaveWordPanel.svelte";
+  import KrdictPanel from "$lib/dictionary/KrdictPanel.svelte";
   import DictionaryPanel from "$lib/dictionary/DictionaryPanel.svelte";
   import { embedSettings, loadEmbedSettings } from "$lib/dictionary/embed-settings";
   import {
@@ -312,24 +313,32 @@
             Open in browser
           </button>
         </div>
-        {#if loadedFrames[id] !== url(id) || frameErrors[id]}
-          <p class="px-5 pb-2 text-xs text-muted-foreground">
-            {frameErrors[id] || "If the dictionary doesn't load here, open it in your browser."}
-          </p>
+        {#if id === "krdict"}
+          <KrdictPanel
+            word={analysis.word}
+            active={activeTab === "krdict" && !editing}
+            onEscape={() => onClose?.()}
+          />
+        {:else}
+          {#if loadedFrames[id] !== url(id) || frameErrors[id]}
+            <p class="px-5 pb-2 text-xs text-muted-foreground">
+              {frameErrors[id] || "If the dictionary doesn't load here, open it in your browser."}
+            </p>
+          {/if}
+          <iframe
+            title={label(id)}
+            src={url(id)}
+            sandbox="allow-scripts allow-same-origin allow-popups"
+            onload={(event) => {
+              if (event.currentTarget instanceof HTMLIFrameElement) {
+                loadedFrames[id] = event.currentTarget.src;
+                delete frameErrors[id];
+              }
+            }}
+            onerror={() =>
+              (frameErrors[id] = "This dictionary could not load here. Open it in your browser.")}
+          ></iframe>
         {/if}
-        <iframe
-          title={label(id)}
-          src={url(id)}
-          sandbox="allow-scripts allow-same-origin allow-popups"
-          onload={(event) => {
-            if (event.currentTarget instanceof HTMLIFrameElement) {
-              loadedFrames[id] = event.currentTarget.src;
-              delete frameErrors[id];
-            }
-          }}
-          onerror={() =>
-            (frameErrors[id] = "This dictionary could not load here. Open it in your browser.")}
-        ></iframe>
       </div>
     {/each}
   </div>
