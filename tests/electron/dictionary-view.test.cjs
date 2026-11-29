@@ -25,6 +25,7 @@ test("KRDict browser view is isolated, mobile, bounded and disposed by owner", a
       this.webContents.session = new EventEmitter();
       this.webContents.session.setPermissionRequestHandler = (callback) => (this.permission = callback);
       this.webContents.session.setPermissionCheckHandler = () => {};
+      this.webContents.insertCSS = async () => "scrollbars";
       this.webContents.setZoomFactor = (value) => (this.zoom = value);
       this.webContents.setWindowOpenHandler = (handler) => (this.open = handler);
       this.webContents.loadURL = async (url) => {
@@ -44,7 +45,10 @@ test("KRDict browser view is isolated, mobile, bounded and disposed by owner", a
   runInNewContext(readFileSync(join(__dirname, "../../electron/main/dictionary-view.cjs"), "utf8"), {
     module,
     URL,
-    require: () => ({ BrowserWindow: { fromWebContents: () => window }, WebContentsView: View }),
+    require: (id) =>
+      id === "./dictionary-scrollbars.cjs"
+        ? { css: "" }
+        : { BrowserWindow: { fromWebContents: () => window }, WebContentsView: View },
   });
   let invoke;
   module.exports((_channel, handler) => (invoke = (payload) => handler({ sender }, payload)));
@@ -82,4 +86,38 @@ test("KRDict browser view is isolated, mobile, bounded and disposed by owner", a
   invoke({ id: "test", close: true });
   assert.equal(view.closed, true);
   assert.equal(children.length, 0);
+});
+
+test("dictionary iframe scrollbar styling excludes the app, YouTube and unrelated nested frames", async () => {
+  const handlers = new Map();
+  const mainFrame = {};
+  let styled = 0;
+  let frame = {
+    url: "https://korean.dict.naver.com/koendict/",
+    parent: mainFrame,
+    executeJavaScript: async (script) => {
+      assert.ok(script.includes("adoptedStyleSheets"));
+      styled++;
+    },
+  };
+  const module = { exports: {} };
+  runInNewContext(
+    readFileSync(join(__dirname, "../../electron/main/dictionary-scrollbars.cjs"), "utf8"),
+    {
+      module,
+      URL,
+      require: () => ({ webFrameMain: { fromId: () => frame } }),
+    },
+  );
+  module.exports.attach({ mainFrame, on: (event, handler) => handlers.set(event, handler) });
+  const finish = handlers.get("did-frame-finish-load");
+  finish({}, false, 1, 2);
+  assert.equal(styled, 1);
+  finish({}, true, 1, 2);
+  frame.url = "https://www.youtube.com/embed/abcdefghijk";
+  finish({}, false, 1, 2);
+  frame.url = "https://example.com";
+  frame.parent = {};
+  finish({}, false, 1, 2);
+  assert.equal(styled, 1);
 });

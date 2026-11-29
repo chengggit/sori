@@ -207,3 +207,8 @@ zoom. Inactive tabs and application dialogs hide the view; sidebar disposal,
 window closure and renderer failure close its web contents. View IDs prevent an
 old component's cleanup from closing a replacement. Website loading states are
 sent through the existing event envelope. API-based Analysis lookup is separate.
+
+Dictionary website scrollbars are styled by `dictionary-scrollbars.cjs`. It applies
+CSS only to HTTPS child frames directly under the app, excluding YouTube, and to
+the isolated KRDict view. The sites retain their original response policies; no
+Node or application bridge is exposed to those pages.

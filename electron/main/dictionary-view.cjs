@@ -101,7 +101,12 @@ module.exports = function registerDictionaryView(handle) {
         record.notify = notify;
         contents.on("did-start-loading", () => notify("loading"));
         contents.on("did-finish-load", () => {
-          if (record.status !== "error") notify("loaded");
+          if (record.status !== "error") {
+            void contents
+              .insertCSS(require("./dictionary-scrollbars.cjs").css, { cssOrigin: "user" })
+              .catch(() => {});
+            notify("loaded");
+          }
         });
         contents.on("did-fail-load", (_event, code, _description, _url, mainFrame) => {
           if (mainFrame && code !== -3)

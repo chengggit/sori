@@ -58,6 +58,7 @@ function createWindow() {
     },
   });
   window.removeMenu();
+  require("./dictionary-scrollbars.cjs").attach(window.webContents);
   // Cross-origin embeds do not bubble pointer events to the renderer shell.
   let lastMouseActivity = 0;
   window.webContents.on("before-mouse-event", (_event, mouse) => {

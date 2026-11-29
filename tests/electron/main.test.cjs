@@ -9,7 +9,13 @@ function loadMainModule(name, mocks, globals = {}) {
   runInNewContext(readFileSync(join(__dirname, "../../electron/main", name), "utf8"), {
     module,
     require: (id) =>
-      Object.hasOwn(mocks, id) ? mocks[id] : id === "./dictionary-view.cjs" ? () => {} : require(id),
+      Object.hasOwn(mocks, id)
+        ? mocks[id]
+        : id === "./dictionary-scrollbars.cjs"
+          ? { attach() {} }
+          : id === "./dictionary-view.cjs"
+            ? () => {}
+            : require(id),
     ...globals,
   });
   return module.exports;

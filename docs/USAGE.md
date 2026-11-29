@@ -134,7 +134,8 @@ Open a filled bookmark to edit or remove the saved entry.
 Dictionary tabs stay beside Analysis. Use arrow keys to switch tabs, or drag /
 Alt+Arrow keys to reorder the enabled dictionaries. The save draft survives tab
 switches; inactive embedded pages are released after 30 seconds. If a dictionary
-refuses embedding, use Open in browser. Sources lists the loaded definition links.
+refuses embedding, use Open in browser. Embedded pages use slim 4px scrollbars.
+Sources lists the loaded definition links.
 
 ## Dictionaries
 
