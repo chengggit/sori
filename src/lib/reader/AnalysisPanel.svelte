@@ -28,6 +28,7 @@
   let activeTab = $state("analysis");
   let frames = $state<string[]>([]);
   let frameErrors = $state<Record<string, string>>({});
+  let loadedFrames = $state<Record<string, string>>({});
   let editing = $state(false);
   let draft = $state<WordDraft>({ word: "", meaning: "", note: "", tags: [] });
   let dragged = $state<string | null>(null);
@@ -36,11 +37,15 @@
   const parts = $derived(wordBreakdown(analysis.tokens));
   const terms = $derived(analysis.lookupTerms ?? wholeWordTerms(analysis.word, analysis.tokens));
   const sources = $derived([
-    ...new Set(
-      [...model.definitions, ...(model.saved?.definition ? [model.saved.definition] : [])]
-        .map((definition) => definition.sourceUrl)
-        .filter((url) => url.startsWith("https://")),
-    ),
+    ...new Map(
+      [
+        ...model.definitions,
+        ...Object.values(model.partMeanings).flat(),
+        ...(model.saved?.definition ? [model.saved.definition] : []),
+      ]
+        .filter((definition) => definition.sourceUrl.startsWith("https://"))
+        .map((definition) => [`${definition.sourceUrl}\0${definition.term}`, definition]),
+    ).values(),
   ]);
   const displayedDefinitions = $derived(
     model.definitions.length
@@ -86,6 +91,8 @@
           key,
           setTimeout(() => {
             frames = frames.filter((entry) => entry !== key);
+            delete loadedFrames[key];
+            delete frameErrors[key];
             timers.delete(key);
           }, 30_000),
         );
@@ -228,9 +235,12 @@
       hidden={activeTab !== "analysis"}
       class="analysis-body"
     >
-      {#if model.loading}<p role="status" class="mb-3 text-xs text-muted-foreground">
-          Looking up…
-        </p>{/if}
+      {#if model.loading}
+        <div class="border-b border-border pb-3 text-muted-foreground">
+          <p class="mb-1 text-xs">Dictionary lookup</p>
+          <p role="status" class="text-sm">Looking up meaning…</p>
+        </div>
+      {/if}
       {#if model.error}<p
           role="alert"
           data-testid="dictionary-error"
@@ -238,7 +248,7 @@
         >
           {model.error} <button class="underline" onclick={() => model.lookup()}>Retry</button>
         </p>{/if}
-      {#if displayedDefinitions.length}
+      {#if !model.loading && displayedDefinitions.length}
         <DictionaryPanel
           definitions={displayedDefinitions}
           selected={model.selected}
@@ -259,23 +269,27 @@
             : "No dictionary meanings found."}
         </p>
       {/if}
-      {#if !displayedDefinitions.length}
-        <p class="mb-3 text-xs text-muted-foreground">Word breakdown</p>
-        <ol class="grid gap-3">
-          {#each parts as part, index (index)}<li>
-              <button
-                class="font-[family-name:var(--font-korean)] underline decoration-dotted"
-                onclick={() => model.lookup([part.term])}
-                data-testid={`lookup-${part.term}`}
-              >
-                {part.term}
-              </button><span class="ml-2 text-xs text-muted-foreground">
-                {partOfSpeechLabel(part.tag)}
-              </span>{#if part.explanation}<p class="mt-1 text-xs text-muted-foreground">
-                  {part.explanation}
-                </p>{/if}
-            </li>{/each}
-        </ol>
+      {#if !model.loading && parts.length}
+        <section class="mt-5" aria-label="Word breakdown" data-testid="word-breakdown">
+          <h3 class="mb-3 text-xs text-muted-foreground">Word breakdown</h3>
+          <ol class="grid gap-3">
+            {#each parts as part, index (index)}<li>
+                <span class="font-[family-name:var(--font-korean)]" lang="ko">{part.term}</span><span
+                  class="ml-2 text-xs text-muted-foreground"
+                >
+                  {partOfSpeechLabel(part.tag)}
+                </span>{#if model.partMeanings[part.term]?.length}
+                  <p class="mt-1 text-sm">{model.partMeanings[part.term][0].text}</p>
+                {:else if model.partErrors[part.term]}
+                  <p class="mt-1 text-xs text-muted-foreground">{model.partErrors[part.term]}</p>
+                {:else if model.partsLoading}
+                  <p class="mt-1 text-xs text-muted-foreground">Looking up meaning…</p>
+                {:else if model.partMeanings[part.term]}
+                  <p class="mt-1 text-xs text-muted-foreground">No dictionary meaning found.</p>
+                {/if}
+              </li>{/each}
+          </ol>
+        </section>
       {/if}
       {#if model.saveError && !editing}<p role="alert" class="mt-3 text-sm text-destructive">
           {model.saveError}
@@ -298,18 +312,23 @@
             Open in browser
           </button>
         </div>
-        <p class="px-5 pb-2 text-xs text-muted-foreground">
-          {frameErrors[id] || "If the dictionary doesn't load here, open it in your browser."}
-        </p>
+        {#if loadedFrames[id] !== url(id) || frameErrors[id]}
+          <p class="px-5 pb-2 text-xs text-muted-foreground">
+            {frameErrors[id] || "If the dictionary doesn't load here, open it in your browser."}
+          </p>
+        {/if}
         <iframe
           title={label(id)}
           src={url(id)}
           sandbox="allow-scripts allow-same-origin allow-popups"
+          onload={(event) => {
+            if (event.currentTarget instanceof HTMLIFrameElement) {
+              loadedFrames[id] = event.currentTarget.src;
+              delete frameErrors[id];
+            }
+          }}
           onerror={() =>
-            (frameErrors = {
-              ...frameErrors,
-              [id]: "This dictionary could not load here. Open it in your browser.",
-            })}
+            (frameErrors[id] = "This dictionary could not load here. Open it in your browser.")}
         ></iframe>
       </div>
     {/each}
@@ -324,16 +343,43 @@
       onRemove={() => model.remove()}
       onClose={closeEditor}
     />
-  {:else}
+  {:else if activeTab === "analysis"}
     <details class="sources">
       <summary>Sources</summary>
       <div class="grid gap-2 pt-2">
-        {#each sources as source (source)}<button
-            class="text-left underline"
-            onclick={() => void openExternal(source)}
-          >
-            {source.includes("wiktionary.org") ? "Wiktionary · CC BY-SA" : "KRDict"} · {source}
-          </button>{:else}<p>No dictionary sources loaded.</p>{/each}
+        {#each sources as source (`${source.sourceUrl}\0${source.term}`)}
+          <p>
+            <a
+              href={source.sourceUrl}
+              class="underline"
+              lang="ko"
+              onclick={(event) => {
+                event.preventDefault();
+                void openExternal(source.sourceUrl);
+              }}
+            >
+              {normalizeDisplayText(source.term)}
+            </a>
+            <span>
+              · {source.sourceUrl.includes("wiktionary.org") ? "Wiktionary" : "KRDict"}
+            </span>
+          </p>
+        {/each}
+        {#if sources.some((source) => source.sourceUrl.includes("wiktionary.org"))}
+          <p>
+            Wiktionary definitions are licensed under
+            <a
+              href="https://creativecommons.org/licenses/by-sa/4.0/"
+              class="underline"
+              onclick={(event) => {
+                event.preventDefault();
+                void openExternal("https://creativecommons.org/licenses/by-sa/4.0/");
+              }}
+            >
+              CC BY-SA 4.0
+            </a>.
+          </p>
+        {/if}
       </div>
     </details>
   {/if}

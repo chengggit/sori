@@ -7,6 +7,15 @@ function token(form: string, tag: string): KoreanToken {
 }
 
 describe("breakdown", () => {
+  it("forms dictionary lookup terms for every part of 쉬어보면", () => {
+    const parts = wordBreakdown([
+      token("쉬", "VV"),
+      token("어", "EC"),
+      token("보", "VX"),
+      token("면", "EC"),
+    ]);
+    expect(parts.map((part) => part.term)).toEqual(["쉬다", "-어", "보다", "-면"]);
+  });
   it("forms dictionary entries for particles and verbs", () => {
     expect(dictionaryForm(token("은", "JX"))).toBe("-은");
     expect(dictionaryForm(token("가다", "VV"))).toBe("가다다");
@@ -23,9 +32,9 @@ describe("breakdown", () => {
     expect(terms).toContain("공부하다");
   });
 
-  it("merges 하 into a preceding noun and explains common endings", () => {
+  it("merges 하 into a preceding noun and keeps endings separate", () => {
     const parts = wordBreakdown([token("공부", "NNG"), token("하", "XSV"), token("았", "EP")]);
     expect(parts[0]).toMatchObject({ form: "공부하", term: "공부하다", tag: "VV" });
-    expect(parts[1].explanation).toMatch(/Past tense/);
+    expect(parts[1]).toMatchObject({ term: "-았", tag: "EP" });
   });
 });

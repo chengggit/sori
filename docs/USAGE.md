@@ -37,7 +37,14 @@ only removes its library entry and leaves the original media file on disk.
 
 Import TXT files or PDFs, or paste text in My Library. Click Korean words to
 analyze them and save vocabulary with context. Meanings, notes, and tags can be
-edited later; saving words with your own meaning works offline.
+edited later; saving words with your own meaning works offline. The Analysis tab
+shows Kiwi word breakdowns and parts of speech alongside dictionary definitions.
+Each part, including endings, particles and auxiliaries, fetches its meaning from
+the selected dictionary with the same KRDict-to-Wiktionary fallback. Grammar-part
+results are filtered by part of speech. Missing entries are shown explicitly;
+there are no handwritten grammar explanations. Segmentation works offline, while
+fetching meanings requires a connection.
+When KRDict has no definition or returns an error, lookup tries Wiktionary.
 Only Korean ranges respond to hover and clicks; foreign text, punctuation, emoji
 and standalone numbers stay plain. Numbers attached to Korean, such as `3,000회`,
 remain part of the word. In normal text documents, Ctrl/Cmd + scroll wheel zooms
@@ -93,6 +100,9 @@ YouTube opens in the same Watch layout with its embedded player controls and
 cached/fetched transcript. Its playback and codec support remain controlled by
 YouTube. Local playback uses Chromium's supported codecs; alternate local audio
 track selection is not currently exposed.
+
+The sidebar's Sources section appears only on Analysis. Embedded dictionary hints
+hide after the frame loads.
 
 ## History
 

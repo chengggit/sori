@@ -14,7 +14,7 @@ async function seed(page: Page, offline = false, provider = "wiktionary") {
       (window as any).analysisCalls = [];
       (window as any).failSave = false;
       (window as any).sori = {
-        invoke: async (channel: string, command: string, payload: any) => {
+        invoke: async (channel: string, command: any, payload: any) => {
           if (channel === "shell:openExternal") return null;
           (window as any).analysisCalls.push({ command, payload });
           let data: any = null;
@@ -28,7 +28,44 @@ async function seed(page: Page, offline = false, provider = "wiktionary") {
             ];
           if (command === "dictionary:settings") data = { provider, hasKey: provider === "krdict" };
           if (command === "dictionary:lookup") {
-            if (offline || (window as any).lookupFail)
+            if (
+              (window as any).krdictHasResults &&
+              payload.provider === "krdict" &&
+              payload.term === "개발하다"
+            )
+              return {
+                ok: true,
+                error: "",
+                data: [
+                  {
+                    ...definition("KRDict fetched meaning"),
+                    sourceUrl: "https://krdict.korean.go.kr/eng/dicSearch/SearchView?ParaWordNo=1234",
+                  },
+                ],
+              };
+            if (
+              payload.term === "-었" &&
+              payload.provider === "wiktionary" &&
+              !offline &&
+              !(window as any).lookupFail
+            )
+              return {
+                ok: true,
+                error: "",
+                data: [
+                  {
+                    term: "-었",
+                    partOfSpeech: "suffix",
+                    text: "Fetched ending definition from the dictionary.",
+                    sourceUrl: "https://en.wiktionary.org/wiki/-었",
+                  },
+                ],
+              };
+            if (
+              offline ||
+              (window as any).lookupFail ||
+              ((window as any).krdictFail && payload.provider === "krdict")
+            )
               return { ok: false, data: null, error: "Dictionary is offline." };
             data =
               payload.provider !== "krdict" && payload.term === "개발하다"
@@ -83,6 +120,13 @@ test("automatic lemma lookup, selectable meanings, saved definitions and editabl
 }) => {
   await seed(page);
   await expect(page.getByTestId("dictionary-definitions").getByRole("button")).toHaveCount(3);
+  const breakdown = page.getByTestId("word-breakdown");
+  await expect(breakdown).toBeVisible();
+  await expect(breakdown).toContainText("개발하다");
+  await expect(breakdown).toContainText("develop; exploit");
+  await expect(breakdown).toContainText("-었");
+  await expect(breakdown).toContainText("Fetched ending definition from the dictionary.");
+  await expect(breakdown).toContainText("-다고");
   await page.getByRole("button", { name: "See 1 more meaning" }).click();
   await expect(page.getByTestId("dictionary-definitions").getByRole("button")).toHaveCount(4);
   await page.getByRole("button", { name: "Select meaning 2", exact: true }).click();
@@ -124,7 +168,9 @@ test("automatic lemma lookup, selectable meanings, saved definitions and editabl
 test("lookup failures retain morphology and allow offline custom meanings", async ({ page }) => {
   await seed(page, true);
   await expect(page.getByTestId("dictionary-error")).toContainText("offline");
-  await expect(page.getByTestId("analysis-panel")).toContainText("Past tense");
+  await expect(page.getByTestId("word-breakdown")).toContainText("-었");
+  await expect(page.getByTestId("word-breakdown")).toContainText("Ending");
+  await expect(page.getByTestId("word-breakdown")).not.toContainText("Past tense");
   await page.getByRole("button", { name: "Save word", exact: true }).click();
   await page.getByRole("textbox", { name: "Meanings" }).fill("offline custom meaning");
   await page.getByRole("button", { name: "Save word", exact: true }).click();
@@ -142,6 +188,10 @@ test("dictionary tabs retain frames and drafts, reorder by keyboard, and dismiss
   await expect(page.frameLocator('iframe[title="Naver"]').getByRole("heading")).toHaveText(
     "Naver dictionary",
   );
+  await expect(
+    page.getByText("If the dictionary doesn't load here, open it in your browser.", { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator("details.sources")).toHaveCount(0);
   await page.getByTestId("analysis-tab").click();
   await expect(page.locator('iframe[title="Naver"]')).toHaveCount(1);
   await page.clock.fastForward(31_000);
@@ -195,9 +245,7 @@ test("analysis panel visual baselines", async ({ page }) => {
     .screenshot({ path: "test-results/analysis-baseline/save.png" });
 });
 
-test("KRDict empty results fall back to Wiktionary while provider errors stay visible", async ({
-  page,
-}) => {
+test("KRDict empty results fall back to Wiktionary", async ({ page }) => {
   await seed(page, false, "krdict");
   await expect(page.getByRole("button", { name: "Select meaning 1", exact: true })).toBeVisible();
   expect(
@@ -209,7 +257,7 @@ test("KRDict empty results fall back to Wiktionary while provider errors stay vi
   ).toBe(true);
 });
 
-test("KRDict failures do not silently switch providers", async ({ page }) => {
+test("KRDict and Wiktionary failures show the fallback error", async ({ page }) => {
   await seed(page, true, "krdict");
   await expect(page.getByTestId("dictionary-error")).toContainText("offline");
   expect(
@@ -218,5 +266,33 @@ test("KRDict failures do not silently switch providers", async ({ page }) => {
         .filter((call: any) => call.command === "dictionary:lookup")
         .map((call: any) => call.payload.provider),
     ),
-  ).toEqual(["krdict"]);
+  ).toEqual(["krdict", "wiktionary"]);
+});
+
+test("KRDict errors fall back to Wiktionary definitions", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).krdictFail = true;
+  });
+  await seed(page, false, "krdict");
+  await expect(page.getByRole("button", { name: "Select meaning 1", exact: true })).toBeVisible();
+  await expect(page.getByTestId("dictionary-error")).toHaveCount(0);
+  expect(
+    await page.evaluate(() =>
+      (window as any).analysisCalls
+        .filter((call: any) => call.command === "dictionary:lookup")
+        .map((call: any) => call.payload.provider),
+    ),
+  ).toContain("wiktionary");
+});
+
+test("breakdown fetches lexical meanings independently of the current dictionary result", async ({
+  page,
+}) => {
+  await seed(page);
+  await expect(page.getByTestId("dictionary-definitions")).toBeVisible();
+  await expect(page.getByTestId("word-breakdown").getByRole("button")).toHaveCount(0);
+  await expect(page.getByTestId("word-breakdown")).toContainText("develop; exploit");
+  await expect(page.getByTestId("word-breakdown")).toContainText(
+    "Fetched ending definition from the dictionary.",
+  );
 });
