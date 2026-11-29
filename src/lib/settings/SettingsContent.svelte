@@ -190,7 +190,7 @@
   }
   nav button[aria-current] {
     background: var(--accent-soft);
-    color: var(--dashboard-accent);
+    color: var(--foreground);
     font-weight: 600;
   }
   .category {

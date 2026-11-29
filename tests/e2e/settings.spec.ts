@@ -136,7 +136,7 @@ test("KRDict selection, validation, replacement and removal show canonical state
   await key.press("Enter");
   await expect(key).toHaveValue(saved);
   await expect(
-    page.getByText("KRDict key saved. Analysis dictionary updated.", { exact: true }),
+    page.getByText("KRDict API key saved.", { exact: true }),
   ).toBeVisible();
   await expect(provider).toHaveText("KRDict");
   const replacement = "fedcba9876543210fedcba9876543210";

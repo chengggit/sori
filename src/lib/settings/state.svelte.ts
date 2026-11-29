@@ -76,7 +76,7 @@ export class SettingsModel {
     state.busy = false;
   }
   chooseProvider(provider: DictionaryProvider) {
-    return this.mutate("dictionary", () => selectDictionary(provider), "Analysis dictionary updated.");
+    return this.mutate("dictionary", () => selectDictionary(provider), "");
   }
   commitKrdict(selectAfterSave = false) {
     const key = this.krdictKey.trim();
@@ -90,7 +90,7 @@ export class SettingsModel {
         const saved = await saveDictionaryKey(key);
         return saved.ok && selectAfterSave ? selectDictionary("krdict") : saved;
       },
-      selectAfterSave ? "KRDict key saved. Analysis dictionary updated." : "KRDict API key saved.",
+      "KRDict API key saved.",
     );
   }
   removeKrdict() {

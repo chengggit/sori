@@ -130,7 +130,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         await fill("KRDict API key", "0123456789abcdef0123456789abcdef");
         await js(`document.activeElement.blur()`);
         await waitFor(
-          `[...document.querySelectorAll('[data-testid=dictionary-settings] p')].some(node => node.textContent === 'KRDict key saved. Analysis dictionary updated.')`,
+          `[...document.querySelectorAll('[data-testid=dictionary-settings] p')].some(node => node.textContent === 'KRDict API key saved.')`,
         );
         await waitFor(
           `document.querySelector('[data-testid=dictionary-settings] [role=combobox]').textContent.includes('KRDict')`,
