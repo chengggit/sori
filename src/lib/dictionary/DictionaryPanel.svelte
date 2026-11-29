@@ -57,7 +57,6 @@
     font-size: 16px;
     line-height: 1.3;
   }
-  .meaning:hover,
   .meaning:focus-visible {
     background: var(--neutral-hover);
   }
