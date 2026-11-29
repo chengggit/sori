@@ -46,6 +46,7 @@ export type Command =
   | "youtube:addSubscription"
   | "youtube:removeSubscription"
   | "youtube:subscriptions"
+  | "youtube:channelProfiles"
   | "youtube:saveProgress"
   | "youtube:captionTracks"
   | "youtube:fetchTranscript"

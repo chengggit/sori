@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { Search, RefreshCw, Users, Trash2, Plus } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import * as Sheet from "$lib/components/ui/sheet";
+  import ChannelAvatar from "$lib/youtube/ChannelAvatar.svelte";
   import VideoGrid from "$lib/youtube/VideoGrid.svelte";
   import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
   import { Explore } from "$lib/explore/state.svelte";
@@ -13,6 +14,10 @@
   const discovery = model.discovery;
   let query = $state("");
   let subscriptionsOpen = $state(false);
+  $effect(() => {
+    const channels = discovery.channels;
+    if (subscriptionsOpen) untrack(() => void model.loadChannelProfiles(channels));
+  });
   let scroller: HTMLElement | null = null;
   let active = true;
   const busy = $derived(discovery.loading || discovery.loadingMore);
@@ -159,7 +164,10 @@
 </div>
 
 <Sheet.Root bind:open={subscriptionsOpen}>
-  <Sheet.Content class="w-[560px] max-w-[calc(100vw-32px)] rounded-2xl border-transparent gap-0 pb-0">
+  <Sheet.Content
+    class="w-[560px] max-w-[calc(100vw-32px)] rounded-2xl border-transparent gap-0 pb-0"
+    overlayProps={{ style: "backdrop-filter:none;" }}
+  >
     <Sheet.Header>
       <Sheet.Title>Subscriptions</Sheet.Title><Sheet.Description>
         Add YouTube channels to build your feed.
@@ -181,6 +189,7 @@
           disabled={model.changingSubscriptions}
         /><Button
           type="submit"
+          class="bg-accent-soft text-dashboard-accent hover:bg-accent-soft"
           disabled={model.changingSubscriptions || !discovery.hasKey || !model.channelInput.trim()}
         >
           <Plus size={15} />{model.changingSubscriptions ? "Updating…" : "Add channel"}
@@ -200,12 +209,22 @@
             Retry subscriptions
           </Button>
         </div>{/if}
+      {#if model.profileError}<div
+          class="flex items-center justify-between gap-2 text-xs text-muted-foreground"
+        >
+          <p>{model.profileError}</p>
+          <Button
+            variant="ghost"
+            size="sm"
+            onclick={() => void model.loadChannelProfiles(discovery.channels)}
+          >
+            Retry pictures
+          </Button>
+        </div>{/if}
       {#if discovery.channels.length}<ul class="channel-list">
           {#each discovery.channels as channel (channel.channelId)}<li>
-              <div class="min-w-0">
-                <p class="truncate font-medium">{channel.title}</p>
-                <p class="truncate text-xs text-muted-foreground">{channel.channelId}</p>
-              </div>
+              <ChannelAvatar title={channel.title} url={model.profileUrls[channel.channelId]} />
+              <p class="min-w-0 flex-1 truncate font-medium">{channel.title}</p>
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -220,20 +239,6 @@
       {:else if !discovery.channelsError}<p class="text-sm text-muted-foreground">
           No subscriptions yet.
         </p>{/if}
-      <div class="flex justify-end">
-        <Button
-          variant="outline"
-          onclick={() => {
-            subscriptionsOpen = false;
-            query = "";
-            void model.feed();
-            if (scroller) scroller.scrollTop = 0;
-          }}
-          disabled={!discovery.hasKey}
-        >
-          View feed
-        </Button>
-      </div>
     </div>
   </Sheet.Content>
 </Sheet.Root>

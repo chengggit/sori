@@ -117,3 +117,7 @@ export function saveYouTubeKey(key: string) {
 export function removeYouTubeKey() {
   return platform.invoke<null>("youtube:removeKey");
 }
+
+export function channelProfiles(ids: string[]) {
+  return platform.invoke<Record<string, string>>("youtube:channelProfiles", { ids });
+}

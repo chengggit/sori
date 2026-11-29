@@ -106,6 +106,61 @@ fn get_json(url: Url) -> Result<Value, String> {
     serde_json::from_slice(&body).map_err(|_| "Could not read the YouTube response.".into())
 }
 
+pub(crate) fn channel_profiles(ids: &[String]) -> Result<HashMap<String, String>, String> {
+    if ids.len() > 50
+        || ids.iter().any(|id| {
+            id.len() != 24
+                || !id.starts_with("UC")
+                || !id
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+        })
+    {
+        return Err("Invalid channel IDs.".into());
+    }
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let key = api_key().ok_or("Add a YouTube API key in Settings first.")?;
+    let mut url = Url::parse("https://www.googleapis.com/youtube/v3/channels")
+        .expect("constant channels URL");
+    url.query_pairs_mut().extend_pairs([
+        ("part", "snippet"),
+        ("id", &ids.join(",")),
+        ("key", &key),
+    ]);
+    let data = get_json(url)?;
+    Ok(profile_urls(
+        data["items"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default(),
+    ))
+}
+
+fn profile_urls(items: &[Value]) -> HashMap<String, String> {
+    items
+        .iter()
+        .filter_map(|item| {
+            let id = item["id"].as_str()?;
+            let thumbnails = &item["snippet"]["thumbnails"];
+            let value = thumbnails["medium"]["url"]
+                .as_str()
+                .or_else(|| thumbnails["default"]["url"].as_str())?;
+            let url = Url::parse(value).ok()?;
+            if url.scheme() != "https"
+                || !matches!(
+                    url.host_str(),
+                    Some("yt3.ggpht.com" | "yt3.googleusercontent.com")
+                )
+            {
+                return None;
+            }
+            Some((id.to_owned(), value.to_owned()))
+        })
+        .collect()
+}
+
 pub(crate) fn resolve_channel(input: &str) -> Result<Subscription, String> {
     let input = input.trim();
     if input.is_empty() || input.len() > 250 {
@@ -686,5 +741,24 @@ mod tests {
     #[ignore = "requires a YouTube Data API key and network access"]
     fn live_search() {
         assert!(!search("한국어 대화", "").unwrap().videos.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod channel_profile_tests {
+    use super::*;
+    #[test]
+    fn reads_profile_artwork_and_rejects_untrusted_urls() {
+        let data = json!([
+            {"id":"one","snippet":{"thumbnails":{"medium":{"url":"https://yt3.ggpht.com/one"},"default":{"url":"https://yt3.ggpht.com/small"}}}},
+            {"id":"two","snippet":{"thumbnails":{"default":{"url":"https://yt3.googleusercontent.com/two"}}}},
+            {"id":"bad","snippet":{"thumbnails":{"medium":{"url":"https://example.com/image"}}}},
+            {"id":"insecure","snippet":{"thumbnails":{"medium":{"url":"http://yt3.ggpht.com/image"}}}}
+        ]);
+        let urls = profile_urls(data.as_array().unwrap());
+        assert_eq!(urls.len(), 2);
+        assert_eq!(urls["one"], "https://yt3.ggpht.com/one");
+        assert_eq!(urls["two"], "https://yt3.googleusercontent.com/two");
+        assert!(channel_profiles(&["invalid".into()]).is_err());
     }
 }

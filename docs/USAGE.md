@@ -154,13 +154,15 @@ Settings.
 
 Open **Explore** to search YouTube or browse History, Science & nature, Food &
 cooking, Comedy, Interviews, Arts & crafts, Music, and Daily life. Search and
-topics require a YouTube Data API key in Settings. **Paste video link** opens an
-embeddable video in Watch without a developer key. A saved key takes priority
+topics require a YouTube Data API key in Settings. Home’s **Paste YouTube link**
+opens an embeddable video in Watch without a developer key. A saved key takes priority
 over `SORI_YOUTUBE_API_KEY` or `.env.local`; removing it restores that fallback.
 
 **Subscriptions** opens channel management. Add a channel link, @handle or channel
-ID, or remove a saved channel. **Your feed** shows subscribed uploads; **Refresh
-videos** reloads the selected topic, search or feed. Scroll near the end or use
+ID, or remove a saved channel. The popup shows circular channel pictures and names;
+profile pictures are loaded in batches and reused during the app session, with
+initials if unavailable. The subscribed feed appears on Home. **Refresh videos**
+reloads the selected topic or search. Scroll near the end or use
 **Load more** to append results. Failed requests offer Retry and retain loaded
 pages. Search settings and channel errors remain separate.
 
