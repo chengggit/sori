@@ -250,11 +250,12 @@
         layer.addEventListener("click", (event) => {
           const target = event.target as HTMLElement;
           if (target === layer) {
-            if (mode === "book")
-              goTo(
-                currentPage +
-                  (event.clientX < host.getBoundingClientRect().x + host.clientWidth / 2 ? -1 : 1),
-              );
+            if (mode === "book") {
+              const bounds = host.getBoundingClientRect();
+              const edge = Math.min(56, bounds.width * 0.08);
+              if (event.clientX <= bounds.left + edge) goTo(currentPage - 1);
+              else if (event.clientX >= bounds.right - edge) goTo(currentPage + 1);
+            }
             return;
           }
           const hit = wordAt(event);

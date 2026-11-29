@@ -63,7 +63,9 @@ A note needs a meaning. Saved context and meanings remain after removing their
 source document or video from My Library.
 
 PDFs offer **Book** and **Scroll** views. In Book view, turn pages with the
-toolbar arrows, Left/Right keys, or the blank left/right halves of a page.
+toolbar arrows, Left/Right keys, or blank areas near the left/right page edges.
+Click-to-turn zones occupy the outer 8% on each side, capped at 56px; clicking
+the middle of a page does not turn it.
 Book fits the page to the window; Scroll lists wider pages continuously. The
 mode toggle preserves the current page. Use the −/+ buttons, Ctrl/Cmd+Shift++
 and −−, Ctrl/Cmd + scroll wheel, or click the percentage to reset to 100%. In

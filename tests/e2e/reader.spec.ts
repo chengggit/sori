@@ -149,6 +149,15 @@ test("PDF fits Book view and preserves its page across zoom, Scroll and resize",
   await expect(page.getByTestId("pdf-page")).toHaveText("Page 1 / 3");
   await page.getByRole("button", { name: "Next page", exact: true }).click();
   await expect(page.getByTestId("pdf-page")).toHaveText("Page 2 / 3");
+  const paper = page.getByTestId("pdf-container").locator("[data-page]");
+  const paperBox = (await paper.boundingBox())!;
+  await paper.click({ position: { x: paperBox.width / 2, y: paperBox.height / 2 } });
+  await expect(page.getByTestId("pdf-page")).toHaveText("Page 2 / 3");
+  await paper.click({ position: { x: paperBox.width - 10, y: paperBox.height / 2 } });
+  await expect(page.getByTestId("pdf-page")).toHaveText("Page 3 / 3");
+  await paper.click({ position: { x: 10, y: paperBox.height / 2 } });
+  await expect(page.getByTestId("pdf-page")).toHaveText("Page 2 / 3");
+
   const box = (await canvas.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(1030);
   const appZoom = await page.evaluate(() => document.documentElement.style.zoom);
