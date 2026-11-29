@@ -23,7 +23,14 @@
     source,
     onClose,
     docked = false,
-  }: { analysis: Analysis; source?: WordSource; onClose?: () => void; docked?: boolean } = $props();
+    active = true,
+  }: {
+    analysis: Analysis;
+    source?: WordSource;
+    onClose?: () => void;
+    docked?: boolean;
+    active?: boolean;
+  } = $props();
   const model = new AnalysisModel();
   let panel: HTMLElement | null = $state(null);
   let activeTab = $state("analysis");
@@ -162,7 +169,7 @@
 
 <svelte:window
   onkeydown={(event) => {
-    if (panel?.contains(document.activeElement)) onKey(event);
+    if (active && panel?.contains(document.activeElement)) onKey(event);
   }}
 />
 <section
@@ -170,7 +177,7 @@
   class="analysis"
   class:docked
   aria-label="Word analysis"
-  data-testid="analysis-panel"
+  data-testid={active ? "analysis-panel" : undefined}
 >
   <div class="tabs-row">
     <div role="tablist" aria-label="Word tools" class="tabs">
@@ -311,7 +318,7 @@
         {#if id === "krdict"}
           <KrdictPanel
             word={analysis.word}
-            active={activeTab === "krdict" && !editing}
+            active={active && activeTab === "krdict" && !editing}
             onEscape={() => onClose?.()}
           />
         {:else}

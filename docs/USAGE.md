@@ -105,7 +105,7 @@ The sidebar's Sources section appears only on Analysis. Embedded dictionary hint
 hide after the frame loads. KRDict loads the same mobile website used by the Qt
 app in an isolated Electron browser view instead of an iframe. No API key is
 needed for this website tab. It follows sidebar resizing and zoom, hides behind
-app dialogs and when inactive, and closes when the sidebar is dismissed. Open in
+app dialogs and when inactive, and closes after the sidebar has remained dismissed for 30 seconds. Open in
 browser remains available.
 
 ## History
@@ -131,9 +131,11 @@ change the word, meaning, comma-separated tags and optional note before saving.
 Words can also be saved with your own meaning offline, or without a meaning.
 Open a filled bookmark to edit or remove the saved entry.
 
-Dictionary tabs stay beside Analysis. Papago is included by default. Use arrow
-keys to switch tabs and drag to reorder the enabled dictionaries. The save draft survives tab
-switches; inactive embedded pages are released after 30 seconds. If a dictionary
+Dictionary tabs stay beside Analysis. Papago is included by default. Use arrow keys to switch tabs and drag
+to reorder the enabled dictionaries. The save draft survives tab
+switches; inactive embedded pages are released after 30 seconds. Closing the sidebar
+keeps its loaded tabs hidden for 30 seconds so reopening can reuse them. Selected
+reading words remain underlined while analysis is open. If a dictionary
 refuses embedding, use Open in browser. Embedded pages use slim 4px scrollbars.
 Sources lists the loaded definition links.
 

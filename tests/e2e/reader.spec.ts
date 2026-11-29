@@ -72,6 +72,8 @@ test("text reader uses its document title, plain column and preserved progress",
   await expect(page.getByTestId("token-0")).toBeVisible();
   await page.getByTestId("token-0").click();
   await expect(page.getByTestId("reader-analysis")).toBeVisible();
+  await page.getByTestId("reader-analysis").hover();
+  await expect(page.getByTestId("token-0")).toHaveCSS("text-decoration-line", "underline");
   await page.getByRole("button", { name: "Close analysis", exact: true }).click();
   await expect(page.getByTestId("reader-analysis")).toHaveCount(0);
   await page.screenshot({ path: "test-results/reader-baseline/text.png" });
@@ -140,7 +142,7 @@ test("PDF fits Book view and preserves its page across zoom, Scroll and resize",
   const fontSize = await word.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
   expect(fontSize).toBeCloseTo((20 * (await canvas.boundingBox())!.width) / 612, 1);
   await word.hover();
-  const underline = page.locator(".pdf-word-hover");
+  const underline = page.locator(".pdf-word-hover:not(.pdf-word-selected)");
   await expect(underline).toBeHidden();
   await word.click();
   await expect(page.getByTestId("analysis-panel")).toHaveCount(0);

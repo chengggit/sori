@@ -20,12 +20,22 @@
     position,
     onProgress,
     onWord,
+    selectionActive = false,
   }: {
     documentId: number;
     position: number;
     onProgress: (position: number) => void;
     onWord: (word: string) => void;
+    selectionActive?: boolean;
   } = $props();
+  let selectedRange: { page: number; span: number; start: number; end: number } | null = null;
+  $effect(() => {
+    if (!selectionActive) {
+      container
+        ?.querySelectorAll<HTMLElement>(".pdf-word-selected")
+        .forEach((line) => (line.hidden = true));
+    }
+  });
   let pdf: PDFDocumentProxy | null = null;
   let pageCount = $state(0),
     currentPage = $state(1);
@@ -190,13 +200,43 @@
               event.clientY >= rect.top &&
               event.clientY <= rect.bottom
             )
-              return { rect, text: range.toString() };
+              return {
+                rect,
+                text: range.toString(),
+                span: textLayer.textDivs.indexOf(target),
+                start: word.start,
+                end: word.end,
+              };
           }
         }
         const underline = document.createElement("div");
         underline.className = "pdf-word-hover";
         underline.hidden = true;
         host.append(underline);
+        function drawUnderline(line: HTMLElement, rect: DOMRect) {
+          const bounds = host.getBoundingClientRect();
+          const scaleX = bounds.width / host.offsetWidth;
+          const scaleY = bounds.height / host.offsetHeight;
+          line.style.left = `${(rect.left - bounds.left) / scaleX}px`;
+          line.style.top = `${(rect.bottom - bounds.top) / scaleY}px`;
+          line.style.width = `${rect.width / scaleX}px`;
+          // Use the displayed text height, not a fixed border that overwhelms fit-to-page text.
+          line.style.setProperty("--dot-size", `${Math.max(0.75, (rect.height / scaleY) * 0.12)}px`);
+          line.hidden = false;
+        }
+        const selectedLine = document.createElement("div");
+        selectedLine.className = "pdf-word-hover pdf-word-selected";
+        selectedLine.hidden = true;
+        host.append(selectedLine);
+        if (selectionActive && selectedRange?.page === number) {
+          const node = textLayer.textDivs[selectedRange.span]?.firstChild;
+          if (node && selectedRange.end <= (node.textContent?.length ?? 0)) {
+            const range = document.createRange();
+            range.setStart(node, selectedRange.start);
+            range.setEnd(node, selectedRange.end);
+            drawUnderline(selectedLine, range.getBoundingClientRect());
+          }
+        }
         layer.addEventListener("pointermove", (event) => {
           const hit = wordAt(event);
           layer.style.cursor = hit ? "pointer" : "text";
@@ -204,19 +244,7 @@
             underline.hidden = true;
             return;
           }
-          const { rect } = hit;
-          const bounds = host.getBoundingClientRect();
-          const scaleX = bounds.width / host.offsetWidth;
-          const scaleY = bounds.height / host.offsetHeight;
-          underline.style.left = `${(rect.left - bounds.left) / scaleX}px`;
-          underline.style.top = `${(rect.bottom - bounds.top) / scaleY}px`;
-          underline.style.width = `${rect.width / scaleX}px`;
-          // Use the displayed text height, not a fixed border that overwhelms fit-to-page text.
-          underline.style.setProperty(
-            "--dot-size",
-            `${Math.max(0.75, (rect.height / scaleY) * 0.12)}px`,
-          );
-          underline.hidden = false;
+          drawUnderline(underline, hit.rect);
         });
         layer.addEventListener("pointerleave", () => (underline.hidden = true));
         layer.addEventListener("click", (event) => {
@@ -230,7 +258,14 @@
             return;
           }
           const hit = wordAt(event);
-          if (hit) onWord(hit.text);
+          if (hit) {
+            container
+              .querySelectorAll<HTMLElement>(".pdf-word-selected")
+              .forEach((line) => (line.hidden = true));
+            selectedRange = { page: number, span: hit.span, start: hit.start, end: hit.end };
+            drawUnderline(selectedLine, hit.rect);
+            onWord(hit.text);
+          }
         });
       }
       if (mode === "scroll") {

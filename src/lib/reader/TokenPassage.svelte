@@ -57,7 +57,7 @@
   {#if blocks}{#each blocks as block (block.start)}{#if block.morphemes.length}<span
           role="button"
           tabindex="0"
-          class="cursor-pointer text-inherit hover:text-primary hover:underline hover:decoration-dotted decoration-2 hover:underline-offset-4 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring aria-pressed:text-primary"
+          class="cursor-pointer text-inherit hover:text-primary hover:underline hover:decoration-dotted decoration-2 hover:underline-offset-4 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring aria-pressed:text-primary aria-pressed:underline aria-pressed:decoration-dotted aria-pressed:underline-offset-4"
           data-testid={`token-${start + block.start}`}
           aria-label={`Analyze ${block.text}`}
           aria-pressed={selectedStart === start + block.start}

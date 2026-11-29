@@ -135,6 +135,7 @@
         position={document.position}
         onProgress={savePdfProgress}
         onWord={analyzePdfWord}
+        selectionActive={!!selected}
       />
     </div>
   {:else}
@@ -151,7 +152,7 @@
             text={passage.text}
             start={passage.start}
             root={scroller}
-            {selectedStart}
+            selectedStart={selected ? selectedStart : undefined}
             onToken={analyze}
           />{/each}
       </article>
@@ -159,14 +160,12 @@
   {/if}
 </div>
 
-{#if selected}
-  <AnalysisSidebar
-    analysis={selected}
-    source={{ kind: "document", id: documentId }}
-    onClose={() => (selected = null)}
-    testId="reader-analysis"
-  />
-{/if}
+<AnalysisSidebar
+  analysis={selected}
+  source={{ kind: "document", id: documentId }}
+  onClose={() => (selected = null)}
+  testId="reader-analysis"
+/>
 
 <style>
   .workspace {

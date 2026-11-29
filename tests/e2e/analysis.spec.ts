@@ -322,3 +322,28 @@ test("KRDict tab loads the mobile website in an isolated native view and hides i
     .poll(() => page.evaluate(() => (window as any).dictionaryViews?.at(-1)?.visible))
     .toBe(false);
 });
+
+test("closing the sidebar retains embedded tabs for 30 seconds and reuses them on reopen", async ({
+  page,
+}) => {
+  await seed(page);
+  await page.getByTestId("embed-tab-naver-ko").click();
+  await expect(page.frameLocator('iframe[title="Naver"]').getByRole("heading")).toBeVisible();
+  await page.evaluate(() => {
+    (window as any).cachedDictionaryFrame = document.querySelector('iframe[title="Naver"]');
+  });
+  await page.clock.install();
+  await page.getByRole("button", { name: "Close analysis", exact: true }).click();
+  await expect(page.getByTestId("reader-analysis")).toHaveCount(0);
+  await expect(page.locator('iframe[title="Naver"]')).toHaveCount(1);
+  await page.getByTestId("token-0").click();
+  await expect(page.getByTestId("reader-analysis")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.querySelector('iframe[title="Naver"]') === (window as any).cachedDictionaryFrame,
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: "Close analysis", exact: true }).click();
+  await page.clock.fastForward(31_000);
+  await expect(page.locator('iframe[title="Naver"]')).toHaveCount(0);
+});

@@ -514,8 +514,8 @@
             </button>
           </div>
         </div>{/if}
-      {#if selected && !compact && fullscreen}<AnalysisSidebar
-          analysis={selected}
+      {#if fullscreen}<AnalysisSidebar
+          analysis={compact ? null : selected}
           source={lookupSource}
           fullHeight
           onClose={() => closeLookup()}
@@ -616,8 +616,8 @@
     </section>
   </div>
 </div>
-{#if selected && !compact && !fullscreen}<AnalysisSidebar
-    analysis={selected}
+{#if !fullscreen}<AnalysisSidebar
+    analysis={compact ? null : selected}
     source={lookupSource}
     fullHeight
     onClose={() => closeLookup()}
