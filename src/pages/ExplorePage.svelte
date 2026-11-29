@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
-  import { Search, RefreshCw, Users, Trash2, Plus } from "@lucide/svelte";
+  import { Search, Users, Trash2, Plus } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import * as Sheet from "$lib/components/ui/sheet";
@@ -72,6 +72,7 @@
         size="icon"
         type="submit"
         aria-label="Search"
+        class="bg-card dark:bg-card"
         data-testid="youtube-search"
         disabled={!discovery.hasKey || !query.trim()}
       >
@@ -79,15 +80,6 @@
       </Button>
     </form>
     <div class="actions">
-      {#if model.selection}<Button
-          variant="outline"
-          size="icon"
-          aria-label="Refresh videos"
-          disabled={busy || !discovery.hasKey}
-          onclick={() => void model.refresh()}
-        >
-          <RefreshCw size={16} />
-        </Button>{/if}
       <Button variant="outline" onclick={() => (subscriptionsOpen = true)}>
         <Users size={15} />Subscriptions{#if discovery.channels.length}<span
             class="text-muted-foreground"
@@ -120,7 +112,7 @@
       role="status"
     >
       Add a YouTube API key in <a class="underline" href="#/settings">Settings</a> to search and browse topics.
-      You can still paste a video link.
+      You can still paste a video link on Home.
     </p>
   {:else if !discovery.configured}<p class="status text-muted-foreground" role="status">
       Loading Explore…
@@ -131,11 +123,7 @@
   <section
     class="results"
     class:loading={discovery.loading}
-    aria-label={model.selection?.kind === "feed"
-      ? "Your subscription feed"
-      : model.selection?.kind === "search"
-        ? `Results for ${model.selection.label}`
-        : "Videos"}
+    aria-label={model.selection ? `Results for ${model.selection.label}` : "Videos"}
     aria-busy={busy}
     data-testid="youtube-results"
   >
@@ -144,12 +132,7 @@
         <Button variant="outline" size="sm" onclick={() => void model.retry()}>Retry</Button>
       </div>{/if}
     {#if discovery.notice && model.selection}<p class="status text-muted-foreground" role="status">
-        {discovery.notice}{#if model.selection.kind === "feed" && !discovery.channels.length}<button
-            class="ml-1 underline"
-            onclick={() => (subscriptionsOpen = true)}
-          >
-            Add a channel
-          </button>{/if}
+        {discovery.notice}
       </p>{/if}
     <div class="grid-region">
       {#if discovery.loading}<LoadingIndicator />{/if}

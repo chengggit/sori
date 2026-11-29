@@ -167,8 +167,8 @@ over `SORI_YOUTUBE_API_KEY` or `.env.local`; removing it restores that fallback.
 **Subscriptions** opens channel management. Add a channel link, @handle or channel
 ID, or remove a saved channel. The popup shows circular channel pictures and names;
 profile pictures are loaded in batches and reused during the app session, with
-initials if unavailable. The subscribed feed appears on Home. **Refresh videos**
-reloads the selected topic or search. Scroll near the end or use
+initials if unavailable. The subscribed feed appears on Home.
+Scroll near the end or use
 **Load more** to append results. Failed requests offer Retry and retain loaded
 pages. Search settings and channel errors remain separate.
 

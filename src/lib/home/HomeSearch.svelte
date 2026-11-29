@@ -15,5 +15,7 @@
   }}
 >
   <Input class="bg-card" aria-label="Search YouTube" placeholder="Search YouTube" bind:value={query} />
-  <Button variant="outline" size="icon" type="submit" aria-label="Search"><Search size={16} /></Button>
+  <Button class="bg-card dark:bg-card" variant="outline" size="icon" type="submit" aria-label="Search">
+    <Search size={16} />
+  </Button>
 </form>

@@ -7,15 +7,13 @@ import {
   type Subscription,
 } from "$lib/youtube/commands";
 
-export type Selection = { kind: "search"; query: string; label: string } | { kind: "feed" };
+export type Selection = { kind: "search"; query: string; label: string };
 type Snapshot = {
   selection: Selection;
   videos: YouTubeVideo[];
   query: string;
   nextPage: string;
-  tokens: Record<string, string>;
   hasKey: boolean;
-  channels: string;
   scroll: number;
   at: number;
 };
@@ -66,21 +64,11 @@ export class Explore {
   async initialize() {
     await this.discovery.ready;
     if (!this.alive || !previous) return;
-    const channels = this.discovery.channels
-      .map((item) => item.channelId)
-      .sort()
-      .join(",");
-    if (
-      previous.hasKey !== this.discovery.hasKey ||
-      Date.now() - previous.at > 15 * 60_000 ||
-      (previous.selection.kind === "feed" && channels !== previous.channels)
-    )
-      return;
+    if (previous.hasKey !== this.discovery.hasKey || Date.now() - previous.at > 15 * 60_000) return;
     this.selection = previous.selection;
     this.discovery.videos = previous.videos;
     this.discovery.query = previous.query;
     this.discovery.nextPage = previous.nextPage;
-    this.discovery.tokens = previous.tokens;
     this.restoreScroll = previous.scroll;
   }
   destroy(scroll: number) {
@@ -90,12 +78,7 @@ export class Explore {
         videos: this.discovery.videos.map((video) => ({ ...video })),
         query: this.discovery.query,
         nextPage: this.discovery.nextPage,
-        tokens: { ...this.discovery.tokens },
         hasKey: this.discovery.hasKey,
-        channels: this.discovery.channels
-          .map((item) => item.channelId)
-          .sort()
-          .join(","),
         scroll,
         at: Date.now(),
       };
@@ -109,17 +92,12 @@ export class Explore {
     this.selection = { kind: "search", query: trimmed, label };
     return this.discovery.load(trimmed);
   }
-  feed() {
-    this.selection = { kind: "feed" };
-    return this.discovery.load("");
-  }
-  refresh() {
-    return this.selection
-      ? this.discovery.refresh(this.selection.kind === "search" ? this.selection.query : "")
-      : Promise.resolve();
-  }
   retry() {
-    return this.discovery.videos.length && this.discovery.hasMore ? this.more() : this.refresh();
+    return this.discovery.videos.length && this.discovery.hasMore
+      ? this.more()
+      : this.selection
+        ? this.discovery.refresh(this.selection.query)
+        : Promise.resolve();
   }
   more() {
     if (
@@ -133,8 +111,6 @@ export class Explore {
   }
   async reloadConfiguration() {
     await this.discovery.refreshConfiguration();
-    if (!this.alive) return;
-    if (this.selection?.kind === "feed") await this.feed();
   }
   async addChannel() {
     if (this.changingSubscriptions || !this.discovery.hasKey || !this.channelInput.trim()) return;

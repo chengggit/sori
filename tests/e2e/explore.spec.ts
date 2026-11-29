@@ -68,13 +68,6 @@ async function seed(page: Page, hasKey = true, channels = true) {
                   nextPage: payload.query === "empty" ? "" : "page-2",
                 };
           }
-          if (command === "youtube:feed")
-            data = {
-              videos: payload.tokens?.UCtwo
-                ? [videos[0], { id: "feedvideo01", title: "Older upload", channel: "KBS 다큐" }]
-                : videos,
-              nextPageTokens: payload.tokens?.UCtwo ? {} : { UCtwo: "feed-page-2" },
-            };
           if (command === "youtube:addSubscription") {
             if ((window as any).failAdd) {
               (window as any).failAdd = false;
@@ -147,6 +140,7 @@ test("Qt topics, shared cards, Watch links and return context", async ({ page })
   await seed(page);
   await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.locator(".video-card")).toHaveCount(16);
+  await expect(page.getByRole("button", { name: "Refresh videos", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "History", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -207,7 +201,7 @@ test("pagination appends unique videos, retains failures for retry and stops rep
   // Avoid scrolling into the automatic loader before exercising the explicit action.
   await page
     .getByRole("button", { name: "Load more", exact: true })
-    .evaluate((button) => button.click());
+    .evaluate((button) => (button as HTMLButtonElement).click());
   await expect(page.getByRole("alert")).toContainText("Could not load the next page");
   await expect(page.locator(".video-card")).toHaveCount(16);
   await page.getByRole("button", { name: "Retry", exact: true }).click();
