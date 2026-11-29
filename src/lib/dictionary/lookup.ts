@@ -1,3 +1,4 @@
+import type { DictionarySessionCache } from "./session-cache";
 import { platform } from "../../platform";
 
 export type DictionaryProvider = "wiktionary" | "krdict";
@@ -34,7 +35,17 @@ export function matchesPartOfSpeech(definition: DictionaryDefinition, tag?: stri
   return true;
 }
 
-export async function lookupWithFallback(term: string, provider: DictionaryProvider, tag?: string) {
+export function lookupWithFallback(
+  term: string,
+  provider: DictionaryProvider,
+  tag?: string,
+  cache?: DictionarySessionCache,
+) {
+  return cache
+    ? cache.load(term, provider, tag, () => fetchWithFallback(term, provider, tag))
+    : fetchWithFallback(term, provider, tag);
+}
+async function fetchWithFallback(term: string, provider: DictionaryProvider, tag?: string) {
   // Prefinal endings can be indexed with both boundary hyphens, e.g. -겠-.
   const terms = tag?.split("-")[0] === "EP" && !term.endsWith("-") ? [term, `${term}-`] : [term];
   async function from(source: DictionaryProvider) {

@@ -1,3 +1,4 @@
+import type { DictionarySessionCache } from "../dictionary/session-cache";
 import type { Analysis } from "../reader/analysis";
 import { wholeWordTerms, wordBreakdown } from "../reader/breakdown";
 import {
@@ -22,6 +23,7 @@ export type { WordDraft } from "../vocabulary/types";
 import type { WordDraft } from "../vocabulary/types";
 
 export class AnalysisModel {
+  constructor(private cache?: DictionarySessionCache) {}
   definitions = $state<DictionaryDefinition[]>([]);
   selected = $state<DictionaryDefinition | null>(null);
   saved = $state<SavedWord | null>(null);
@@ -80,7 +82,7 @@ export class AnalysisModel {
       return;
     }
     for (const term of terms) {
-      const reply = await lookupWithFallback(term, settings.data.provider, tag);
+      const reply = await lookupWithFallback(term, settings.data.provider, tag, this.cache);
       if (request !== this.lookupRequest) return;
       if (!reply.ok) {
         this.error = reply.error;
@@ -112,7 +114,7 @@ export class AnalysisModel {
             return;
           }
         }
-        const reply = await lookupWithFallback(term, provider, tag);
+        const reply = await lookupWithFallback(term, provider, tag, this.cache);
         if (request !== this.lookupRequest) return;
         if (reply.ok) this.partMeanings[term] = reply.data ?? [];
         else this.partErrors[term] = reply.error;

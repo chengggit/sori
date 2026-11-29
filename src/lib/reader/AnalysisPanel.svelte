@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { dictionarySessionKey, type DictionarySessionCache } from "$lib/dictionary/session-cache";
+  import { Portal } from "bits-ui";
   import { Bookmark, X } from "@lucide/svelte";
-  import { onMount, onDestroy, tick } from "svelte";
+  import { onMount, onDestroy, tick, getContext } from "svelte";
   import { Button } from "$lib/components/ui/button";
   import { normalizeDisplayText } from "$lib/text";
   import type { Analysis } from "./analysis";
@@ -31,7 +33,7 @@
     docked?: boolean;
     active?: boolean;
   } = $props();
-  const model = new AnalysisModel();
+  const model = new AnalysisModel(getContext<DictionarySessionCache | undefined>(dictionarySessionKey));
   let panel: HTMLElement | null = $state(null);
   let activeTab = $state("analysis");
   let frames = $state<string[]>([]);
@@ -39,7 +41,23 @@
   let loadedFrames = $state<Record<string, string>>({});
   let editing = $state(false);
   let draft = $state<WordDraft>({ word: "", meaning: "", note: "", tags: [] });
-  let dragged = $state<string | null>(null);
+  type TabPosition = { id: string; left: number; width: number; center: number };
+  type TabDrag = {
+    id: string;
+    from: number;
+    to: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    offset: number;
+    scale: number;
+    positions: TabPosition[];
+  };
+  let tabDrag = $state<TabDrag | null>(null);
+  let pendingTabDrag: { pointer: number; startX: number; drag: TabDrag } | null = null;
+  let suppressTabClick = false;
+
   let bookmark: HTMLButtonElement | null = $state(null);
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const parts = $derived(wordBreakdown(analysis.tokens));
@@ -117,7 +135,74 @@
       order,
       enabled: order.filter((entry) => value.enabled.includes(entry)),
     }));
-    dragged = null;
+  }
+  function startTabDrag(event: PointerEvent, id: string) {
+    suppressTabClick = false;
+    if (id === "analysis" || event.button !== 0) return;
+    const button = event.currentTarget as HTMLButtonElement;
+    const tabs = button.closest(".tabs")!;
+    const positions = [...tabs.querySelectorAll<HTMLElement>("[data-reorder-id]")].map((tab) => {
+      const rect = tab.getBoundingClientRect();
+      return {
+        id: tab.dataset.reorderId!,
+        left: rect.left,
+        width: rect.width,
+        center: rect.left + rect.width / 2,
+      };
+    });
+    const from = positions.findIndex((tab) => tab.id === id);
+    const rect = button.getBoundingClientRect();
+    const scale = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    suppressTabClick = false;
+    pendingTabDrag = {
+      pointer: event.pointerId,
+      startX: event.clientX,
+      drag: {
+        id,
+        from,
+        to: from,
+        x: rect.left,
+        y: rect.top,
+        width: rect.width,
+        height: rect.height,
+        offset: 0,
+        scale,
+        positions,
+      },
+    };
+    button.setPointerCapture(event.pointerId);
+  }
+  function moveTabDrag(event: PointerEvent) {
+    if (!pendingTabDrag || pendingTabDrag.pointer !== event.pointerId) return;
+    const offset = event.clientX - pendingTabDrag.startX;
+    if (!tabDrag && Math.abs(offset) < 5) return;
+    event.preventDefault();
+    suppressTabClick = true;
+    const drag = pendingTabDrag.drag;
+    const center = drag.x + drag.width / 2 + offset;
+    let to = drag.from;
+    for (let index = 0; index < drag.positions.length; index++) {
+      if (
+        Math.abs(center - drag.positions[index].center) < Math.abs(center - drag.positions[to].center)
+      )
+        to = index;
+    }
+    tabDrag = { ...drag, offset, to };
+  }
+  function finishTabDrag(cancel = false) {
+    const drag = tabDrag;
+    tabDrag = null;
+    pendingTabDrag = null;
+    if (!cancel && drag && drag.from !== drag.to) reorder(drag.id, drag.positions[drag.to].id);
+  }
+  function tabTransform(id: string) {
+    if (!tabDrag || id === tabDrag.id) return "";
+    const index = tabDrag.positions.findIndex((tab) => tab.id === id);
+    if (tabDrag.to > tabDrag.from && index > tabDrag.from && index <= tabDrag.to)
+      return `translateX(${-tabDrag.width / tabDrag.scale}px)`;
+    if (tabDrag.to < tabDrag.from && index >= tabDrag.to && index < tabDrag.from)
+      return `translateX(${tabDrag.width / tabDrag.scale}px)`;
+    return "";
   }
   async function tabKey(event: KeyboardEvent, id: string) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -154,6 +239,12 @@
     void tick().then(() => bookmark?.focus());
   }
   function onKey(event: KeyboardEvent) {
+    if (event.key === "Escape" && pendingTabDrag) {
+      event.preventDefault();
+      event.stopPropagation();
+      finishTabDrag(true);
+      return;
+    }
     if (event.key !== "Escape" || model.saving) return;
     if (editing) {
       event.preventDefault();
@@ -190,14 +281,22 @@
           aria-selected={activeTab === id}
           tabindex={activeTab === id ? 0 : -1}
           class:active={activeTab === id}
-          draggable={id !== "analysis"}
-          ondragstart={() => (dragged = id)}
-          ondragover={(event) => event.preventDefault()}
-          ondrop={() => {
-            if (dragged) reorder(dragged, id);
-          }}
+          data-reorder-id={id === "analysis" ? undefined : id}
+          class:drag-source={tabDrag?.id === id}
+          style:transform={tabTransform(id)}
+          onpointerdown={(event) => startTabDrag(event, id)}
+          onpointermove={moveTabDrag}
+          onpointerup={() => finishTabDrag()}
+          onpointercancel={() => finishTabDrag(true)}
+          onlostpointercapture={() => finishTabDrag(true)}
           onkeydown={(event) => tabKey(event, id)}
-          onclick={() => showTab(id)}
+          onclick={(event) => {
+            if (suppressTabClick && event.detail > 0) {
+              suppressTabClick = false;
+              return;
+            }
+            showTab(id);
+          }}
           data-testid={id === "analysis" ? "analysis-tab" : `embed-tab-${id}`}
           title={id === "analysis" ? "Analysis" : `${label(id)} · Drag to reorder`}
         >
@@ -396,6 +495,25 @@
   {/if}
 </section>
 
+{#if tabDrag}
+  <Portal
+    to={document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : undefined}
+  >
+    <div
+      class="tab-drag-preview"
+      aria-hidden="true"
+      data-testid="tab-drag-preview"
+      style:left={`${tabDrag.x / tabDrag.scale}px`}
+      style:top={`${tabDrag.y / tabDrag.scale}px`}
+      style:width={`${tabDrag.width / tabDrag.scale}px`}
+      style:height={`${tabDrag.height / tabDrag.scale}px`}
+      style:transform={`translateX(${tabDrag.offset / tabDrag.scale}px) translateY(-3px) scale(1.03)`}
+    >
+      {label(tabDrag.id)}
+    </div>
+  </Portal>
+{/if}
+
 <style>
   .analysis {
     display: flex;
@@ -429,6 +547,7 @@
     overflow-x: auto;
   }
   .tabs button {
+    cursor: default;
     flex: 1 0 auto;
     min-width: 90px;
     padding: 10px 15px;
@@ -437,6 +556,38 @@
     border: 1px solid transparent;
     border-bottom: 0;
     border-radius: 12px 12px 0 0;
+    transition: transform 140ms ease-out;
+    touch-action: pan-y;
+  }
+  .tabs button[data-reorder-id] {
+    cursor: default;
+  }
+  .tabs button.drag-source,
+  .tabs button.active.drag-source {
+    color: transparent;
+    background: var(--neutral-hover);
+    box-shadow: inset 0 0 0 1px var(--border);
+    cursor: default;
+  }
+  .tab-drag-preview {
+    position: fixed;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: 10px 15px;
+    font-size: 13px;
+    color: var(--foreground);
+    border-radius: 10px;
+    background: var(--card);
+    box-shadow:
+      0 0 0 1px var(--border),
+      0 10px 24px rgb(0 0 0 / 22%);
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tabs button {
+      transition: none;
+    }
   }
   .tabs button.active {
     color: var(--foreground);

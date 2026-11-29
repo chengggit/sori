@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick, setContext } from "svelte";
+  import { DictionarySessionCache, dictionarySessionKey } from "$lib/dictionary/session-cache";
+  import { platform } from "../platform";
   import AnalysisSidebar from "$lib/analysis/AnalysisSidebar.svelte";
   import PdfReader from "$lib/reader/PdfReader.svelte";
   import TokenPassage from "$lib/reader/TokenPassage.svelte";
@@ -16,6 +18,11 @@
   } from "$lib/library/commands";
 
   let { documentId, onTitle }: { documentId: number; onTitle: (title: string) => void } = $props();
+
+  const lookupCache = new DictionarySessionCache();
+  setContext(dictionarySessionKey, lookupCache);
+  onDestroy(() => lookupCache.clear());
+  onMount(() => platform.onEvent("settings-changed", () => lookupCache.clear()));
 
   type Passage = { text: string; start: number; tokens: KoreanToken[] };
 

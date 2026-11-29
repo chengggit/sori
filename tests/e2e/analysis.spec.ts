@@ -347,3 +347,82 @@ test("closing the sidebar retains embedded tabs for 30 seconds and reuses them o
   await page.clock.fastForward(31_000);
   await expect(page.locator('iframe[title="Naver"]')).toHaveCount(0);
 });
+
+test("reading-session definitions survive sidebar cleanup and clear after leaving the document", async ({
+  page,
+}) => {
+  await seed(page);
+  await expect(page.getByTestId("word-breakdown")).toContainText("Fetched ending definition");
+  const count = () =>
+    page.evaluate(
+      () =>
+        (window as any).analysisCalls.filter((call: any) => call.command === "dictionary:lookup")
+          .length,
+    );
+  const initial = await count();
+  await page.clock.install();
+  await page.getByRole("button", { name: "Close analysis", exact: true }).click();
+  await page.clock.fastForward(31_000);
+  await page.getByTestId("token-0").click();
+  await expect(page.getByTestId("word-breakdown")).toContainText("Fetched ending definition");
+  expect(await count()).toBe(initial);
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page.getByTestId("token-0")).toHaveCount(0);
+  await page.evaluate(() => (location.hash = "/reader?id=1"));
+  await page.getByTestId("token-0").click();
+  await expect(page.getByTestId("word-breakdown")).toContainText("Fetched ending definition");
+  expect(await count()).toBeGreaterThan(initial);
+});
+
+test("dictionary tabs lift while dragging and slide neighbors into the vacated slot", async ({
+  page,
+}) => {
+  await seed(page);
+  const naver = page.getByTestId("embed-tab-naver-ko");
+  const krdict = page.getByTestId("embed-tab-krdict");
+  const papago = page.getByTestId("embed-tab-papago");
+  await naver.hover();
+  const from = (await naver.boundingBox())!;
+  const to = (await krdict.boundingBox())!;
+  const last = (await papago.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  const preview = page.getByTestId("tab-drag-preview");
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveText("Naver");
+  expect(await preview.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
+  await expect(naver).toHaveClass(/drag-source/);
+  await expect
+    .poll(async () => Math.round((await krdict.boundingBox())!.x))
+    .toBe(Math.round(to.x - from.width));
+  expect((await papago.boundingBox())!.x).toBe(last.x);
+  await page.mouse.up();
+  await expect(preview).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sori-embeds")!).enabled)).toEqual([
+    "krdict",
+    "naver-ko",
+    "papago",
+  ]);
+  await expect(page.getByTestId("analysis-tab")).toHaveAttribute("aria-selected", "true");
+  await naver.click();
+  await expect(naver).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Control+Shift+Equal");
+  await naver.hover();
+  const moved = (await naver.boundingBox())!;
+  const before = (await krdict.boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2, { steps: 8 });
+  await expect(preview).toBeVisible();
+  await expect
+    .poll(async () => Math.round((await krdict.boundingBox())!.x))
+    .toBe(Math.round(before.x + moved.width));
+  await page.keyboard.press("Escape");
+  await expect(preview).toHaveCount(0);
+  await page.mouse.up();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sori-embeds")!).enabled)).toEqual([
+    "krdict",
+    "naver-ko",
+    "papago",
+  ]);
+});

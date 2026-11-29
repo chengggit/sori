@@ -43,7 +43,11 @@ Each part, including endings, particles and auxiliaries, fetches its meaning fro
 the selected dictionary with the same KRDict-to-Wiktionary fallback. Grammar-part
 results are filtered by part of speech. Missing entries are shown explicitly;
 there are no handwritten grammar explanations. Segmentation works offline, while
-fetching meanings requires a connection.
+fetching new meanings requires a connection. Each open document caches up to
+200 recent lookup results in memory, including breakdown meanings. Repeated
+lookups reuse them even after the sidebar closes. Leaving the document clears
+the cache; changing dictionary settings also invalidates it. Failed requests
+remain retryable.
 When KRDict has no definition or returns an error, lookup tries Wiktionary.
 Only Korean ranges respond to hover and clicks; foreign text, punctuation, emoji
 and standalone numbers stay plain. Numbers attached to Korean, such as `3,000회`,

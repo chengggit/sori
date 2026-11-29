@@ -62,6 +62,8 @@ preferences disable these transitions.
 - Show loading, errors, and empty states where the action occurs.
 - Distinguish no content, no matches, and a failed operation.
 - Give immediate feedback for actions, including clear drag and drop previews.
+  Dictionary tabs use the raised card/shadow treatment from Settings reordering;
+  neighboring tabs slide horizontally into the vacated space.
 - Use subtle motion to explain changes without distracting from the content.
 - Avoid confirmation dialogs for reversible actions.
 
