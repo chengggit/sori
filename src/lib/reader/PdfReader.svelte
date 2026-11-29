@@ -211,6 +211,11 @@
           underline.style.left = `${(rect.left - bounds.left) / scaleX}px`;
           underline.style.top = `${(rect.bottom - bounds.top) / scaleY}px`;
           underline.style.width = `${rect.width / scaleX}px`;
+          // Use the displayed text height, not a fixed border that overwhelms fit-to-page text.
+          underline.style.setProperty(
+            "--dot-size",
+            `${Math.max(0.75, (rect.height / scaleY) * 0.12)}px`,
+          );
           underline.hidden = false;
         });
         layer.addEventListener("pointerleave", () => (underline.hidden = true));
@@ -392,7 +397,10 @@
   .pdf-pages :global(.pdf-word-hover) {
     position: absolute;
     pointer-events: none;
-    border-bottom: 3px dotted #000;
+    height: var(--dot-size);
+    background-image: radial-gradient(circle closest-side, #000 90%, transparent 100%);
+    background-size: calc(var(--dot-size) * 2) var(--dot-size);
+    background-repeat: repeat-x;
     z-index: 2;
   }
 </style>
