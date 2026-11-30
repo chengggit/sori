@@ -24,7 +24,7 @@
   --border: oklch(0.915 0.006 130);
   --sidebar-border: oklch(0.915 0.006 130);
   --sidebar-selection: oklch(0.919 0.022 125);
-  --primary: oklch(0.279 0.034 128);
+  --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);

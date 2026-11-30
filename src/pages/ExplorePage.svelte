@@ -172,7 +172,6 @@
           disabled={model.changingSubscriptions}
         /><Button
           type="submit"
-          class="bg-accent-soft text-dashboard-accent hover:bg-accent-soft"
           disabled={model.changingSubscriptions || !discovery.hasKey || !model.channelInput.trim()}
         >
           <Plus size={15} />{model.changingSubscriptions ? "Updating…" : "Add channel"}

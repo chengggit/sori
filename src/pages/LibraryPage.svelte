@@ -279,7 +279,7 @@
         <Button
           type="submit"
           variant="ghost"
-          class="h-[38px] bg-accent-soft px-4 text-[13px] text-dashboard-accent hover:bg-accent-soft disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-100"
+          class="h-[38px] px-4 text-[13px]"
           disabled={library.busy || !draftText.trim() || (!!editing && !draftTitle.trim())}
           data-testid="save-document"
         >

@@ -198,6 +198,7 @@
       type="submit"
       variant="outline"
       size="icon"
+      class="bg-card dark:bg-card"
       aria-label="Add tab"
       disabled={!name.trim() || !customUrl.trim()}
     >

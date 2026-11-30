@@ -132,7 +132,6 @@
       Cancel
     </Button>
     <Button
-      class={mode === "edit" ? "bg-accent-soft text-dashboard-accent hover:bg-accent-soft" : undefined}
       data-testid={mode === "edit" ? "save-vocabulary" : undefined}
       type="submit"
       disabled={saving || (mode === "panel" && !word.trim())}

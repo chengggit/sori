@@ -41,7 +41,7 @@
         oninput={() => (error = "")}
       />
       {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
-      <Button type="submit" class="bg-accent-soft text-dashboard-accent hover:bg-accent-soft">
+      <Button type="submit">
         <Play /> Open video
       </Button>
     </form>
