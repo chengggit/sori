@@ -12,10 +12,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   changes:
-    name: Detect documentation-only changes
+    name: Select validation checks
     runs-on: ubuntu-latest
     outputs:
       run_ci: ${{ steps.changes.outputs.run_ci }}
+      full: ${{ steps.changes.outputs.full }}
+      native: ${{ steps.changes.outputs.native }}
+      frontend: ${{ steps.changes.outputs.frontend }}
+      electron: ${{ steps.changes.outputs.electron }}
+      setup: ${{ steps.changes.outputs.setup }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,7 +31,7 @@ jobs:
     needs: changes
     if: ${{ always() && !cancelled() }}
     name: ${{ matrix.name }} (${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && 'package' || 'check' }})
-    runs-on: ${{ needs.changes.outputs.run_ci == 'false' && 'ubuntu-latest' || matrix.os }}
+    runs-on: ${{ needs.changes.outputs.native != 'true' && matrix.os != 'ubuntu-24.04' && 'ubuntu-latest' || matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -42,72 +47,76 @@ jobs:
       - name: Verify change detection
         if: needs.changes.result != 'success'
         run: exit 1
-      - name: Documentation-only change
-        if: needs.changes.outputs.run_ci == 'false'
-        run: echo "Skipping builds and tests for documentation-only changes."
+      - name: No checks selected for this platform
+        if: needs.changes.outputs.run_ci == 'false' || (matrix.os != 'ubuntu-24.04' && needs.changes.outputs.native != 'true')
+        run: echo "No affected checks for this platform."
       - uses: actions/checkout@v4
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true' || (matrix.os == 'ubuntu-24.04' && needs.changes.outputs.run_ci == 'true')
       - uses: actions/setup-node@v4
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true' || (matrix.os == 'ubuntu-24.04' && needs.changes.outputs.run_ci == 'true')
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
       - uses: dtolnay/rust-toolchain@stable
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true'
         with:
           components: clippy
       - run: npm ci
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true' || (matrix.os == 'ubuntu-24.04' && needs.changes.outputs.run_ci == 'true')
+      - run: npm run format:check
+        if: matrix.os == 'ubuntu-24.04' && needs.changes.outputs.run_ci == 'true'
       - name: Cache Rust dependencies and build outputs
         uses: Swatinem/rust-cache@v2
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true'
         with:
           workspaces: crates -> target
           key: ${{ matrix.os }}-${{ runner.arch }}
       - name: Cache Kiwi resources
         uses: actions/cache@v4
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true'
         with:
           path: resources/kiwi
           key: kiwi-v1-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-kiwi.mjs') }}
       - name: Prepare Kiwi resources
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true'
         run: npm run setup:kiwi
       - run: npm run test:setup
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.setup == 'true' && (matrix.os == 'ubuntu-24.04' || needs.changes.outputs.full == 'true')
       - run: npm run lint:rust
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true'
       - run: npm run test:core
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true'
       - run: npm run native
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true'
       - run: npm run test:native
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true'
       - run: npm run test:thumbnail
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true'
       - run: npm run test:http-bridge
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true'
       - run: npm run test:persistence
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true'
+      - run: node scripts/smoke-watch.mjs
+        if: needs.changes.outputs.native == 'true'
       - run: npm run test:migration
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.native == 'true'
       - run: npm run typecheck
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.frontend == 'true' && (matrix.os == 'ubuntu-24.04' || needs.changes.outputs.full == 'true')
       - run: npm run test:unit
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.frontend == 'true' && (matrix.os == 'ubuntu-24.04' || needs.changes.outputs.full == 'true')
       - run: npm run test:electron
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.electron == 'true' && (matrix.os == 'ubuntu-24.04' || needs.changes.outputs.full == 'true')
       - run: npm run build
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.frontend == 'true' && (matrix.os == 'ubuntu-24.04' || needs.changes.outputs.full == 'true')
       - name: Install Playwright Chromium
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.frontend == 'true' && (matrix.os == 'ubuntu-24.04' || needs.changes.outputs.full == 'true')
         run: npx playwright install chromium
       - name: Install Playwright system dependencies
-        if: needs.changes.outputs.run_ci == 'true' && (runner.os == 'Linux')
+        if: needs.changes.outputs.frontend == 'true' && (matrix.os == 'ubuntu-24.04' || needs.changes.outputs.full == 'true') && (runner.os == 'Linux')
         run: npx playwright install-deps chromium
       - run: npm run test:e2e
-        if: needs.changes.outputs.run_ci == 'true'
+        if: needs.changes.outputs.frontend == 'true' && (matrix.os == 'ubuntu-24.04' || needs.changes.outputs.full == 'true')
       - name: Package
         if: needs.changes.outputs.run_ci == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
         run: npm run package
