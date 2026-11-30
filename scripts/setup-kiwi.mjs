@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { copyFile, cp, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { copyFile, cp, mkdir, readFile, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import unzipper from "unzipper";
@@ -103,7 +103,34 @@ export async function extractArchive(archive) {
     const directory = await unzipper.Open.file(archive);
     await directory.extract({ path: extraction });
   } else {
-    await extractTar({ file: archive, cwd: extraction, strict: true });
+    // Kiwi macOS releases chain dylib symlinks. Extract regular entries first:
+    // node-tar rejects creating a symlink whose target is already a symlink.
+    const links = [];
+    await extractTar({
+      file: archive,
+      cwd: extraction,
+      strict: true,
+      filter: (path, entry) => {
+        if (entry.type !== "SymbolicLink") return true;
+        links.push({ path, target: entry.linkpath });
+        return false;
+      },
+    });
+    for (const { path, target } of links) {
+      const link = resolve(extraction, path);
+      for (const candidate of [link, resolve(dirname(link), target)]) {
+        const local = relative(extraction, candidate);
+        if (
+          local === ".." ||
+          local.startsWith("../") ||
+          local.startsWith("..\\") ||
+          isAbsolute(local)
+        ) {
+          throw new Error("Kiwi archive symlink escapes extraction directory.");
+        }
+      }
+      await symlink(target, link);
+    }
   }
   return extraction;
 }

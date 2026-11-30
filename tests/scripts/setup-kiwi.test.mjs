@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -148,4 +148,20 @@ test("extracts tgz and Windows zip archives without external tools", async (t) =
   );
   const windows = await extractArchive(zip);
   assert.equal(await readFile(join(windows, "lib/kiwi.dll"), "utf8"), "fixture");
+});
+
+test("extracts chained macOS library symlinks", { skip: process.platform === "win32" }, async (t) => {
+  const destination = await temporary(t);
+  const input = join(destination, "input");
+  await put(input, "lib/libkiwi.0.24.0.dylib");
+  await symlink("libkiwi.0.24.0.dylib", join(input, "lib/libkiwi.0.dylib"));
+  await symlink("libkiwi.0.dylib", join(input, "lib/libkiwi.dylib"));
+  const archive = join(destination, "mac.tgz");
+  await createTar({ file: archive, cwd: input, gzip: true }, [
+    "lib/libkiwi.0.dylib",
+    "lib/libkiwi.dylib",
+    "lib/libkiwi.0.24.0.dylib",
+  ]);
+  const extracted = await extractArchive(archive);
+  assert.equal(await readFile(join(extracted, "lib/libkiwi.dylib"), "utf8"), "fixture");
 });
