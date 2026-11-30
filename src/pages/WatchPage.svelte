@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { animateContentShift } from "$lib/analysis/content-motion.svelte";
   import MediaTitle from "$lib/components/media/MediaTitle.svelte";
   import {
     ArrowLeft,
@@ -223,6 +224,11 @@
     clearTimeout(hideTimer);
     window.removeEventListener("pagehide", checkpoint);
   });
+  let workspace: HTMLDivElement | null = $state(null);
+  animateContentShift(
+    () => !!selected && !compact,
+    () => workspace?.querySelector<HTMLElement>(".watch-column") ?? null,
+  );
 </script>
 
 {#snippet captionMenu(youtube: boolean)}
@@ -307,7 +313,7 @@
     wake();
   }}
 />
-<div class="watch-workspace" class:analysis-open={!!selected && !compact}>
+<div bind:this={workspace} class="watch-workspace" class:analysis-open={!!selected && !compact}>
   <div class="watch-column">
     <Button variant="ghost" class="back" onclick={onBack}><ArrowLeft size={16} /> Back</Button>
     {#if session.error}<p class="text-sm text-destructive" role="alert" data-testid="watch-error">

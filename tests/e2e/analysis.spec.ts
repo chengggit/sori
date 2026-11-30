@@ -408,6 +408,9 @@ test("dictionary tabs lift while dragging and slide neighbors into the vacated s
   await naver.click();
   await expect(naver).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Control+Shift+Equal");
+  await page.locator(".text-column").evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  });
   await naver.hover();
   const moved = (await naver.boundingBox())!;
   const before = (await krdict.boundingBox())!;
@@ -415,8 +418,8 @@ test("dictionary tabs lift while dragging and slide neighbors into the vacated s
   await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2, { steps: 8 });
   await expect(preview).toBeVisible();
   await expect
-    .poll(async () => Math.round((await krdict.boundingBox())!.x))
-    .toBe(Math.round(before.x + moved.width));
+    .poll(async () => Math.abs((await krdict.boundingBox())!.x - (before.x + moved.width)))
+    .toBeLessThan(2);
   await page.keyboard.press("Escape");
   await expect(preview).toHaveCount(0);
   await page.mouse.up();
@@ -425,4 +428,28 @@ test("dictionary tabs lift while dragging and slide neighbors into the vacated s
     "naver-ko",
     "papago",
   ]);
+});
+
+test("reader content moves with transforms rather than animated layout", async ({ page }) => {
+  await page.setViewportSize({ width: 1908, height: 1030 });
+  await seed(page);
+  const column = page.locator(".text-column");
+  await column.evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  });
+  const frames = await page.evaluate(async () => {
+    (document.querySelector('[aria-label="Close analysis"]') as HTMLButtonElement).click();
+    await new Promise(requestAnimationFrame);
+    return document
+      .querySelector(".text-column")!
+      .getAnimations()
+      .flatMap((animation) =>
+        (animation.effect as KeyframeEffect).getKeyframes().map((frame) => frame.transform),
+      );
+  });
+  expect(frames.some((value) => typeof value === "string" && value.includes("translateX"))).toBe(true);
+  await expect(page.locator(".workspace")).not.toHaveCSS("transition-property", "padding-right");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByTestId("token-0").click();
+  expect(await column.evaluate((element) => element.getAnimations().length)).toBe(0);
 });

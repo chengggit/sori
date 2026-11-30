@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { animateContentShift } from "$lib/analysis/content-motion.svelte";
   import { onDestroy, onMount, tick, setContext } from "svelte";
   import { DictionarySessionCache, dictionarySessionKey } from "$lib/dictionary/session-cache";
   import { platform } from "../platform";
@@ -23,6 +24,8 @@
   setContext(dictionarySessionKey, lookupCache);
   onDestroy(() => lookupCache.clear());
   onMount(() => platform.onEvent("settings-changed", () => lookupCache.clear()));
+
+  let workspace: HTMLDivElement | null = $state(null);
 
   type Passage = { text: string; start: number; tokens: KoreanToken[] };
 
@@ -129,9 +132,13 @@
       if (!saved.ok) error = saved.error;
     });
   }
+  animateContentShift(
+    () => !!selected,
+    () => workspace?.querySelector<HTMLElement>(".text-column, .pdf-pages") ?? null,
+  );
 </script>
 
-<div class="workspace" class:analysis-open={!!selected}>
+<div bind:this={workspace} class="workspace" class:analysis-open={!!selected}>
   {#if error}<p class="reader-error text-sm text-destructive" role="alert" data-testid="reader-error">
       {error}
     </p>{/if}
