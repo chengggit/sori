@@ -2,45 +2,6 @@ use super::parsing::{valid_id, Subscription};
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 
-pub(crate) fn update_metadata(
-    connection: &Connection,
-    id: &str,
-    title: &str,
-    channel: &str,
-) -> Result<(), String> {
-    if !valid_id(id) {
-        return Err("Invalid YouTube video ID.".into());
-    }
-    connection
-        .execute(
-            "UPDATE youtube_watch_history SET title = ?2, channel = ?3 WHERE video_id = ?1",
-            params![id, title.trim(), channel.trim()],
-        )
-        .map_err(|error| error.to_string())?;
-    Ok(())
-}
-
-pub(crate) fn update_duration(
-    connection: &Connection,
-    id: &str,
-    duration: f64,
-) -> Result<(), String> {
-    if !valid_id(id) {
-        return Err("Invalid YouTube video ID.".into());
-    }
-    if !duration.is_finite() || duration <= 0.0 {
-        return Err("Invalid YouTube video duration.".into());
-    }
-    connection
-        .execute(
-            "UPDATE youtube_watch_history SET duration = ?2
-             WHERE video_id = ?1 AND seconds <= ?2",
-            params![id, duration],
-        )
-        .map_err(|error| error.to_string())?;
-    Ok(())
-}
-
 pub(crate) fn watch_history(connection: &Connection) -> Result<Vec<Value>, String> {
     let mut statement = connection
         .prepare(
