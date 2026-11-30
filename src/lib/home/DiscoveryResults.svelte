@@ -3,24 +3,22 @@
   import VideoGrid from "$lib/youtube/VideoGrid.svelte";
   import { Button } from "$lib/components/ui/button";
   import type { Discovery } from "./discovery.svelte";
-  let { discovery }: { discovery: Discovery } = $props();
+  let { discovery, excludeId }: { discovery: Discovery; excludeId?: string } = $props();
   let host: HTMLDivElement;
   let footer: HTMLDivElement;
   let columns = $state(3);
   let minimumVisible = $state(0);
   let scroller: HTMLElement | null = null;
   let active = true;
+  const eligible = $derived(discovery.videos.filter((video) => video.id !== excludeId));
   const videos = $derived(
     discovery.hasMore && !discovery.error
-      ? discovery.videos.slice(
-          0,
-          Math.max(minimumVisible, Math.floor(discovery.videos.length / columns) * columns),
-        )
-      : discovery.videos,
+      ? eligible.slice(0, Math.max(minimumVisible, Math.floor(eligible.length / columns) * columns))
+      : eligible,
   );
   $effect(() => {
     if (discovery.loading) minimumVisible = 0;
-    else if (discovery.error) minimumVisible = discovery.videos.length;
+    else if (discovery.error) minimumVisible = eligible.length;
   });
   function more() {
     if (!active || discovery.loading || discovery.loadingMore || discovery.error || !discovery.hasMore)
@@ -35,7 +33,7 @@
   }
   $effect(() => {
     // Recheck after each page, including pages consisting only of filtered/duplicate videos.
-    void discovery.videos.length;
+    void eligible.length;
     void discovery.loading;
     void discovery.loadingMore;
     void discovery.hasMore;

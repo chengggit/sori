@@ -508,3 +508,45 @@ for (const source of ["empty", "local", "youtube"]) {
     await expect(page.getByTestId("resume-card")).toHaveCount(0);
   });
 }
+
+test("Continue Watching is excluded before row buffering and returns when completed", async ({
+  page,
+}) => {
+  await seed(page);
+  await page.addInitScript(() => {
+    (window as any).homeHistoryOverride = {
+      documents: [],
+      videos: [],
+      vocabulary: [],
+      error: "",
+      youtubeHistory: [
+        {
+          youtubeId: "abcdefghij0",
+          title: "Current video",
+          channel: "Korean Culture Podcast",
+          seconds: 30,
+          duration: 100,
+          watchedAt: 100,
+        },
+      ],
+    };
+  });
+  await page.goto("/#/home");
+  await expect(page.getByTestId("resume-card")).toContainText("Current video");
+  const duplicate = page.locator('.video-card[href="#/watch?v=abcdefghij0"]');
+  await expect(duplicate).toHaveCount(0);
+  await expect(page.locator(".video-card")).toHaveCount(6);
+  await nextPage(page);
+  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(duplicate).toHaveCount(0);
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.locator(".video-card")).toHaveCount(6);
+  await expect(duplicate).toHaveCount(0);
+  await page.getByRole("link", { name: "My Library", exact: true }).click();
+  await page.evaluate(() => {
+    (window as any).homeHistoryOverride.youtubeHistory[0].seconds = 100;
+  });
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page.getByTestId("resume-card")).toHaveCount(0);
+  await expect(duplicate).toHaveCount(1);
+});

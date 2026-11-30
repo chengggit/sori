@@ -155,7 +155,7 @@
     </p>{/if}
   <div class="video-results" class:loading={discovery.loading}>
     {#if discovery.loading}<LoadingIndicator />{/if}
-    <DiscoveryResults {discovery} />
+    <DiscoveryResults {discovery} excludeId={recent?.youtubeId} />
   </div>
 </section>
 

@@ -6,7 +6,8 @@ Home shows your most recently watched local or YouTube video with saved progress
 and a Resume link. Local resume works offline. The banner is hidden when there
 is no watching history or the latest watched video has reached its final second;
 it does not fall back to an older unfinished video. Remaining time appears below
-the progress bar on the right. Home video cards show channel pictures;
+the progress bar on the right. Its YouTube video is omitted from Home discovery
+and search results while the banner is shown. Home video cards show channel pictures;
 these load online with the configured YouTube API key and are cached for the app
 session. Continue Watching and History show channel names without profile pictures.
 View counts and relative posting dates on video cards and History share the same
