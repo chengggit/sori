@@ -17,6 +17,9 @@ Layer responsibilities are listed in `AGENTS.md`. Additional constraints:
 - Async commands are Promises at the bridge boundary; superseded results are
   discarded by the caller where relevant.
 - Properties and player controls are lifecycle APIs, not operation results.
+- Thumbnail probes/capture run outside the library mutex, serialized by a separate
+  job lock. Completion briefly reacquires the library lock to refresh metadata;
+  concurrent progress updates are preserved and removed videos are not recreated.
 - Imported files and local SQLite data remain authoritative.
 - Renderer, protocol handlers, and media protocol outlive their views.
 
