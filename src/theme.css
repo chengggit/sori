@@ -1,14 +1,14 @@
 /* OKLCH palette shared with the original Svelte frontend. */
 @font-face {
   font-family: Inter;
-  src: url("./assets/fonts/Inter-Variable.ttf") format("truetype-variations");
+  src: url("../assets/Inter-Variable.ttf") format("truetype-variations");
   font-weight: 100 900;
   font-display: swap;
 }
 
 @font-face {
   font-family: "Noto Sans KR";
-  src: url("./assets/fonts/NotoSansKR-Regular.otf") format("opentype");
+  src: url("../assets/NotoSansKR-Regular.otf") format("opentype");
   font-display: swap;
 }
 
