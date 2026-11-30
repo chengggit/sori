@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator } from "./fixtures";
 
 async function singleFieldEdge(field: Locator) {
   await field.evaluate((node) => node.ownerDocument.fonts.ready);
@@ -20,9 +20,7 @@ for (const theme of ["light", "dark"] as const) {
   }) => {
     await page.goto("/#/settings");
     await page.getByRole("combobox", { name: "Appearance", exact: true }).click();
-    await page
-      .getByRole("option", { name: theme === "dark" ? "Dark" : "Light", exact: true })
-      .click();
+    await page.getByRole("option", { name: theme === "dark" ? "Dark" : "Light", exact: true }).click();
     await singleFieldEdge(page.getByRole("combobox", { name: "Appearance", exact: true }));
     await page.getByTestId("nav-home").click();
     await singleFieldEdge(page.getByRole("textbox", { name: "Search YouTube", exact: true }));

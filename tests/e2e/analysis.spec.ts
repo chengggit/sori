@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 async function seed(page: Page, offline = false, provider = "wiktionary") {
   await page.addInitScript(
     ({ offline, provider }) => {

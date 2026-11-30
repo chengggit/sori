@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 async function choose(page: Page, name: string, label: string) {
   await page.getByRole("combobox", { name, exact: true }).click();
