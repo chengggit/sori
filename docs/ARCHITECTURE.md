@@ -211,8 +211,8 @@ skips the visual movement.
 ## Build, packaging, and validation
 
 - npm builds the renderer; Cargo builds the Rust core and napi addon.
-- `scripts/setup-kiwi.cmake` prepares pinned Kiwi resources; configuration does
-  not download resources.
+- `npm run setup:kiwi` explicitly prepares pinned Kiwi resources through
+  `scripts/setup-kiwi.mjs`; ordinary builds do not download them.
 - electron-builder produces AppImage, per-user NSIS installer, and DMG with the
   app icon, ASAR, unpacked native addon, Kiwi resources and FFmpeg binaries.
 - CI validates Ubuntu 24.04 LTS, Windows x86_64 and macOS arm64 on PRs, main pushes

@@ -93,9 +93,7 @@ fn load(resources: &Path) -> Result<Kiwi, String> {
     ));
     let models = resources.join("models/cong/base");
     if !library.is_file() || !models.join("sj.morph").is_file() {
-        return Err(
-            "Kiwi resources are missing. Run cmake -P scripts/setup-kiwi.cmake and restart Sori.".into(),
-        );
+        return Err("Kiwi resources are missing. Run npm run setup:kiwi and restart Sori.".into());
     }
     #[cfg(test)]
     eprintln!("Kiwi: initializing library {library:?} and model {models:?}");
@@ -166,11 +164,11 @@ mod tests {
         assert!(analyzer
             .analyze("한국어".into())
             .unwrap_err()
-            .contains("setup-kiwi.cmake"));
+            .contains("npm run setup:kiwi"));
     }
 
     #[test]
-    #[ignore = "requires native Kiwi resources from cmake -P scripts/setup-kiwi.cmake"]
+    #[ignore = "requires native Kiwi resources from npm run setup:kiwi"]
     fn analyzes_korean_offline_with_utf16_offsets() {
         let resources = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources/kiwi");
         let analyzer = KoreanAnalyzer::start(resources).unwrap();
