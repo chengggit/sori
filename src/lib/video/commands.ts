@@ -15,6 +15,10 @@ export function exposeVideo(path: string) {
   return platform.invoke<VideoSource>("video:expose", { path });
 }
 
+export function releaseVideo(id: string) {
+  return platform.invoke<null>("video:release", { id });
+}
+
 export function probeVideo(id: string) {
   return platform.invoke<ProbeResult>("video:probe", { id });
 }

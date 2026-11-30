@@ -6,6 +6,8 @@ const { promisify } = require("node:util");
 const { toolPath } = require("./runtime.cjs");
 const {
   exposeVideo,
+  releaseVideo,
+  releaseVideos,
   currentMedia,
   videoExtensions,
   textCodecs,
@@ -54,9 +56,31 @@ module.exports = function registerIpc(handle, native) {
     });
     return result.canceled ? null : result.filePaths[0];
   });
-  handle("video:expose", async (_event, path) => {
-    const record = await exposeVideo(path);
+  const mediaOwners = new WeakMap();
+  handle("video:expose", async (event, path) => {
+    const sender = event.sender;
+    let state = mediaOwners.get(sender);
+    if (!state) {
+      state = { generation: 0 };
+      mediaOwners.set(sender, state);
+      const revoke = () => {
+        state.generation++;
+        releaseVideos(sender.id);
+      };
+      sender.once("destroyed", revoke);
+      sender.on("render-process-gone", revoke);
+    }
+    const generation = state.generation;
+    const record = await exposeVideo(path, sender.id);
+    if (sender.isDestroyed() || state.generation !== generation) {
+      releaseVideo(record.id, sender.id);
+      throw new Error("Video window is no longer available.");
+    }
     return { id: record.id, url: record.url, name: basename(record.local) };
+  });
+  handle("video:release", (event, id) => {
+    releaseVideo(id, event.sender.id);
+    return null;
   });
   handle("video:probe", async (_event, id) => {
     const selected = currentMedia(id);

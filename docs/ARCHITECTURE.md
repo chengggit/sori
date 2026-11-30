@@ -21,7 +21,10 @@ Layer responsibilities are listed in `AGENTS.md`. Additional constraints:
   job lock. Completion briefly reacquires the library lock to refresh metadata;
   concurrent progress updates are preserved and removed videos are not recreated.
 - Imported files and local SQLite data remain authoritative.
-- Renderer, protocol handlers, and media protocol outlive their views.
+- Renderer and protocol handlers outlive individual views. Exposed video records
+  belong to their invoking window and Watch session: leaving Watch revokes its URL,
+  and renderer closure/crashes revoke all records for that window. Already-open
+  streams can finish after revocation; new requests for the URL return 404.
 
 ## Repository layout
 

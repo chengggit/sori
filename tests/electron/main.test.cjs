@@ -299,3 +299,81 @@ test("CSP allows HTTPS dictionary frames without overwriting their response poli
   assert.match(policy, /default-src 'self'/);
   assert.match(policy, /script-src 'self' https:\/\/www.youtube.com;/);
 });
+
+test("released video URLs reject new requests while existing streams can finish", async (t) => {
+  const { mkdtempSync, writeFileSync, rmSync } = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const directory = mkdtempSync(join(tmpdir(), "sori-media-release-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "sample.mkv");
+  const bytes = Buffer.from("fixture video contents");
+  writeFileSync(file, bytes);
+  const media = loadMainModule("media.cjs", { electron: {} }, { Response });
+  const request = (url) => ({ url, method: "GET", headers: new Headers() });
+  const first = await media.exposeVideo(file, 1);
+  const other = await media.exposeVideo(file, 2);
+  const active = media.serveMedia(request(first.url));
+  media.releaseVideo(first.id, 2);
+  assert.equal(media.currentMedia(first.id).id, first.id, "another window cannot revoke it");
+  media.releaseVideo(first.id, 1);
+  media.releaseVideo(first.id, 1);
+  assert.throws(() => media.currentMedia(first.id), /no longer available/);
+  assert.equal(media.serveMedia(request(first.url)).status, 404);
+  assert.deepEqual(Buffer.from(await active.arrayBuffer()), bytes);
+  for (let count = 0; count < 20; count++) {
+    const record = await media.exposeVideo(file, 1);
+    media.releaseVideo(record.id, 1);
+    assert.throws(() => media.currentMedia(record.id), /no longer available/);
+  }
+  const remaining = await media.exposeVideo(file, 1);
+  media.releaseVideos(1);
+  assert.throws(() => media.currentMedia(remaining.id), /no longer available/);
+  assert.equal(media.currentMedia(other.id).id, other.id);
+  media.releaseVideos(2);
+  assert.equal(media.serveMedia(request(other.url)).status, 404);
+});
+
+test("renderer closure and crashes revoke owned videos, including late exposure replies", async () => {
+  const { EventEmitter } = require("node:events");
+  for (const reason of ["destroyed", "render-process-gone"]) {
+    const handlers = new Map();
+    const revoked = [],
+      released = [];
+    let finish;
+    let defer = false;
+    const register = loadMainModule("ipc.cjs", {
+      electron: {},
+      "./runtime.cjs": {},
+      "./media.cjs": {
+        exposeVideo: async () => {
+          if (defer)
+            await new Promise((resolve) => {
+              finish = resolve;
+            });
+          return { id: "record", url: "sori-media://watch/record/video.mkv", local: "/fixture.mkv" };
+        },
+        releaseVideo: (...args) => released.push(args),
+        releaseVideos: (owner) => revoked.push(owner),
+      },
+    });
+    register((channel, handler) => handlers.set(channel, handler), null);
+    const sender = new EventEmitter();
+    sender.id = 42;
+    sender.isDestroyed = () => false;
+    const event = { sender };
+    await handlers.get("video:expose")(event, "/fixture.mkv");
+    sender.emit(reason);
+    assert.deepEqual(revoked, [42]);
+    await handlers.get("video:release")(event, "record");
+    assert.deepEqual(released, [["record", 42]]);
+    defer = true;
+    const closing = new EventEmitter();
+    closing.id = 43;
+    closing.isDestroyed = () => false;
+    const pending = handlers.get("video:expose")({ sender: closing }, "/fixture.mkv");
+    closing.emit(reason);
+    finish();
+    await assert.rejects(pending, /no longer available/);
+    assert.deepEqual(released.at(-1), ["record", 43]);
+  }
+});
