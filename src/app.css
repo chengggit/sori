@@ -4,7 +4,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Map the Qt-derived palette onto Tailwind tokens. */
+/* Expose the application palette as Tailwind tokens. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
