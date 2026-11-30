@@ -59,6 +59,18 @@ jobs:
           components: clippy
       - run: npm ci
         if: needs.changes.outputs.run_ci == 'true'
+      - name: Cache Rust dependencies and build outputs
+        uses: Swatinem/rust-cache@v2
+        if: needs.changes.outputs.run_ci == 'true'
+        with:
+          workspaces: crates -> target
+          key: ${{ matrix.os }}-${{ runner.arch }}
+      - name: Cache Kiwi resources
+        uses: actions/cache@v4
+        if: needs.changes.outputs.run_ci == 'true'
+        with:
+          path: resources/kiwi
+          key: kiwi-v1-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-kiwi.mjs') }}
       - name: Prepare Kiwi resources
         if: needs.changes.outputs.run_ci == 'true'
         run: npm run setup:kiwi
