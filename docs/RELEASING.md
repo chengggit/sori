@@ -5,11 +5,13 @@ This guide is for maintainers preparing and publishing Sori releases.
 ## CI artifacts
 
 [Electron builds](../.github/workflows/build-electron.yml) runs automatically
-for pull requests and pushes to `main`. Use `workflow_dispatch` for an additional
-manual build of a selected branch.
+for pull requests, pushes to `main`, and `v*` tag pushes. Pull requests and
+`main` pushes run validation only. `workflow_dispatch` also runs validation of a
+selected branch; it does not produce packages.
 
 Each platform job installs Node/Rust, prepares Kiwi resources, runs the Rust,
-Vitest, Playwright and smoke checks, then builds a package and checksums:
+Vitest, Playwright and smoke checks. Only `v*` tag pushes then build packages,
+generate checksums and upload package artifacts:
 
 | Target                         | Package                             |
 | ------------------------------ | ----------------------------------- |
@@ -26,8 +28,10 @@ Windows builds are unsigned; macOS builds are not notarized.
 Version strings come from `package.json` and electron-builder's
 `artifactName`. Before tagging, copy
 [`.github/releases/ELECTRON-TEMPLATE.md`](../.github/releases/ELECTRON-TEMPLATE.md)
-to `.github/releases/<tag>.md` and fill it in. Tag builds attach that file as
-the release description. Publishing remains manual.
+to `.github/releases/<tag>.md` and fill it in before pushing the tag. Tag builds
+upload the platform packages and checksums as workflow artifacts. Creating the
+GitHub release, attaching those artifacts and using that file as the release
+description remain manual.
 
 ## Before publishing
 

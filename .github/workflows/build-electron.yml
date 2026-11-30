@@ -2,6 +2,7 @@ name: Electron builds
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -51,10 +52,13 @@ jobs:
         run: npx playwright install-deps chromium
       - run: npm run test:e2e
       - name: Package
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         run: npm run package
       - name: Checksums
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         run: npm run checksums
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         with:
           name: electron-${{ matrix.os }}
           path: |
@@ -62,4 +66,4 @@ jobs:
             release/*.exe
             release/*.dmg
             release/SHA256SUMS.txt
-          if-no-files-found: warn
+          if-no-files-found: error
