@@ -14,7 +14,6 @@ server.
 - `docs/DESIGN.md` — UI principles and shared practices.
 - `docs/USAGE.md` — user controls and optional online features.
 - `docs/RELEASING.md` — CI artifacts and release packaging.
-- `MIGRATION.md` — history and status of the Qt → Electron migration.
 
 Read relevant existing files; do not assume missing documentation exists.
 

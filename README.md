@@ -34,8 +34,8 @@ Svelte, and Rust code. Sori targets the Electron desktop app; a separate browser
 or localhost client is not planned.
 
 The [usage guide](docs/USAGE.md) covers reading, playback controls, and
-dictionaries. [MIGRATION.md](MIGRATION.md) records the move from Qt to Electron;
-[the frontend rework checklist](docs/FRONTEND_REWORK.md) records UI acceptance.
+dictionaries. The [architecture guide](docs/ARCHITECTURE.md) documents ownership
+and data flow.
 
 [CI validates](docs/RELEASING.md) pull requests, pushes to `main`, and manual runs.
 Only `v*` tag pushes create packages, checksums, and package artifacts. Creating
