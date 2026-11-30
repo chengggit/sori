@@ -9,6 +9,7 @@ PR guidance is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - [Dependencies](#dependencies)
 - [Build from source](#build-from-source)
 - [Development](#development)
+- [Library data](#library-data)
 - [Windows development](#windows-development)
 - [Testing](#testing)
 - [Optional YouTube caption helper](#optional-youtube-caption-helper)
@@ -21,8 +22,8 @@ PR guidance is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - Python 3.11+ with venv/pip if you use the optional caption helper
 - Git and Bash (PowerShell works on Windows)
 
-FFmpeg and FFprobe are **not** required on PATH: packages bundle static
-binaries. Development builds fall back to whatever is on PATH.
+Packages bundle static FFmpeg and FFprobe binaries. Development builds use
+FFmpeg and FFprobe from PATH for video metadata, thumbnails and subtitle extraction.
 
 ## Build from source
 
@@ -54,7 +55,7 @@ npm run build
 ```
 
 To launch the development app, use `npm run dev` as described below. Local
-`npm run package` remains available regardless of CI triggers.
+`npm run package` builds a package independently of CI.
 
 ## Development
 
@@ -64,9 +65,8 @@ Run from the repository root:
 npm run dev          # builds the debug addon, Vite, and Electron
 ```
 
-`SORI_DATA_DIR` overrides the library directory. Smoke checks use it so they
-never touch your real library. By default Sori uses the same directory the Qt
-app used (`GenericDataLocation/com.sori.app`).
+`SORI_DATA_DIR` overrides the [library directory](#library-data). Smoke checks
+use temporary directories to keep your real library untouched.
 
 UI work happens in `src`: routed screens live in `pages/`, feature
 helpers and components in `lib/`, and diagnostics in `dev/`. Electron main and
@@ -74,10 +74,22 @@ preload live in `electron/`. Keep renderer desktop calls behind
 `src/platform.ts`. The [desktop layout guide](docs/PROJECT_STRUCTURE.md) maps each
 module to its owner.
 
+## Library data
+
+Sori stores `library.sqlite3`, managed PDFs and thumbnails in its library directory:
+
+| Platform | Default directory                                                          |
+| -------- | -------------------------------------------------------------------------- |
+| Linux    | `$XDG_DATA_HOME/com.sori.app`, or `~/.local/share/com.sori.app` when unset |
+| Windows  | `%APPDATA%/com.sori.app`                                                   |
+| macOS    | `~/Library/Application Support/com.sori.app`                               |
+
+Set `SORI_DATA_DIR` to use a different directory. Smoke checks use temporary
+libraries; run any manual smoke check with a temporary `SORI_DATA_DIR`.
+
 ## Windows development
 
-Use PowerShell with Node 24 LTS and a stable Rust toolchain. No Qt SDK, MSVC
-mpv build, or Vulkan SDK is required. Prepare Kiwi with
+Use PowerShell with Node 24 LTS and a stable Rust toolchain. Prepare Kiwi with
 `npm run setup:kiwi`, then run `npm run dev`.
 
 ## Testing

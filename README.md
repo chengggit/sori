@@ -4,13 +4,6 @@ Sori (소리) means **"sound"** in Korean. It's a free, open-source desktop app
 for learning Korean by reading and watching videos. You can use your own
 content, look up words, and save them with the context you found them in.
 
-## Why “Sori”?
-
-I got interested in Korean because I liked how it sounded and the words
-flowed together. I originally called it
-[Garak (가락)](https://korean.dict.naver.com/koendict/#/entry/koen/e5aa6c196d7a45aca1c1af56a93c36c6),
-but Sori felt easier to say and sounded better to me.
-
 ## What you can do
 
 - **Read** text files and PDFs, with book and scrolling views.
@@ -30,8 +23,7 @@ Electron, Svelte and Rust; package targets are Linux x86_64, Windows x86_64 and
 macOS arm64.
 
 The [project structure guide](docs/PROJECT_STRUCTURE.md) maps the Electron,
-Svelte, and Rust code. Sori targets the Electron desktop app; a separate browser
-or localhost client is not planned.
+Svelte, and Rust code.
 
 The [usage guide](docs/USAGE.md) covers reading, playback controls, and
 dictionaries. The [architecture guide](docs/ARCHITECTURE.md) documents ownership
@@ -39,7 +31,7 @@ and data flow.
 
 [CI validates](docs/RELEASING.md) pull requests, pushes to `main`, and manual runs.
 Only `v*` tag pushes create packages, checksums, and package artifacts. Creating
-and publishing a GitHub release remains manual.
+and publishing a GitHub release is manual.
 
 ## Contributing
 
@@ -48,13 +40,12 @@ Contributions are welcome. Start with
 
 ## AI usage disclosure
 
-This project was created with the assistance of AI. Codex was used to help with
-coding, debugging, and documentation. I decide what goes into Sori and how it
-should feel, and test and iterate on the app as I build it.
+I use Codex to help with coding, debugging, and documentation. I decide what
+goes into Sori and how it should feel, and test and iterate on the app as I build it.
 
 ## Acknowledgements
 
-- [Lute](https://github.com/LuteOrg/lute-v3), which inspired me to build Sori.
+- [Lute](https://github.com/LuteOrg/lute-v3).
 - [Kiwi](https://github.com/bab2min/Kiwi), the Korean morphological analyzer.
 - [pdf.js](https://mozilla.github.io/pdf.js/), [Electron](https://www.electronjs.org/)
   and [Svelte](https://svelte.dev/).

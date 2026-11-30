@@ -1,9 +1,17 @@
 # Sori
 
 Local-first Korean immersion desktop app built with Electron, Svelte and Rust.
-Users learn through their own media, analyze Korean text, and collect
-vocabulary. Core features work offline without AI, an account, or a remote
-server.
+Users import TXT/PDF documents and local videos, read or watch them, analyze
+Korean words with Kiwi, and save vocabulary with meanings and source context.
+Reading, local playback, analysis, vocabulary and progress work offline without
+AI, an account or a remote server.
+
+Optional online features include dictionary lookups, embedded dictionary websites,
+YouTube playback, search, subscriptions and captions. YouTube search/discovery
+uses a configured API key; caption fetching uses an optional Python helper.
+SQLite stores library records, vocabulary, progress, transcripts and service
+settings. Managed PDFs and thumbnails live in the library directory; imported
+videos stay at their source paths. See `DEVELOPING.md` for platform data paths.
 
 ## Read before changing code
 
@@ -42,3 +50,6 @@ Read relevant existing files; do not assume missing documentation exists.
 - Never present placeholders as finished functionality.
 - Run relevant checks; report changes, validation, and known limitations.
 - Update documentation when significant decisions change.
+- Describe current behavior, requirements and interfaces. Omit project history,
+  migration narratives and comparisons with previous implementations. Document
+  dependencies that are required and controls that exist.

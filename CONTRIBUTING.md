@@ -43,9 +43,10 @@ use `type/description`, such as `fix/reader-zoom`.
 
 ## CI and release builds
 
-Pull requests and pushes to `main` run the Electron validation matrix on Linux,
-Windows and macOS, skipping builds/tests for documentation-only changes.
-Manual workflow runs always validate without packaging. Only
+Pull requests and pushes to `main` select checks for the affected files. Native
+checks run on Linux, Windows and macOS; portable checks run on Linux.
+Documentation-only changes skip builds and tests. Manual workflow runs validate
+the full suite on all platforms without packaging. Only
 `v*` tag pushes create installer artifacts and checksums; see
 [RELEASING.md](docs/RELEASING.md).
 

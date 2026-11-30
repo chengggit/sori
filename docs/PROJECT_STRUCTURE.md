@@ -81,14 +81,15 @@ validate the actual installed resource paths.
 
 The workflow validates PRs, pushes to `main` and manual runs. Only pushes of `v*`
 tags run the package/checksum/upload steps. Local `npm run package` and
-`npm run checksums` remain available for manual verification. Package artifacts
+`npm run checksums` provide manual build verification. Package artifacts
 are not automatically published as GitHub releases; see [RELEASING.md](RELEASING.md).
 
 ## Data and diagnostics
 
-The library remains at Qt's `GenericDataLocation/com.sori.app` location.
-`SORI_DATA_DIR` selects another library. Always use a temporary directory when
-running smoke checks; feature smoke routes create and edit sample data.
+The [library directory](../DEVELOPING.md#library-data) contains SQLite data,
+managed PDFs and thumbnails. `SORI_DATA_DIR` selects another library. Always use
+a temporary directory when running smoke checks; feature smoke routes create
+and edit sample data.
 
 With Vite running, launch Electron with `--smoke` for a mount check.
 `SORI_SMOKE_HASH` selects a feature check: `home`, `bridge`, `analysis`, `library`,
