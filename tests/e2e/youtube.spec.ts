@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("Explore exposes bridge errors while Home retains link entry", async ({ page }) => {
   await page.goto("/#/explore");

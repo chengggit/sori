@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 async function seed(page: Page, hasKey = true) {
   await page.setViewportSize({ width: 1908, height: 720 });

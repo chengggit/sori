@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 function pdfFixture() {
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
@@ -128,7 +128,13 @@ test("PDF fits Book view and preserves its page across zoom, Scroll and resize",
           command === "document:read"
             ? { content: "", pdfPath: "sample.pdf", position: 0 }
             : command === "library:state"
-              ? { documents: [{ id: 1, title: "PDF sample" }] }
+              ? {
+                  documents: [{ id: 1, title: "PDF sample" }],
+                  videos: [],
+                  vocabulary: [],
+                  youtubeHistory: [],
+                  error: "",
+                }
               : null,
       }),
     };

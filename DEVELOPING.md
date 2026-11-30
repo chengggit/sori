@@ -100,6 +100,8 @@ npm run format:check             # Prettier (with Svelte plugin)
 Build the debug addon with `npm run native` before native or persistence smokes.
 Playwright needs a browser once: `npx playwright install chromium`. On Linux,
 `npx playwright install-deps chromium` installs the browser's system dependencies.
+Browser specs import `test` and `expect` from `tests/e2e/fixtures.ts`; its automatic
+fixture fails tests on uncaught exceptions from any page in the browser context.
 Browser fixtures do not replace real Electron or packaged-app checks.
 
 CI validates PRs, pushes to `main` and manual runs; only `v*` tag pushes package
