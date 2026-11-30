@@ -1,12 +1,6 @@
 //! Rust domain core for the Electron app.
 //!
-//! The Qt-specific models and mpv renderer were left in the legacy `core/`
-//! crate. This crate keeps the domain services and exposes one JSON command
-//! dispatcher to the napi-rs addon.
-
-// Commands are wired in one migration step at a time; most services are not
-// reachable from the dispatcher yet. Remove this once step 15 is complete.
-#![allow(dead_code)]
+//! Domain services and a JSON command dispatcher for the napi-rs addon.
 
 mod bridge;
 mod db;

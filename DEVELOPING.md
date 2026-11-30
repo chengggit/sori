@@ -84,6 +84,7 @@ mpv build, or Vulkan SDK is required. Prepare Kiwi with
 
 ```sh
 npm run test:setup       # Kiwi resource setup checks (temporary directories)
+npm run lint:rust        # Clippy for all Rust targets; warnings fail CI
 npm run test:core        # Rust domain tests
 npm run test:native      # Kiwi analysis through the addon
 npm run test:thumbnail   # background thumbnails keep the library responsive

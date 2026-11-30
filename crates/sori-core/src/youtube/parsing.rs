@@ -86,34 +86,6 @@ pub(crate) fn valid_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-pub(crate) fn watch_url(id: &str) -> Option<String> {
-    valid_id(id).then(|| format!("https://www.youtube.com/watch?v={id}"))
-}
-
-pub(crate) fn video_id(link: &str) -> Option<String> {
-    let url = Url::parse(link.trim()).ok()?;
-    if !matches!(url.scheme(), "http" | "https") {
-        return None;
-    }
-    let id = match url.host_str()? {
-        "youtu.be" => url.path().strip_prefix('/')?.to_owned(),
-        "youtube.com" | "www.youtube.com" | "m.youtube.com" if url.path() == "/watch" => url
-            .query_pairs()
-            .find(|(key, _)| key == "v")?
-            .1
-            .into_owned(),
-        "youtube.com" | "www.youtube.com" | "m.youtube.com" => {
-            let mut parts = url.path_segments()?;
-            match (parts.next(), parts.next(), parts.next()) {
-                (Some("shorts" | "live" | "embed"), Some(id), None) => id.to_owned(),
-                _ => return None,
-            }
-        }
-        _ => return None,
-    };
-    valid_id(&id).then_some(id)
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SearchResponse {

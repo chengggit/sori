@@ -29,7 +29,8 @@
     "test:http-bridge": "node scripts/smoke-http-bridge.mjs",
     "setup:kiwi": "node scripts/setup-kiwi.mjs",
     "test:setup": "node --test tests/scripts/*.test.mjs",
-    "test:thumbnail": "node scripts/smoke-thumbnail.mjs"
+    "test:thumbnail": "node scripts/smoke-thumbnail.mjs",
+    "lint:rust": "cargo clippy --manifest-path crates/Cargo.toml --workspace --all-targets -- -D warnings"
   },
   "devDependencies": {
     "@lucide/svelte": "^1.82.0",

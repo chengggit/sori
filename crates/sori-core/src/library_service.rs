@@ -53,14 +53,6 @@ impl VocabularyDraft {
 }
 
 #[derive(Default)]
-pub struct Changes {
-    pub library: bool,
-    pub videos: bool,
-    pub history: bool,
-    pub vocabulary: bool,
-}
-
-#[derive(Default)]
 pub struct LibraryService {
     initialized: bool,
     pub database: Option<Database>,
@@ -69,7 +61,6 @@ pub struct LibraryService {
     pub vocabulary: Vec<Value>,
     pub youtube_history: Vec<Value>,
     pub error: String,
-    pub changes: Changes,
 }
 
 impl LibraryService {
@@ -89,7 +80,6 @@ impl LibraryService {
             }
             Err(error) => {
                 self.error = error.clone();
-                self.changes.library = true;
                 Err(error)
             }
         }
@@ -208,7 +198,6 @@ impl LibraryService {
         }) {
             Ok(summary) => {
                 update_cached_entry(&mut self.videos, "id", json!(summary));
-                self.changes.videos = true;
                 Ok(())
             }
             Err(error) => Err(error),
@@ -229,7 +218,6 @@ impl LibraryService {
         }) {
             Ok(entry) => {
                 update_cached_entry(&mut self.youtube_history, "youtubeId", entry);
-                self.changes.history = true;
                 Ok(())
             }
             Err(error) => Err(error),
@@ -239,11 +227,6 @@ impl LibraryService {
     pub fn read_youtube_transcript(&self, id: String) -> Result<Value, String> {
         self.connection()
             .and_then(|db| crate::youtube_transcript::read(&db, &id))
-    }
-
-    pub fn cache_youtube_transcript(&self, id: String, data: Value) -> Result<(), String> {
-        self.connection()
-            .and_then(|db| crate::youtube_transcript::cache(&db, &id, data))
     }
 
     pub fn attach_youtube_transcript(&self, id: String, path: String) -> Result<Value, String> {
@@ -407,10 +390,8 @@ impl LibraryService {
             .and_then(|connection| documents::list(&connection))
             .inspect_err(|error| {
                 self.error = error.clone();
-                self.changes.library = true;
             })?;
         self.documents = items.into_iter().map(|item| json!(item)).collect();
-        self.changes.library = true;
         Ok(())
     }
 
@@ -436,10 +417,8 @@ impl LibraryService {
             .and_then(|connection| youtube::watch_history(&connection))
             .inspect_err(|error| {
                 self.error = error.clone();
-                self.changes.library = true;
             })?;
         self.youtube_history = items;
-        self.changes.history = true;
         Ok(())
     }
 
@@ -449,10 +428,8 @@ impl LibraryService {
             .and_then(|connection| video_library::list(&connection))
             .inspect_err(|error| {
                 self.error = error.clone();
-                self.changes.library = true;
             })?;
         self.videos = items.into_iter().map(|item| json!(item)).collect();
-        self.changes.videos = true;
         Ok(())
     }
 
@@ -478,10 +455,8 @@ impl LibraryService {
             .and_then(|connection| vocabulary::list(&connection))
             .inspect_err(|error| {
                 self.error = error.clone();
-                self.changes.library = true;
             })?;
         self.vocabulary = items.into_iter().map(|item| json!(item)).collect();
-        self.changes.vocabulary = true;
         Ok(())
     }
 }
@@ -556,7 +531,7 @@ mod tests {
         service.remove_document(id).unwrap();
         assert!(service.read_document(id).is_err());
         assert_eq!(service.vocabulary[0]["word"], "학교");
-        assert!(service.changes.library && service.changes.vocabulary);
+        assert!(service.documents.is_empty());
     }
 
     #[test]
