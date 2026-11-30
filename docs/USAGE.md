@@ -194,7 +194,8 @@ primary and secondary selectors list available manual and automatic captions
 without downloading every
 track. Korean is selected first when available; secondary starts Off. Other tracks
 are fetched when selected and reused during the watch session. Saved Korean
-captions remain available offline. Listing and fetching captions use the optional
+captions remain available offline. Selecting another primary language keeps the
+saved Korean captions; other languages are cached for the current Watch session. Listing and fetching captions use the optional
 YouTube transcript helper; a failed request shows an error and the list can be retried.
 Python and the helper dependency are not bundled. Source setup and `SORI_PYTHON`
 configuration are described in [DEVELOPING.md](../DEVELOPING.md#optional-youtube-caption-helper).
