@@ -18,7 +18,6 @@ PR guidance is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - Node.js 24+ and npm
 - Rust stable and Cargo ([rustup](https://rustup.rs/))
-- CMake 3.21+ (only for preparing Kiwi resources)
 - Python 3.11+ with venv/pip if you use the optional caption helper
 - Git and Bash (PowerShell works on Windows)
 
@@ -31,7 +30,7 @@ binaries. Development builds fall back to whatever is on PATH.
 git clone https://github.com/chengggit/sori.git
 cd sori
 npm ci
-cmake -P scripts/setup-kiwi.cmake
+npm run setup:kiwi
 npm run package
 npm run checksums
 ```
@@ -79,11 +78,12 @@ module to its owner.
 
 Use PowerShell with Node 24 LTS and a stable Rust toolchain. No Qt SDK, MSVC
 mpv build, or Vulkan SDK is required. Prepare Kiwi with
-`cmake -P scripts/setup-kiwi.cmake`, then run `npm run dev`.
+`npm run setup:kiwi`, then run `npm run dev`.
 
 ## Testing
 
 ```sh
+npm run test:setup       # Kiwi resource setup checks (temporary directories)
 npm run test:core        # Rust domain tests
 npm run test:native      # Kiwi analysis through the addon
 npm run test:http-bridge # real HTTP client dispatch with offline proxy failures
@@ -132,8 +132,10 @@ saved transcripts.
 - `SORI_YOUTUBE_API_KEY=...` — environment fallback when no key is saved.
 - `SORI_PYTHON=/path/to/python` — interpreter for the optional caption helper.
 - `SORI_SMOKE_HASH=<route>` — internal harness for packaged smoke checks.
-- Kiwi setup honours `KIWI_DESTINATION` and `SORI_ALLOW_DOWNLOADS`-style
-  preparation; see `scripts/setup-kiwi.cmake` for the pinned resources.
+- `KIWI_DESTINATION=/path/to/kiwi` — override the setup resource directory.
+- `SORI_ALLOW_DOWNLOADS=OFF` — require already prepared Kiwi resources; setup
+  fails without downloading if the pinned version, platform, or required files
+  are missing. These environment variables apply to `npm run setup:kiwi`.
 
 Debugging: attach a debugger to Electron's main process. Press Ctrl+Shift+I
 (Cmd+Shift+I on macOS) in the app to toggle renderer DevTools; no menu bar or
