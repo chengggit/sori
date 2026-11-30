@@ -54,7 +54,7 @@
 </script>
 
 <div class="settings-layout" data-testid="settings-content">
-  <nav aria-label="Settings categories">
+  <nav aria-label="Settings categories" class="select-none">
     {#each categories as { id, label, icon: Icon } (id)}
       <button
         type="button"

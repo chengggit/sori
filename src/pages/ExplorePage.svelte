@@ -89,7 +89,7 @@
       </Button>
     </div>
   </div>
-  <nav class="topics" aria-label="Video topics">
+  <nav class="topics select-none" aria-label="Video topics">
     {#each topics as topic (topic.query)}<Button
         variant="outline"
         size="sm"

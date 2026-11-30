@@ -271,7 +271,7 @@
   data-testid={active ? "analysis-panel" : undefined}
 >
   <div class="tabs-row">
-    <div role="tablist" aria-label="Word tools" class="tabs">
+    <div role="tablist" aria-label="Word tools" class="tabs select-none">
       {#each ["analysis", ...$embedSettings.enabled] as id (id)}
         <button
           type="button"

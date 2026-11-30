@@ -66,7 +66,10 @@
     }}
   />
   <main data-testid="page-content" class="min-w-0 flex-1 overflow-auto">
-    <header class:hidden={page === "watch"} class="sticky top-0 z-10 border-b border-border bg-sidebar">
+    <header
+      class:hidden={page === "watch"}
+      class="sticky top-0 z-10 select-none border-b border-border bg-sidebar"
+    >
       <div
         class="mx-auto flex h-14 items-center gap-2 px-4 sm:px-8"
         class:home-width={["home", "library", "explore", "history", "vocabulary", "reader"].includes(
