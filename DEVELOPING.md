@@ -110,6 +110,11 @@ npm run test:e2e         # Playwright renderer tests
 npm run format:check             # Prettier (with Svelte plugin)
 ```
 
+The script suite includes packaging file-filter compatibility checks. Packaging
+tooling uses an npm override for patched `minimatch`; when updating these
+dependencies, verify the filters and a directory package with
+`npx electron-builder --dir --publish never`.
+
 Build the debug addon with `npm run native` before native or persistence smokes.
 Playwright needs a browser once: `npx playwright install chromium`. On Linux,
 `npx playwright install-deps chromium` installs the browser's system dependencies.
