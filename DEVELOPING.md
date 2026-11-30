@@ -110,6 +110,12 @@ and upload artifacts. The exact matrix and commands live in
 [the workflow](.github/workflows/build-electron.yml). See
 [RELEASING.md](docs/RELEASING.md) for the tag and publication process.
 
+CI caches npm downloads, Cargo dependencies and build outputs, and prepared Kiwi
+resources. Rust caches account for the toolchain and dependency lockfile; both
+Rust and Kiwi caches are separated by runner image and architecture. Changes to
+the Kiwi setup script invalidate its resource cache. Setup and all validation
+still run after restoring caches, and cache misses rebuild normally.
+
 ## Optional YouTube caption helper
 
 Caption listing/fetching requires Python and the pinned helper dependency. In a
