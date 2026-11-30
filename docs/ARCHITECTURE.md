@@ -173,7 +173,9 @@ metadata caches never replace library/history records or create a new data store
 - TXT import: UTF-8, at most 2 MiB; paste-as-text is stored as a TXT document.
 - PDF import: at most 50 MiB; page-only storage in `pdfs/`.
 - PDF display uses pdf.js in Book and Scroll views. Clickable words require an
-  embedded text layer; scanned PDFs still render.
+  embedded text layer; scanned PDFs still render. Scroll mode keeps lightweight
+  page placeholders and renders/evicts nearby canvas and text layers. Dense page
+  analysis uses bounded passages with page-wide UTF-16 offsets.
 - Analysis input is bounded to 16 KiB and rejects null characters.
 - Source offsets are UTF-16 code units, matching JavaScript `slice()`.
 - `dictionary/session-cache.ts` holds up to 200 provider/term/POS lookup promises
