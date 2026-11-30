@@ -1,7 +1,14 @@
 <script lang="ts">
   import * as Sheet from "$lib/components/ui/sheet";
   import SettingsContent from "./SettingsContent.svelte";
-  let { open = $bindable(false) }: { open?: boolean } = $props();
+  import type { SettingsCategory } from "./dialog-context";
+  let {
+    open = $bindable(false),
+    initialCategory = "general",
+  }: {
+    open?: boolean;
+    initialCategory?: SettingsCategory;
+  } = $props();
   let busy = $state(false);
 </script>
 
@@ -22,6 +29,6 @@
         Appearance, reading, dictionaries and connections.
       </Sheet.Description>
     </Sheet.Header>
-    {#if open}<SettingsContent onBusy={(value) => (busy = value)} />{/if}
+    {#if open}<SettingsContent {initialCategory} onBusy={(value) => (busy = value)} />{/if}
   </Sheet.Content>
 </Sheet.Root>

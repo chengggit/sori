@@ -28,8 +28,13 @@ Search results keep YouTube's order.
 Paste YouTube link opens an embeddable
 video without an API key. YouTube videos open in Watch.
 
+Home and Explore offer **Open Settings** when no YouTube API key is configured.
+This opens the Settings dialog directly to **Connections**.
+With a key and no subscriptions, **Subscriptions** opens the channel manager over the current page.
+
 Home keeps its discovery feed and loaded pages for the app session. Switching
-pages does not reload the feed; use Refresh to fetch new videos. Continue Watching
+pages keeps populated results; use Refresh to fetch new videos. Empty discovery
+rechecks configuration when you return. Continue Watching
 updates from local playback progress when you return.
 
 ## Library

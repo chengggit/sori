@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FolderOpen, Film, Plus, Search } from "@lucide/svelte";
+  import { FolderOpen, FileText, Film, Plus, Search } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
@@ -159,7 +159,7 @@
     {#if !search || documents.length}
       <section aria-labelledby="texts-title">
         <h2 id="texts-title" class="shelf-title" data-testid="text-count">
-          Texts <span>{documents.length}</span>
+          Documents <span>{documents.length}</span>
         </h2>
         {#if documents.length}
           <ul class="document-shelf" data-testid="document-list">
@@ -172,7 +172,11 @@
                 />
               </li>{/each}
           </ul>
-        {:else}<p class="empty-shelf" data-testid="empty-texts">No texts yet</p>{/if}
+        {:else}<div class="empty-state" data-testid="empty-texts">
+            <FileText size={32} aria-hidden="true" />
+            <h3>No documents yet</h3>
+            <p>Import a TXT or PDF file, or paste text to start reading.</p>
+          </div>{/if}
       </section>
     {/if}
     {#if !search || videos.length}
@@ -189,16 +193,15 @@
                 />
               </li>{/each}
           </ul>
-        {:else}<p class="empty-shelf">No videos yet</p>{/if}
+        {:else}<div class="empty-state" data-testid="empty-videos">
+            <Film size={32} aria-hidden="true" />
+            <h3>No videos yet</h3>
+            <p>Import a local video to start watching.</p>
+          </div>{/if}
       </section>
     {/if}
     {#if search && !documents.length && !videos.length}<p role="status" class="empty-shelf">
         No matching items. Try another title.
-      </p>{/if}
-    {#if !search && !library.documents.length && !library.videos.length && !library.error}<p
-        class="text-sm text-muted-foreground"
-      >
-        Import a video, a .txt or .pdf file, or paste Korean text to get started.
       </p>{/if}
   {/if}
 </div>
@@ -363,6 +366,24 @@
     padding: 16px 0;
     font-size: 14px;
     color: var(--muted-foreground);
+  }
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 12px;
+    min-height: 288px;
+    padding: 24px;
+    color: var(--muted-foreground);
+  }
+  .empty-state h3 {
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .empty-state p {
+    font-size: 14px;
   }
   @media (max-width: 600px) {
     .document-shelf {

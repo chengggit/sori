@@ -251,13 +251,46 @@ test("subscriptions use profile pictures, omit IDs and retain entries on add/rem
 
 test("empty subscriptions remain manageable", async ({ page }) => {
   await seed(page, true, false);
-  await page.getByRole("button", { name: /^Subscriptions/ }).click();
+  await expect(page.getByRole("heading", { name: "No subscriptions yet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Subscriptions", exact: true })).toHaveCount(1);
+  await expect(page.locator(".actions")).toHaveCount(0);
+  await page.getByRole("status").getByRole("button", { name: "Subscriptions", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("No subscriptions yet.");
+});
+
+test("Home opens subscriptions without navigating away", async ({ page }) => {
+  await seed(page, true, false);
+  await page.goto("/#/home");
+  await expect(page.getByRole("heading", { name: "No subscriptions yet" })).toBeVisible();
+  await page.getByRole("button", { name: "Subscriptions", exact: true }).hover();
+  await expect(page.getByRole("button", { name: "Subscriptions", exact: true })).toHaveCSS(
+    "color",
+    await page
+      .getByRole("heading", { name: "No subscriptions yet" })
+      .evaluate((element) => getComputedStyle(element).color),
+  );
+  await page.getByRole("button", { name: "Subscriptions", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("No subscriptions yet.");
+  await expect(page).toHaveURL(/#\/home$/);
+  await page.getByRole("textbox", { name: "YouTube channel", exact: true }).fill("@newchannel");
+  await page.getByRole("button", { name: "Add channel", exact: true }).click();
+  await expect(page.getByRole("dialog").getByText("New channel", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page).toHaveURL(/#\/home$/);
 });
 
 test("no key keeps topics disabled and subscriptions explain the requirement", async ({ page }) => {
   await seed(page, false);
   await expect(page.getByRole("status")).toContainText("Add a YouTube API key");
+  await page.getByRole("button", { name: "Open Settings", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connections", exact: true })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(page.getByLabel("YouTube API key", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/#\/explore$/);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("button", { name: "History", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Paste video link", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: /^Subscriptions/ }).click();

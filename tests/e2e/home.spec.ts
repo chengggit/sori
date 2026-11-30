@@ -242,6 +242,15 @@ test("without an API key, local resume and valid pasted links remain available",
   await seed(page, false);
   await page.goto("/#/home");
   await expect(page.getByRole("status")).toContainText("Add a YouTube API key");
+  await page.getByRole("button", { name: "Open Settings", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connections", exact: true })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(page.getByLabel("YouTube API key", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/#\/home$/);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("link", { name: "Resume", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Paste YouTube link" }).click();
   await page.getByRole("textbox", { name: "YouTube link", exact: true }).fill("invalid");

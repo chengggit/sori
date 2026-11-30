@@ -2,6 +2,7 @@
   import { onMount, type Snippet } from "svelte";
   import AppSidebar from "./AppSidebar.svelte";
   import SettingsDialog from "$lib/settings/SettingsDialog.svelte";
+  import { setOpenSettings, type SettingsCategory } from "$lib/settings/dialog-context";
   import * as Sidebar from "$lib/components/ui/sidebar";
   import { clampPageScale } from "$lib/appearance";
   import { pdfViewActive } from "$lib/reader/pdf-view";
@@ -24,6 +25,12 @@
 
   let open = $state(localStorage.getItem("sori-sidebar-collapsed") !== "true");
   let settingsOpen = $state(false);
+  let settingsCategory = $state<SettingsCategory>("general");
+  function openSettings(category: SettingsCategory = "general") {
+    settingsCategory = category;
+    settingsOpen = true;
+  }
+  setOpenSettings(openSettings);
   const titles: Record<string, string> = {
     home: "Home",
     explore: "Explore",
@@ -62,7 +69,7 @@
   <AppSidebar
     {page}
     openSettings={() => {
-      if (page !== "settings") settingsOpen = true;
+      if (page !== "settings") openSettings();
     }}
   />
   <main data-testid="page-content" class="min-w-0 flex-1 overflow-auto">
@@ -117,7 +124,7 @@
   </main>
 </Sidebar.Provider>
 
-<SettingsDialog bind:open={settingsOpen} />
+<SettingsDialog bind:open={settingsOpen} initialCategory={settingsCategory} />
 
 <style>
   .watch-workspace {

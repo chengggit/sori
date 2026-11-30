@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { onMount, tick, untrack } from "svelte";
-  import { Search, Users, Trash2, Plus } from "@lucide/svelte";
+  import { onMount, tick } from "svelte";
+  import { Search, Settings, Users } from "@lucide/svelte";
+  import EmptyState from "$lib/components/EmptyState.svelte";
+  import OpenSettingsButton from "$lib/settings/OpenSettingsButton.svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
-  import * as Sheet from "$lib/components/ui/sheet";
-  import ChannelAvatar from "$lib/youtube/ChannelAvatar.svelte";
+  import SubscriptionsDialog from "$lib/youtube/SubscriptionsDialog.svelte";
   import VideoGrid from "$lib/youtube/VideoGrid.svelte";
   import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
   import { Explore } from "$lib/explore/state.svelte";
@@ -14,13 +15,17 @@
   const discovery = model.discovery;
   let query = $state("");
   let subscriptionsOpen = $state(false);
-  $effect(() => {
-    const channels = discovery.channels;
-    if (subscriptionsOpen) untrack(() => void model.loadChannelProfiles(channels));
-  });
   let scroller: HTMLElement | null = null;
   let active = true;
   const busy = $derived(discovery.loading || discovery.loadingMore);
+  const showEmptySubscriptions = $derived(
+    discovery.configured &&
+      !discovery.configurationError &&
+      discovery.hasKey &&
+      !model.selection &&
+      !discovery.channelsError &&
+      !discovery.channels.length,
+  );
   onMount(() => {
     scroller = document.querySelector<HTMLElement>('[data-testid="page-content"]');
     const oldId = new URLSearchParams(location.hash.split("?")[1] ?? "").get("v");
@@ -79,15 +84,15 @@
         <Search size={16} />
       </Button>
     </form>
-    <div class="actions">
-      <Button variant="outline" onclick={() => (subscriptionsOpen = true)}>
-        <Users size={15} />Subscriptions{#if discovery.channels.length}<span
-            class="text-muted-foreground"
-          >
-            {discovery.channels.length}
-          </span>{/if}
-      </Button>
-    </div>
+    {#if !showEmptySubscriptions}<div class="actions">
+        <Button variant="outline" onclick={() => (subscriptionsOpen = true)}>
+          <Users size={15} />Subscriptions{#if discovery.channels.length}<span
+              class="text-muted-foreground"
+            >
+              {discovery.channels.length}
+            </span>{/if}
+        </Button>
+      </div>{/if}
   </div>
   <nav class="topics select-none" aria-label="Video topics">
     {#each topics as topic (topic.query)}<Button
@@ -107,19 +112,32 @@
         Retry settings
       </Button>
     </div>
-  {:else if discovery.configured && !discovery.hasKey}<p
-      class="status text-muted-foreground"
-      role="status"
+  {:else if discovery.configured && !discovery.hasKey}
+    <EmptyState
+      title="Discover videos"
+      description="Add a YouTube API key in Settings to search and browse topics. You can still paste a video link on Home."
     >
-      Add a YouTube API key in <a class="underline" href="#/settings">Settings</a> to search and browse topics.
-      You can still paste a video link on Home.
-    </p>
+      {#snippet icon()}<Settings size={32} aria-hidden="true" />{/snippet}
+      <OpenSettingsButton />
+    </EmptyState>
   {:else if !discovery.configured}<p class="status text-muted-foreground" role="status">
       Loading Explore…
     </p>
-  {:else if !model.selection}<p class="status text-muted-foreground" role="status">
-      Choose a topic or search for Korean videos.
-    </p>{/if}
+  {:else if showEmptySubscriptions}
+    <EmptyState
+      title="No subscriptions yet"
+      description="Subscribe to YouTube channels to build your Home feed, or choose a topic to explore."
+    >
+      {#snippet icon()}<Users size={32} aria-hidden="true" />{/snippet}
+      <Button variant="outline" size="sm" onclick={() => (subscriptionsOpen = true)}>
+        <Users size={15} />Subscriptions
+      </Button>
+    </EmptyState>
+  {:else if !model.selection}
+    <EmptyState title="Find your next video" description="Choose a topic or search for videos.">
+      {#snippet icon()}<Search size={32} aria-hidden="true" />{/snippet}
+    </EmptyState>
+  {/if}
   <section
     class="results"
     class:loading={discovery.loading}
@@ -131,9 +149,14 @@
         <p>{discovery.error}</p>
         <Button variant="outline" size="sm" onclick={() => void model.retry()}>Retry</Button>
       </div>{/if}
-    {#if discovery.notice && model.selection}<p class="status text-muted-foreground" role="status">
-        {discovery.notice}
-      </p>{/if}
+    {#if discovery.notice && model.selection && discovery.hasKey && !discovery.loading && !discovery.error}
+      <EmptyState
+        title="No videos found."
+        description="Try another search or choose a different topic."
+      >
+        {#snippet icon()}<Search size={32} aria-hidden="true" />{/snippet}
+      </EmptyState>
+    {/if}
     <div class="grid-region">
       {#if discovery.loading}<LoadingIndicator />{/if}
       <VideoGrid videos={discovery.videos} from="explore" />
@@ -146,84 +169,7 @@
   </section>
 </div>
 
-<Sheet.Root bind:open={subscriptionsOpen}>
-  <Sheet.Content
-    class="w-[560px] max-w-[calc(100vw-32px)] rounded-2xl border-transparent gap-0 pb-0"
-    overlayProps={{ style: "backdrop-filter:none;" }}
-  >
-    <Sheet.Header>
-      <Sheet.Title>Subscriptions</Sheet.Title><Sheet.Description>
-        Add YouTube channels to build your feed.
-      </Sheet.Description>
-    </Sheet.Header>
-    <div class="subscriptions-body">
-      <form
-        class="flex flex-wrap gap-2"
-        onsubmit={(event) => {
-          event.preventDefault();
-          void model.addChannel();
-        }}
-      >
-        <Input
-          class="min-w-0 flex-1"
-          aria-label="YouTube channel"
-          placeholder="Channel link, @handle or channel ID"
-          bind:value={model.channelInput}
-          disabled={model.changingSubscriptions}
-        /><Button
-          type="submit"
-          disabled={model.changingSubscriptions || !discovery.hasKey || !model.channelInput.trim()}
-        >
-          <Plus size={15} />{model.changingSubscriptions ? "Updating…" : "Add channel"}
-        </Button>
-      </form>
-      {#if !discovery.hasKey}<p class="text-sm text-muted-foreground">
-          Adding a channel requires a YouTube API key in <a href="#/settings" class="underline">
-            Settings
-          </a>.
-        </p>{/if}
-      {#if model.subscriptionError}<p class="text-sm text-destructive" role="alert">
-          {model.subscriptionError}
-        </p>{/if}
-      {#if discovery.channelsError}<div role="alert" class="text-sm text-destructive">
-          <p>{discovery.channelsError}</p>
-          <Button variant="outline" size="sm" onclick={() => void model.reloadConfiguration()}>
-            Retry subscriptions
-          </Button>
-        </div>{/if}
-      {#if model.profileError}<div
-          class="flex items-center justify-between gap-2 text-xs text-muted-foreground"
-        >
-          <p>{model.profileError}</p>
-          <Button
-            variant="ghost"
-            size="sm"
-            onclick={() => void model.loadChannelProfiles(discovery.channels)}
-          >
-            Retry pictures
-          </Button>
-        </div>{/if}
-      {#if discovery.channels.length}<ul class="channel-list">
-          {#each discovery.channels as channel (channel.channelId)}<li>
-              <ChannelAvatar title={channel.title} url={model.profileUrls[channel.channelId]} />
-              <p class="min-w-0 flex-1 truncate font-medium">{channel.title}</p>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Remove ${channel.title}`}
-                disabled={model.changingSubscriptions}
-                onclick={() => void model.removeChannel(channel)}
-              >
-                <Trash2 size={15} />
-              </Button>
-            </li>{/each}
-        </ul>
-      {:else if !discovery.channelsError}<p class="text-sm text-muted-foreground">
-          No subscriptions yet.
-        </p>{/if}
-    </div>
-  </Sheet.Content>
-</Sheet.Root>
+<SubscriptionsDialog bind:open={subscriptionsOpen} {model} />
 
 <style>
   .toolbar {
@@ -294,27 +240,6 @@
     display: flex;
     justify-content: center;
     padding: 24px 0;
-  }
-  .subscriptions-body {
-    display: grid;
-    gap: 16px;
-    padding: 0 16px 20px;
-  }
-  .channel-list {
-    max-height: 45vh;
-    overflow: auto;
-    display: grid;
-    gap: 6px;
-  }
-  .channel-list li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px 12px;
-    font-size: 14px;
   }
   @media (max-width: 600px) {
     .search {
