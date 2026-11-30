@@ -69,7 +69,9 @@
     <header class:hidden={page === "watch"} class="sticky top-0 z-10 border-b border-border bg-sidebar">
       <div
         class="mx-auto flex h-14 items-center gap-2 px-4 sm:px-8"
-        class:home-width={["home", "library", "explore", "history", "vocabulary", "reader"].includes(page)}
+        class:home-width={["home", "library", "explore", "history", "vocabulary", "reader"].includes(
+          page,
+        )}
         class:max-w-6xl={![
           "home",
           "library",
