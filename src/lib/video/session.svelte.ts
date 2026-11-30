@@ -204,7 +204,9 @@ export class WatchSession {
       if (request !== this.requests[which] || !this.alive) return;
       this.pending[which] = false;
       this[`${which}Cues`] = data?.cues ?? [];
-      if (data && which === "primary") {
+      // The persistent slot is the offline Korean transcript, not the current track.
+      // Other languages stay in captionCache for this Watch session.
+      if (data && which === "primary" && /^ko(?:-|$)/i.test(data.language)) {
         const cached = await platform.invoke("youtube:cacheTranscript", {
           id: this.youtubeId,
           input: data,
