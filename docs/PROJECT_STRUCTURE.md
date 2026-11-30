@@ -25,6 +25,8 @@ electron/
     ipc.cjs         # native dialogs and command handlers
     media.cjs       # local media/PDF protocols and exposed video records
     security.cjs    # CSP and IPC sender validation
+    dictionary-view.cjs # isolated KRDict mobile website
+    dictionary-scrollbars.cjs # styling for embedded website scrollbars
   preload/
     index.cjs       # sandboxed contextBridge API and channel allowlists
 src/
@@ -38,23 +40,24 @@ src/
   lib/
     components/     # shared shell and UI primitives
     reader/         # reading helpers, shared panel host and PDF reader
-    analysis/       # lookup requests, selection state and docked save panel
+    analysis/       # lookup requests, retained sidebar and content transform motion
     vocabulary/     # saved-word list/details state and shared word form
     settings/       # shared settings sheet/route, controls and request state
-    dictionary/     # lookup helpers, settings and dictionary panel
+    dictionary/     # lookup helpers, per-document cache, settings and website panels
     library/        # command wrappers, refresh/thumbnail state and media cards
     video/          # playback, subtitles and command wrappers
     dashboard/      # YouTube parsing and IFrame playback helpers
     home/           # Home search, discovery requests and resume helpers
     history/        # chronological watch records, row layout and resume checks
     explore/        # topics, subscriptions and transient browsing state
-    youtube/        # typed commands, shared video cards/grid and link dialog
+    youtube/        # commands, cards/grid, channel artwork/metadata cache and link dialog
 native/             # generated sori-node.node (ignored)
 dist/               # generated renderer bundle (ignored)
 release/            # generated installers and checksums (ignored)
 tests/
   electron/         # main-process regression tests without a display
   e2e/              # Playwright renderer tests
+  python/           # optional transcript-helper unit tests
   smoke/            # real Electron checks, loaded only with --smoke
 ```
 
@@ -73,6 +76,13 @@ resource resolution. The preload stays self-contained for Electron's sandbox.
 and the smoke harness. The addon is unpacked from ASAR; Kiwi and FFmpeg/FFprobe
 are bundled as extra resources. Smoke checks stay available in packages to
 validate the actual installed resource paths.
+
+## CI and package output
+
+The workflow validates PRs, pushes to `main` and manual runs. Only pushes of `v*`
+tags run the package/checksum/upload steps. Local `npm run package` and
+`npm run checksums` remain available for manual verification. Package artifacts
+are not automatically published as GitHub releases; see [RELEASING.md](RELEASING.md).
 
 ## Data and diagnostics
 

@@ -77,8 +77,8 @@ toolbar arrows, Left/Right keys, or blank areas near the left/right page edges.
 Click-to-turn zones occupy the outer 8% on each side, capped at 56px; clicking
 the middle of a page does not turn it.
 Book fits the page to the window; Scroll lists wider pages continuously. The
-mode toggle preserves the current page. Use the −/+ buttons, Ctrl/Cmd+Shift++
-and −−, Ctrl/Cmd + scroll wheel, or click the percentage to reset to 100%. In
+mode toggle preserves the current page. Use the −/+ buttons, Ctrl/Cmd + Shift +
+Plus/Minus, Ctrl/Cmd + scroll wheel, or click the percentage to reset to 100%. In
 PDF view those shortcuts zoom the document instead of the app. Scanned PDFs
 can be viewed, but word selection requires an embedded text layer.
 
@@ -136,7 +136,10 @@ position for this app session. If an original local
 video was moved or removed, History keeps the record and shows the error without
 leaving the list. History reads saved titles and progress locally; YouTube
 playback and remote thumbnails still need a connection. Local thumbnails are
-prepared as rows come into view.
+prepared as rows come into view. YouTube rows show channel names, view counts and
+relative posting dates when online metadata is available; they omit channel
+profile pictures. Those optional fields can be absent offline without affecting
+saved progress or the ability to open a row.
 
 ## Word analysis and saving
 
@@ -159,10 +162,10 @@ Sources lists the loaded definition links.
 
 Choose the analysis dictionary in Settings. Wiktionary is the default and
 doesn't need an API key. Selecting KRDict reveals its key field; saving a key
-switches analysis to KRDict, which falls back to Wiktionary when no definitions
-are found. Saved meanings remain available offline; live lookups need internet.
+switches analysis to KRDict, which falls back to Wiktionary on missing definitions
+or lookup errors. Saved meanings remain available offline; live lookups need internet.
 
-Embedded lookup tabs (Naver, Papago and named custom HTTPS templates) are
+Embedded lookup tabs (Naver, KRDict, Papago and named custom HTTPS templates) are
 separate from the analysis provider. Enable, drag-reorder, or remove them in
 Settings.
 
@@ -193,6 +196,8 @@ track. Korean is selected first when available; secondary starts Off. Other trac
 are fetched when selected and reused during the watch session. Saved Korean
 captions remain available offline. Listing and fetching captions use the optional
 YouTube transcript helper; a failed request shows an error and the list can be retried.
+Python and the helper dependency are not bundled. Source setup and `SORI_PYTHON`
+configuration are described in [DEVELOPING.md](../DEVELOPING.md#optional-youtube-caption-helper).
 The captions and fullscreen icons fade after about 2.5 seconds of inactivity during
 playback and reappear on pointer movement. Use Sori's fullscreen icon beside captions
 to keep subtitle controls and lookup available in fullscreen.

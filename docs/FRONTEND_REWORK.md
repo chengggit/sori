@@ -1,5 +1,21 @@
 # Frontend rework checklist
 
+## Current status
+
+The frontend was accepted on 2026-11-30. Polish is merged into
+`feat/frontend-rework`; final integration is tracked in
+[PR #56](https://github.com/chengggit/sori/pull/56). Automatic CI was restored by
+[PR #57](https://github.com/chengggit/sori/pull/57), then restricted to tag-only
+packaging by [PR #58](https://github.com/chengggit/sori/pull/58). These changes are
+also synced into the integration branch. PRs, `main` and manual runs validate;
+only `v*` tag pushes produce packages. Current policy is in
+[RELEASING.md](RELEASING.md).
+
+The slice plans and validation notes below retain their historical context.
+References to paused CI describe the initial rework period, not current behavior.
+UI acceptance does not replace package testing or release publication. Step 10
+stays open for final integration and current release-package validation.
+
 ## Direction
 
 Use `/home/cheng/Documents/sori-tauri` as the starting point for the frontend's
@@ -51,7 +67,8 @@ git merge --no-ff feat/frontend-shell
       Keep routed screens in `src/pages/` and reusable UI in `src/lib/`.
       Preserve navigation to existing pages while their replacements are pending.
       Establish route handling for changing item IDs without stale page state.
-      Keep CI manual-only during the rework; run checks locally for each slice.
+      CI was manual-only during the initial rework; run checks locally for each
+      slice and follow the restored CI policy in the current status above.
       **Done when:** sidebar, active navigation, collapse behavior, theme and zoom
       work with keyboard navigation, light/dark themes and narrow windows; existing
       screens remain usable. Capture a visual baseline for later page comparisons.
@@ -138,7 +155,8 @@ git merge --no-ff feat/frontend-shell
       Review every page against the old UI and current product requirements. Remove
       replaced components and unused assets/dependencies; fix cross-page styling,
       stale routes and duplicated state. Update design, usage and structure docs.
-      Restore CI push/PR triggers with the intended branch filters.
+      CI triggers have been restored: PR/main/manual runs validate, while only
+      `v*` tag pushes package. Retain the required platform `(check)` job names.
       Run the full relevant check suite and packaged smoke flows with temporary
       libraries. Check Windows/macOS behavior and record any unavailable verification
       explicitly. Resolve regressions before merging the integration branch to main.
@@ -174,7 +192,8 @@ Step 0 is complete and merged into `feat/frontend-rework`.
 - Retained the current OKLCH palette and persisted preferences. Added an Appearance
   dialog for theme/zoom; the existing full Settings page remains accessible.
 - Added keyed Reader/Watch item views and cancellation checks for pending loads.
-- CI stays manual-only. Home and History remain for their planned page slices.
+- At this stage CI was manual-only. Home and History still awaited their planned
+  slices; both have since been completed.
 - Browser regressions cover mobile focus/navigation, desktop collapse, persisted
   theme/zoom, controls at 150% zoom, and switching IDs during a pending reader load.
 - Visual baselines are generated in `test-results/shell-baseline/` (ignored build
@@ -486,8 +505,8 @@ Svelte layout's settings sheet.
 
 The user accepted integration of Reader through Settings on 2026-11-28.
 These slices are merged into `feat/frontend-rework`; the final UI polish was
-completed on `chore/frontend-polish`. CI remains manual-only from the rework
-pause and must be restored before merging the integration branch into `main`.
+completed on `chore/frontend-polish` and merged through PR #55. The CI pause has
+ended; PR #57 restored automatic validation and PR #58 limited packaging to tags.
 
 ## Home polish acceptance
 
@@ -502,7 +521,6 @@ Validated with typecheck/build, unit checks and focused Home browser regressions
 including refresh, pagination, error recovery, responsive rows and the half-width
 resume layout. This records the initial Home acceptance; the subsequent polish
 and integration status is recorded below.
-
 
 ## Frontend completion and release review
 
@@ -521,7 +539,15 @@ migration, HTTP bridge and Watch smokes passed with temporary libraries. All fou
 caption-helper tests passed using `.venv-youtube`. The production build retains
 a large-chunk advisory.
 
-Step 10 remains open for release gates: restore automatic CI triggers, validate
-current packaged builds on Linux/Windows/macOS, and finish the final integration
-review. Those checks were not replaced by the browser fixtures. No version bump,
-tag or release publication is part of the frontend integration PRs.
+The follow-up Home pass hides the current Continue Watching YouTube ID from
+Home discovery/search before row buffering, while retaining the cached feed.
+Navigation labels are not text-selectable; text inputs remain selectable. Cards
+show channel avatars beside title/channel metadata; History omits avatars, and
+Continue Watching omits both avatars and views/posting dates.
+
+Step 10 remains open for final integration review and current packaged builds
+on Linux/Windows/macOS. CI policy work is complete: the three required platform
+checks passed for PR #58 and each skipped packaging, checksums and uploads.
+Those validation checks do not certify a new set of release installers. Package
+validation belongs to a reviewed `v*` tag or an explicit local package build.
+No version bump, tag or release publication is part of the frontend integration PRs.
