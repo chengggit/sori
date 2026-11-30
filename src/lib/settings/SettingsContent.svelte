@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { Settings, BookOpen, Link } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
@@ -9,7 +9,14 @@
   import GeneralSettings from "./GeneralSettings.svelte";
   import EmbeddedSettings from "./EmbeddedSettings.svelte";
   import { SettingsModel } from "./state.svelte";
-  let { onBusy = () => {} }: { onBusy?: (busy: boolean) => void } = $props();
+  import type { SettingsCategory } from "./dialog-context";
+  let {
+    onBusy = () => {},
+    initialCategory = "general",
+  }: {
+    onBusy?: (busy: boolean) => void;
+    initialCategory?: SettingsCategory;
+  } = $props();
   const model = new SettingsModel();
   let providerChoice = $state(model.provider);
   const showKrdictFields = $derived(providerChoice === "krdict");
@@ -35,7 +42,7 @@
     if (model.youtube.busy || !model.youtube.ready) return;
     void model.commitYoutube();
   }
-  let category = $state("general");
+  let category = $state<string>(untrack(() => initialCategory));
   const categories = [
     { id: "general", label: "General", icon: Settings },
     { id: "dictionaries", label: "Dictionaries", icon: BookOpen },

@@ -1,11 +1,15 @@
 <script lang="ts">
   import MediaTitle from "$lib/components/media/MediaTitle.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
-  import { Film, Link, Play, RefreshCw } from "@lucide/svelte";
+  import { Film, Link, Play, RefreshCw, Search, Settings, Users } from "@lucide/svelte";
+  import EmptyState from "$lib/components/EmptyState.svelte";
+  import OpenSettingsButton from "$lib/settings/OpenSettingsButton.svelte";
   import { Button } from "$lib/components/ui/button";
   import DiscoveryResults from "$lib/home/DiscoveryResults.svelte";
+  import SubscriptionsDialog from "$lib/youtube/SubscriptionsDialog.svelte";
+  import { Subscriptions } from "$lib/youtube/subscriptions.svelte";
   import VideoLinkDialog from "$lib/youtube/VideoLinkDialog.svelte";
   import { loadLibraryState } from "$lib/library/commands";
   import type { Discovery } from "$lib/home/discovery.svelte";
@@ -13,6 +17,8 @@
   import { platform } from "../platform";
 
   let { discovery }: { discovery: Discovery } = $props();
+  const subscriptions = new Subscriptions(untrack(() => discovery));
+  let subscriptionsOpen = $state(false);
   let recent = $state<ResumeEntry>();
   let libraryError = $state("");
   let linkOpen = $state(false);
@@ -30,6 +36,7 @@
   );
 
   onMount(() => {
+    if (discovery.notice && !discovery.loading) void discovery.refresh();
     async function refresh() {
       const reply = await loadLibraryState();
       if (!active) return;
@@ -48,6 +55,7 @@
     // Only refresh on returning to Home; thumbnail reads do not trigger mutations.
     return () => {
       active = false;
+      subscriptions.dispose();
     };
   });
 </script>
@@ -118,7 +126,7 @@
     <div>
       <p class="mb-1 text-xs font-medium tracking-widest text-muted-foreground">DISCOVER</p>
       <h2 id="discover-heading" class="text-2xl font-semibold">
-        {discovery.query ? `Results for “${discovery.query}”` : "Korean videos on YouTube"}
+        {discovery.query ? `Results for “${discovery.query}”` : "Videos on YouTube"}
       </h2>
     </div>
     <div class="flex gap-2">
@@ -147,12 +155,34 @@
     >
       {discovery.error}
     </p>{/if}
-  {#if discovery.notice}<p class="text-sm text-muted-foreground" role="status">
-      {discovery.notice}
-      <a class="underline" href={discovery.hasKey ? "#/explore" : "#/settings"}>
-        {discovery.hasKey ? "Explore" : "Open Settings"}
-      </a>
-    </p>{/if}
+  {#if discovery.notice && !discovery.loading && !discovery.error}
+    {#if !discovery.hasKey}
+      <EmptyState
+        title="Discover videos"
+        description="Add a YouTube API key in Settings to discover videos. You can still paste a video link above."
+      >
+        {#snippet icon()}<Settings size={32} aria-hidden="true" />{/snippet}
+        <OpenSettingsButton />
+      </EmptyState>
+    {:else if !discovery.query && !discovery.channels.length}
+      <EmptyState
+        title="No subscriptions yet"
+        description="Subscribe to YouTube channels to see their videos here."
+      >
+        {#snippet icon()}<Users size={32} aria-hidden="true" />{/snippet}
+        <Button onclick={() => (subscriptionsOpen = true)} variant="outline" size="sm">
+          <Users size={15} />Subscriptions
+        </Button>
+      </EmptyState>
+    {:else}
+      <EmptyState
+        title="No videos found"
+        description="Try another search or check back for new videos."
+      >
+        {#snippet icon()}<Search size={32} aria-hidden="true" />{/snippet}
+      </EmptyState>
+    {/if}
+  {/if}
   <div class="video-results" class:loading={discovery.loading}>
     {#if discovery.loading}<LoadingIndicator />{/if}
     <DiscoveryResults {discovery} excludeId={recent?.youtubeId} />
@@ -160,6 +190,13 @@
 </section>
 
 <VideoLinkDialog bind:open={linkOpen} />
+<SubscriptionsDialog
+  bind:open={subscriptionsOpen}
+  model={subscriptions}
+  onClose={() => {
+    if (discovery.channels.length && discovery.notice) void discovery.refresh();
+  }}
+/>
 
 <style>
   .resume-hero {

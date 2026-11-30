@@ -173,7 +173,9 @@ test("PDF and video imports remain available and PDFs cannot enter the text edit
 test("empty shelves have useful import controls", async ({ page }) => {
   await seed(page, true);
   await page.goto("/#/library");
-  await expect(page.getByTestId("empty-texts")).toHaveText("No texts yet");
+  await expect(page.getByRole("heading", { name: "Documents 0", exact: true })).toBeVisible();
+  await expect(page.getByTestId("empty-texts")).toContainText("No documents yet");
+  await expect(page.getByTestId("empty-videos")).toContainText("No videos yet");
   await page.getByTestId("import-text").click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("textbox", { name: "Search your library" })).toBeFocused();

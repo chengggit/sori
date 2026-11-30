@@ -4,6 +4,7 @@
 
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import { History } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import HistoryRow from "$lib/history/HistoryRow.svelte";
   import { HistoryModel } from "$lib/history/state.svelte";
@@ -79,9 +80,9 @@
         </li>{/each}
     </ul>
   {:else if !history.loading && !history.error}<div class="empty-history">
-      <h2 class="font-semibold">No watch history yet</h2>
-      <p class="mt-1 text-sm text-muted-foreground">Videos you play in Sori will appear here.</p>
-      <Button href="#/explore" variant="outline" class="mt-4">Explore videos</Button>
+      <History size={32} aria-hidden="true" />
+      <h2>No watch history yet</h2>
+      <p>Videos you play in Sori will appear here.</p>
     </div>{/if}
 </section>
 
@@ -100,9 +101,21 @@
     font-size: 14px;
   }
   .empty-history {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 12px;
+    min-height: 288px;
     padding: 24px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: var(--card);
+    color: var(--muted-foreground);
+  }
+  .empty-history h2 {
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .empty-history p {
+    font-size: 14px;
   }
 </style>

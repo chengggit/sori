@@ -206,8 +206,9 @@ test("unplayed imports do not create history", async ({ page }) => {
   await seed(page, "empty");
   await expect(page.getByText("No watch history yet", { exact: true })).toBeVisible();
   await expect(page.locator(".history-row")).toHaveCount(0);
-  await page.getByRole("link", { name: "Explore videos", exact: true }).click();
-  await expect(page.getByTestId("explore-page")).toBeVisible();
+  await expect(
+    page.getByText("Videos you play in Sori will appear here.", { exact: true }),
+  ).toBeVisible();
 });
 
 test("History read errors remain distinct from empty history and recover without resets", async ({
