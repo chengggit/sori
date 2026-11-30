@@ -86,6 +86,7 @@ mpv build, or Vulkan SDK is required. Prepare Kiwi with
 npm run test:setup       # Kiwi resource setup checks (temporary directories)
 npm run test:core        # Rust domain tests
 npm run test:native      # Kiwi analysis through the addon
+npm run test:thumbnail   # background thumbnails keep the library responsive
 npm run test:http-bridge # real HTTP client dispatch with offline proxy failures
 npm run test:persistence # CRUD through the bridge on a temp DB
 node scripts/smoke-watch.mjs # Watch transcripts, sidecars and vocabulary on temp DBs

@@ -68,6 +68,8 @@ jobs:
         if: needs.changes.outputs.run_ci == 'true'
       - run: npm run test:native
         if: needs.changes.outputs.run_ci == 'true'
+      - run: npm run test:thumbnail
+        if: needs.changes.outputs.run_ci == 'true'
       - run: npm run test:http-bridge
         if: needs.changes.outputs.run_ci == 'true'
       - run: npm run test:persistence
