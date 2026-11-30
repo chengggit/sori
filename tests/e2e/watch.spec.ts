@@ -4,6 +4,11 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+
+const chooseTrack = async (page: Page, label: string, option: string) => {
+  await page.getByRole("combobox", { name: label, exact: true }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+};
 const require = createRequire(import.meta.url);
 const videoDirectory = mkdtempSync(join(tmpdir(), "sori-watch-browser-"));
 let media: Buffer;
@@ -63,7 +68,12 @@ async function seed(page: Page, youtube = false) {
         .join("\n\n");
     const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     (window as any).sori = {
-      onEvent: () => () => {},
+      onEvent: (_channel: string, listener: any) => {
+        (window as any).watchEvent = listener;
+        return () => {
+          (window as any).watchEvent = null;
+        };
+      },
       invoke: async (channel: string, command: any, payload: any) => {
         const native = channel !== "core:invoke";
         const name = native ? channel : command;
@@ -128,8 +138,25 @@ async function seed(page: Page, youtube = false) {
             youtubeHistory: [{ youtubeId: "dQw4w9WgXcQ", seconds: 2, title: "YouTube sample" }],
           };
         if (name === "youtube:metadata") data = { title: "YouTube sample", channel: "Korean" };
+        if (name === "youtube:captionTracks" && (window as any).captionListFails)
+          return { ok: false, data: null, error: "Caption list unavailable" };
+        if (name === "youtube:captionTracks")
+          data = {
+            tracks: [
+              { id: "ko:manual", language: "ko", label: "Korean", generated: false },
+              { id: "en:manual", language: "en", label: "English", generated: false },
+              { id: "ja:auto", language: "ja", label: "Japanese (automatic)", generated: true },
+            ],
+          };
         if (name === "youtube:transcript" || name === "youtube:fetchTranscript")
-          data = { cues, language: "ko" };
+          data = {
+            cues:
+              dataIn?.language === "en"
+                ? cues.map((c) => ({ ...c, text: "We went to school." }))
+                : cues,
+            language: dataIn?.language ?? "ko",
+          };
+        if (name === "youtube:transcript" && (window as any).noCachedCaptions) data = {};
         return native ? data : { ok: true, data, error: "" };
       },
     };
@@ -175,9 +202,9 @@ test("Qt Watch column, overlay controls, tracks, captions, seek and progress", a
   await expect(page.getByTestId("primary-caption")).toContainText("학교");
   await expect(page.getByTestId("secondary-caption")).toHaveText("We went to school.");
   await page.getByRole("button", { name: "Subtitle and audio settings" }).click();
-  await page.getByLabel("Primary subtitle track").selectOption("off");
+  await chooseTrack(page, "Primary subtitle track", "Off");
   await expect(page.getByTestId("primary-caption")).toHaveCount(0);
-  await page.getByLabel("Primary subtitle track").selectOption("index:1");
+  await chooseTrack(page, "Primary subtitle track", "1 · Korean");
   await expect(page.getByTestId("primary-caption")).toBeVisible();
   await page.getByLabel("Show subtitles").uncheck();
   await expect(page.getByTestId("primary-caption")).toHaveCount(0);
@@ -208,6 +235,13 @@ test("caption lookup pauses and resumes playback; full sidebar saves video conte
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByTestId("primary-caption").getByRole("button", { name: "Analyze 학교에" }).click();
   await expect(page.getByTestId("caption-definition")).toContainText("school");
+  const selectedWord = page
+    .getByTestId("primary-caption")
+    .getByRole("button", { name: "Analyze 학교에" });
+  await page.getByTestId("caption-definition").hover();
+  await expect(selectedWord).toHaveAttribute("aria-pressed", "true");
+  await expect(selectedWord).toHaveCSS("text-decoration-style", "dotted");
+  await expect(selectedWord).toHaveCSS("color", "rgb(253, 230, 138)");
   await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close subtitle definition" }).click();
   await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
@@ -234,12 +268,14 @@ test("attached subtitles persist; superseded subtitle extraction cannot restore 
 }) => {
   await seed(page);
   await page.getByRole("button", { name: "Subtitle and audio settings" }).click();
-  await page.getByLabel("Primary subtitle track").selectOption("index:3");
-  await page.getByLabel("Primary subtitle track").selectOption("off");
+  await chooseTrack(page, "Primary subtitle track", "3 · Alternative");
+  await chooseTrack(page, "Primary subtitle track", "Off");
   await page.waitForTimeout(350);
   await expect(page.getByTestId("primary-caption")).toHaveCount(0);
   await page.getByTestId("attach-subtitles").click();
-  await expect(page.getByLabel("Primary subtitle track")).toHaveValue("attached");
+  await expect(page.getByRole("combobox", { name: "Primary subtitle track" })).toHaveText(
+    "captions.srt",
+  );
   expect(
     await page.evaluate(() =>
       (window as any).watchCalls.some(
@@ -273,6 +309,18 @@ test("manual transcript scrolling pauses follow, resumes and fullscreen preserve
   await expect(page.getByTestId("resume-follow")).toBeVisible();
   await page.getByTestId("resume-follow").click();
   await expect(page.getByTestId("resume-follow")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.getByTestId("transcript").evaluate((el) => {
+        const active = el.querySelector<HTMLElement>(".cue.active");
+        return Math.abs(el.scrollTop - (active?.offsetTop ?? 0));
+      }),
+    )
+    .toBeLessThan(2);
+  const row = page.getByTestId("transcript").locator('[data-row="5"]');
+  await row.click({ position: { x: 300, y: 40 } });
+  await expect(page.getByTestId("watch-clock")).toContainText("0:05");
+  await expect(row).toHaveClass(/active/);
   await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
   await expect(page.getByRole("button", { name: "Exit fullscreen", exact: true })).toBeVisible();
   await page.getByTestId("primary-caption").getByRole("button", { name: "Analyze 학교에" }).click();
@@ -303,6 +351,95 @@ test("YouTube destination shares transcript and saves source-specific words", as
       ),
     )
     .toMatchObject({ kind: "youtube", id: "dQw4w9WgXcQ", title: "YouTube sample" });
+});
+
+test("YouTube lists captions, defaults to Korean and lazily fetches selected languages", async ({
+  page,
+}) => {
+  await seed(page, true);
+  await expect(page.getByTestId("primary-caption")).toContainText("학교에");
+  await expect(page.getByTestId("secondary-caption")).toHaveCount(0);
+  const requests = () =>
+    page.evaluate(() =>
+      (window as any).watchCalls.filter((c: any) => c.name === "youtube:fetchTranscript"),
+    );
+  expect(await requests()).toHaveLength(0);
+  await page.getByRole("button", { name: "Subtitle settings", exact: true }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Primary subtitle track", exact: true }),
+  ).toContainText("Korean");
+  await chooseTrack(page, "Secondary subtitle track", "English");
+  await expect(page.getByTestId("secondary-caption")).toContainText("We went to school.");
+  expect(await requests()).toMatchObject([{ payload: { language: "en", generated: false } }]);
+  await chooseTrack(page, "Secondary subtitle track", "Off");
+  await expect(page.getByTestId("secondary-caption")).toHaveCount(0);
+  await chooseTrack(page, "Secondary subtitle track", "English");
+  await expect(page.getByTestId("secondary-caption")).toBeVisible();
+  expect(await requests()).toHaveLength(1);
+  await chooseTrack(page, "Secondary subtitle track", "Japanese (automatic)");
+  expect(await requests()).toHaveLength(2);
+});
+
+test("YouTube fetches Korean by default when there is no saved transcript", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).noCachedCaptions = true;
+  });
+  await seed(page, true);
+  await expect(page.getByTestId("primary-caption")).toContainText("학교에");
+  const calls = await page.evaluate(() => (window as any).watchCalls);
+  expect(calls.filter((c: any) => c.name === "youtube:fetchTranscript")).toMatchObject([
+    { payload: { language: "ko", generated: false } },
+  ]);
+  expect(calls.find((c: any) => c.name === "youtube:cacheTranscript").payload.input.language).toBe(
+    "ko",
+  );
+  await expect(page.getByTestId("secondary-caption")).toHaveCount(0);
+});
+
+test("YouTube preserves saved Korean captions when listing fails and offers retry", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    (window as any).captionListFails = true;
+  });
+  await seed(page, true);
+  await expect(page.getByTestId("primary-caption")).toContainText("학교에");
+  await page.getByRole("button", { name: "Subtitle settings", exact: true }).click();
+  await expect(page.getByTestId("track-menu")).toContainText("Caption list unavailable");
+  await page.evaluate(() => {
+    (window as any).captionListFails = false;
+  });
+  await page.getByRole("button", { name: "Retry caption list" }).click();
+  await chooseTrack(page, "Secondary subtitle track", "English");
+  await expect(page.getByTestId("secondary-caption")).toContainText("We went to school.");
+});
+
+test("YouTube overlay fades, wakes on embedded pointer activity and stays in fullscreen", async ({
+  page,
+}) => {
+  await seed(page, true);
+  const overlay = page.locator(".youtube-caption-controls");
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("Space");
+  await expect(overlay).toHaveCSS("opacity", "0", { timeout: 5000 });
+  await page.evaluate(() => {
+    const box = document.querySelector('[data-testid="watch-stage"]')!.getBoundingClientRect();
+    (window as any).watchEvent({
+      name: "player-pointer-activity",
+      data: { x: box.x + 20, y: box.y + 20 },
+    });
+  });
+  await expect(overlay).toHaveCSS("opacity", "1");
+  await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Exit fullscreen", exact: true })).toBeVisible();
+  expect(await overlay.evaluate((el) => !!document.fullscreenElement?.contains(el))).toBe(true);
+  await page.getByRole("button", { name: "Subtitle settings", exact: true }).click();
+  await expect(page.getByTestId("track-menu")).toBeVisible();
+  expect(
+    await page.getByTestId("track-menu").evaluate((el) => !!document.fullscreenElement?.contains(el)),
+  ).toBe(true);
+  await chooseTrack(page, "Secondary subtitle track", "English");
+  await expect(page.getByTestId("secondary-caption")).toContainText("We went to school.");
 });
 
 test("Watch visual baselines in light, dark and narrow windows", async ({ page }) => {

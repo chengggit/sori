@@ -14,6 +14,7 @@ const {
 const run = promisify(execFile);
 
 module.exports = function registerIpc(handle, native) {
+  require("./dictionary-view.cjs")(handle);
   handle("app:ping", () => ({ ok: true, data: "pong", error: "" }));
   handle("dialog:openDocument", async (event) => {
     const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {

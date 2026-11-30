@@ -1,4 +1,9 @@
 <script lang="ts">
+  import VideoStats from "$lib/youtube/VideoStats.svelte";
+  import type { VideoDisplayDetails } from "$lib/youtube/commands";
+  let displayDetails = $state<VideoDisplayDetails | null>(null);
+  import { videoDetails } from "$lib/youtube/profile-cache";
+  import MediaTitle from "$lib/components/media/MediaTitle.svelte";
   import { onMount } from "svelte";
   import { Film } from "@lucide/svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
@@ -33,17 +38,25 @@
     failed = false;
   });
   onMount(() => {
+    let active = true;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((item) => item.isIntersecting)) {
           observer.disconnect();
           onVisible();
+          if (entry.youtubeId)
+            void videoDetails(entry.youtubeId).then((details) => {
+              if (active) displayDetails = details;
+            });
         }
       },
       { root: document.querySelector('[data-testid="page-content"]'), rootMargin: "200px" },
     );
     observer.observe(row);
-    return () => observer.disconnect();
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
   });
 </script>
 
@@ -81,8 +94,13 @@
       </span>{/if}
   </div>
   <div class="details">
-    <h2 {title} lang="ko">{title}</h2>
-    {#if entry.channel}<p class="channel">{normalizeDisplayText(entry.channel)}</p>{/if}
+    <h2 {title} lang="ko"><MediaTitle text={title} /></h2>
+    <div class="channel flex flex-wrap items-center gap-x-2">
+      <span>
+        {normalizeDisplayText(entry.channel || (entry.kind === "local" ? "Local video" : "YouTube"))}
+      </span>
+      <VideoStats details={displayDetails} />
+    </div>
     <p class:sr-only={entry.duration > 0} class="position">
       {entry.seconds > 0
         ? `${formatTime(entry.seconds)}${entry.duration > 0 ? ` / ${formatTime(entry.duration)}` : " watched"}`
@@ -144,7 +162,7 @@
   h2 {
     font-size: 16px;
     line-height: 22px;
-    font-weight: 600;
+    font-weight: 500;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -162,7 +180,7 @@
     font-size: 14px;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
   }
   .position {
     margin-top: 4px;

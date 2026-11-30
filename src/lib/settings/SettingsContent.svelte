@@ -3,6 +3,7 @@
   import { Settings, BookOpen, Link } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
+  import { Select } from "$lib/components/ui/select";
   import { loadEmbedSettings } from "$lib/dictionary/embed-settings";
   import type { DictionaryProvider } from "$lib/dictionary/lookup";
   import GeneralSettings from "./GeneralSettings.svelte";
@@ -10,6 +11,30 @@
   import { SettingsModel } from "./state.svelte";
   let { onBusy = () => {} }: { onBusy?: (busy: boolean) => void } = $props();
   const model = new SettingsModel();
+  let providerChoice = $state(model.provider);
+  const showKrdictFields = $derived(providerChoice === "krdict");
+  $effect(() => {
+    providerChoice = model.provider;
+  });
+  function chooseProvider(value: DictionaryProvider) {
+    providerChoice = value;
+    if (value === "krdict" && !model.hasKrdictKey) {
+      model.dictionary.error = "";
+      model.dictionary.message = "";
+      return;
+    }
+    void model.chooseProvider(value).then(() => {
+      providerChoice = model.provider;
+    });
+  }
+  function commitKrdictKey() {
+    if (model.dictionary.busy || !model.dictionary.ready) return;
+    void model.commitKrdict(providerChoice === "krdict");
+  }
+  function commitYoutubeKey() {
+    if (model.youtube.busy || !model.youtube.ready) return;
+    void model.commitYoutube();
+  }
   let category = $state("general");
   const categories = [
     { id: "general", label: "General", icon: Settings },
@@ -44,24 +69,21 @@
   <div class="category" hidden={category !== "dictionaries"}>
     <section class="settings-form" data-testid="dictionary-settings" aria-label="Analysis dictionary">
       <h2>Analysis dictionary</h2>
-      <label>
-        Analysis provider
-        <select
-          value={model.provider}
+      <div class="field">
+        <Select
+          label="Analysis provider"
+          value={providerChoice}
+          options={[
+            { value: "wiktionary", label: "Wiktionary" },
+            { value: "krdict", label: "KRDict" },
+          ]}
           disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
-          onchange={(event) => {
-            const next = event.currentTarget.value as DictionaryProvider;
-            event.currentTarget.value = model.provider;
-            void model.chooseProvider(next);
-          }}
-        >
-          <option value="wiktionary">Wiktionary</option><option value="krdict">KRDict</option>
-        </select>
-      </label>
-      <p class="hint">
-        Wiktionary works without a key. KRDict needs an API key; empty results fall back to Wiktionary.
-        Saved meanings work offline.
-      </p>
+          onValueChange={(value) => chooseProvider(value as DictionaryProvider)}
+        />
+        <p class="hint">
+          Analysis and quick lookups. Falls back to Wiktionary if KRDict has no definitions.
+        </p>
+      </div>
       {#if model.dictionary.loading}<p role="status" class="hint">
           Loading dictionary settings…
         </p>{:else if !model.dictionary.ready}<Button
@@ -71,60 +93,37 @@
         >
           Retry dictionary settings
         </Button>{/if}
-      <form
-        class="settings-form"
-        onsubmit={(event) => {
-          event.preventDefault();
-          void model.saveKrdict();
-        }}
-      >
-        <label>
-          KRDict API key<Input
+      {#if showKrdictFields}
+        <div class="field">
+          <span class="field-label">KRDict API key</span>
+          <Input
             type="password"
             aria-label="KRDict API key"
             autocomplete="off"
             spellcheck={false}
-            placeholder={model.hasKrdictKey ? "Enter a replacement API key" : "32-character KRDict key"}
+            placeholder="Paste your 32-character KRDict key"
             bind:value={model.krdictKey}
             disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
+            onkeydown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commitKrdictKey();
+              }
+            }}
+            onblur={commitKrdictKey}
           />
-        </label>
-        {#if model.dictionary.ready}<p class="hint">
-            {model.hasKrdictKey ? "KRDict key saved locally." : "No KRDict key saved."}
-          </p>{/if}
-        <div class="actions">
-          <Button
-            type="submit"
-            variant="outline"
-            size="sm"
-            disabled={model.dictionary.loading ||
-              model.dictionary.busy ||
-              !model.krdictKey.trim() ||
-              !model.dictionary.ready}
-          >
-            Save KRDict key
-          </Button>
-          {#if model.hasKrdictKey}<Button
-              variant="ghost"
-              size="sm"
-              disabled={model.dictionary.loading || model.dictionary.busy}
-              onclick={() => void model.removeKrdict()}
-            >
-              Remove KRDict key
-            </Button>{/if}
         </div>
-      </form>
+      {/if}
       {#if model.dictionary.error}<p role="alert" class="settings-error">
           {model.dictionary.error}
         </p>{/if}
       {#if model.dictionary.message}<p role="status" class="hint">{model.dictionary.message}</p>{/if}
     </section>
-    <div class="divider"></div>
     <EmbeddedSettings />
   </div>
   <div class="category" hidden={category !== "connections"}>
     <section class="settings-form" data-testid="youtube-settings" aria-label="YouTube connection">
-      <h2>YouTube</h2>
+      <h2>YouTube API key</h2>
       <p class="hint">Add your YouTube Data API key to enable Home and Explore discovery.</p>
       {#if model.youtube.loading}<p role="status" class="hint">
           Loading YouTube settings…
@@ -135,65 +134,29 @@
         >
           Retry YouTube settings
         </Button>{/if}
-      <form
-        class="settings-form"
-        onsubmit={(event) => {
-          event.preventDefault();
-          void model.saveYoutube();
-        }}
-      >
-        <label>
-          YouTube API key<Input
-            type="password"
-            aria-label="YouTube API key"
-            autocomplete="off"
-            spellcheck={false}
-            placeholder={model.hasYoutubeSavedKey
-              ? "Enter a replacement API key"
-              : "Paste your API key"}
-            bind:value={model.youtubeKey}
-            disabled={model.youtube.loading || model.youtube.busy || !model.youtube.ready}
-          />
-        </label>
-        {#if model.youtube.ready}<p class="hint" data-testid="youtube-key-state">
-            {model.hasYoutubeSavedKey
-              ? "API key saved locally."
-              : model.hasYoutubeKey
-                ? "Using the environment API key."
-                : "No YouTube API key configured."}
-          </p>{/if}
-        <div class="actions">
-          <Button
-            type="submit"
-            variant="outline"
-            size="sm"
-            disabled={model.youtube.loading ||
-              model.youtube.busy ||
-              !model.youtubeKey.trim() ||
-              !model.youtube.ready}
-          >
-            Save YouTube key
-          </Button>
-          {#if model.hasYoutubeSavedKey}<Button
-              variant="ghost"
-              size="sm"
-              disabled={model.youtube.loading || model.youtube.busy}
-              onclick={() => void model.removeYoutube()}
-            >
-              Remove YouTube key
-            </Button>{/if}
-        </div>
-      </form>
+      <div class="field">
+        <Input
+          type="password"
+          aria-label="YouTube API key"
+          autocomplete="off"
+          spellcheck={false}
+          placeholder={model.hasYoutubeKey && !model.hasYoutubeSavedKey
+            ? "Using the environment API key"
+            : "Paste your YouTube Data API key"}
+          bind:value={model.youtubeKey}
+          disabled={model.youtube.loading || model.youtube.busy || !model.youtube.ready}
+          onkeydown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commitYoutubeKey();
+            }
+          }}
+          onblur={commitYoutubeKey}
+        />
+      </div>
       {#if model.youtube.error}<p role="alert" class="settings-error">{model.youtube.error}</p>{/if}
       {#if model.youtube.message}<p role="status" class="hint">{model.youtube.message}</p>{/if}
-      <p class="hint">
-        A saved key takes priority over the environment key. Removing it restores the environment
-        fallback, when available.
-      </p>
-      <p class="hint">
-        Opening YouTube links and fetching captions do not need a developer key. Manage subscribed
-        channels in Explore.
-      </p>
+      <p class="hint">An API key isn't needed for transcript fetching or opening YouTube links.</p>
     </section>
   </div>
 </div>
@@ -227,7 +190,7 @@
   }
   nav button[aria-current] {
     background: var(--accent-soft);
-    color: var(--dashboard-accent);
+    color: var(--foreground);
     font-weight: 600;
   }
   .category {
@@ -239,15 +202,13 @@
   .category[hidden] {
     display: none;
   }
-  .divider {
-    height: 1px;
-    background: var(--border);
-    margin: 24px 0;
+  .field {
+    display: grid;
+    gap: 8px;
   }
-  .actions {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
+  .field-label {
+    font-size: 14px;
+    font-weight: 500;
   }
   :global(.settings-form) {
     display: grid;
@@ -267,31 +228,11 @@
   :global(.settings-form legend) {
     margin-bottom: 8px;
   }
-  :global(.settings-form select) {
-    width: 100%;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    height: 38px;
-    padding: 0 12px;
-    background: var(--card);
-    font-size: 13px;
-  }
-  :global(.settings-form input[type="range"]) {
-    width: 100%;
-    accent-color: var(--dashboard-accent);
-  }
   :global(.settings-form .hint) {
     font-size: 12px;
     color: var(--muted-foreground);
     line-height: 1.6;
     font-weight: 400;
-  }
-  :global(.settings-form .setting-value) {
-    float: right;
-    justify-self: end;
-    margin-top: -28px;
-    font-size: 12px;
-    color: var(--muted-foreground);
   }
   .settings-error {
     color: var(--destructive);

@@ -23,10 +23,9 @@
 
 <iframe
   bind:this={frame}
-  src={`https://www.youtube.com/embed/${id}?enablejsapi=1`}
+  src={`https://www.youtube.com/embed/${id}?enablejsapi=1&fs=0`}
   {title}
   allow="accelerometer; autoplay; encrypted-media; picture-in-picture"
-  allowfullscreen
   data-testid="youtube-player"
 ></iframe>
 

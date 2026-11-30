@@ -1,5 +1,6 @@
 import { tick } from "svelte";
 import { platform } from "../../platform";
+import { mixSubscriptionFeed } from "../youtube/feed";
 import {
   searchYouTube,
   subscriptionFeed,
@@ -60,7 +61,10 @@ export class Discovery {
     this.configurationGeneration++;
     this.alive = false;
   }
-  async load(query = "", append = false) {
+  refresh(query = this.query) {
+    return this.load(query, false, true);
+  }
+  async load(query = "", append = false, refreshConfiguration = false) {
     const generation = ++this.generation;
     const started = Date.now();
     const nextQuery = query.trim();
@@ -74,6 +78,7 @@ export class Discovery {
     this.notice = "";
     this.loading = !append;
     this.loadingMore = append;
+    if (refreshConfiguration) this.refreshConfiguration();
     // Flush the busy state before a fast reply can clear it, so the spinner is visible.
     await tick();
     await this.ready;
@@ -115,6 +120,7 @@ export class Discovery {
     this.videos = [...(append ? this.videos : []), ...data.videos].filter(
       (video) => !seen.has(video.id) && !!seen.add(video.id),
     );
+    if (!this.query && !append) this.videos = mixSubscriptionFeed(this.videos);
     this.nextPage = data.nextPageToken === requestedPage ? "" : (data.nextPageToken ?? "");
     this.tokens = Object.fromEntries(
       Object.entries(data.nextPageTokens ?? {}).filter(

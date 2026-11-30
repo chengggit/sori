@@ -1,4 +1,9 @@
 <script lang="ts">
+  import VideoStats from "./VideoStats.svelte";
+  import type { VideoDisplayDetails } from "./commands";
+  let displayDetails = $state<VideoDisplayDetails | null>(null);
+  import MediaChannel from "./MediaChannel.svelte";
+  import MediaTitle from "$lib/components/media/MediaTitle.svelte";
   import { Film } from "@lucide/svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import type { YouTubeVideo } from "./commands";
@@ -22,10 +27,24 @@
         />{:else}<Film size={30} aria-hidden="true" />{/if}
     </MediaHover>
   </div>
-  <h3 class="mt-2 line-clamp-2 text-sm font-medium" title={video.title} lang="ko">
-    {video.title.normalize("NFC")}
-  </h3>
-  <p class="mt-1 truncate text-xs text-muted-foreground">{video.channel.normalize("NFC")}</p>
+  <div class="mt-3 flex items-start gap-2.5">
+    <MediaChannel
+      title={video.channel}
+      videoId={video.id}
+      size={38}
+      avatarOnly
+      onDetails={(value) => (displayDetails = value)}
+    />
+    <div class="min-w-0 flex-1">
+      <h3 class="line-clamp-2 text-sm font-medium" title={video.title} lang="ko">
+        <MediaTitle text={video.title} />
+      </h3>
+      <div class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+        <span>{video.channel.normalize("NFC")}</span>
+        <VideoStats details={displayDetails} />
+      </div>
+    </div>
+  </div>
 </a>
 
 <style>

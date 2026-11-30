@@ -117,6 +117,19 @@ errors, and deduplicated append-only pagination. Search uses one page cursor;
 feeds use per-channel cursors and omit exhausted channels. Repeated response
 cursors stop pagination. Disposed models reject late configuration/results.
 Explore-origin Watch links carry a return destination so Back restores browsing.
+Manual refresh rereads key/channel configuration and reloads the first results
+page. Home and Explore share a compact loading indicator at the top of the grid;
+loaded cards remain available until the refreshed response succeeds.
+Rust returns subscription uploads newest-first. On an initial feed or refresh,
+Discovery deduplicates them, pins the newest upload and shuffles the tail, as Qt's
+`showFeed` did. This is presentation ordering in `lib/youtube/feed.ts`; search and
+appended pages preserve their returned order, and existing cards never reshuffle
+during pagination.
+Home's `DiscoveryResults` triggers pagination near the scroll container's end,
+with one request at a time and no automatic retry after failure. It buffers a
+partial row for the actual responsive column count without discarding videos;
+exhaustion or a request error reveals the remainder. Loading additional pages
+uses inline footer feedback instead of the initial/refresh overlay.
 
 ## Viewing history
 
@@ -181,3 +194,21 @@ service commands are introduced.
 - CI targets Ubuntu 24.04 LTS, Windows x86_64, and macOS arm64, uploads packages
   and SHA-256 checksums, and runs Rust/Vitest/Playwright/smoke checks.
 - Signing/notarization are separate release steps and are not configured.
+
+### KRDict website view
+
+`electron/main/dictionary-view.cjs` owns an isolated `WebContentsView` for the
+KRDict mobile website, whose framing restrictions prevent iframe embedding.
+The renderer requests it through `platform` and the trusted top-level IPC route.
+The view has no preload or Node integration, uses a separate nonpersistent
+session, denies permissions/downloads, and restricts navigation to HTTPS KRDict.
+Svelte reports visible bounds during sidebar animation, resizing, scrolling and
+zoom. Inactive tabs and application dialogs hide the view; sidebar disposal,
+window closure and renderer failure close its web contents. View IDs prevent an
+old component's cleanup from closing a replacement. Website loading states are
+sent through the existing event envelope. API-based Analysis lookup is separate.
+
+Dictionary website scrollbars are styled by `dictionary-scrollbars.cjs`. It applies
+CSS only to HTTPS child frames directly under the app, excluding YouTube, and to
+the isolated KRDict view. The sites retain their original response policies; no
+Node or application bridge is exposed to those pages.

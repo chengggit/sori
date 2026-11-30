@@ -1,5 +1,6 @@
 export type Command =
   | "app:ping"
+  | "dictionary:view"
   | "core:invoke"
   | "dev:emit"
   | "dialog:openDocument"
@@ -45,7 +46,10 @@ export type Command =
   | "youtube:addSubscription"
   | "youtube:removeSubscription"
   | "youtube:subscriptions"
+  | "youtube:videoDetails"
+  | "youtube:channelProfiles"
   | "youtube:saveProgress"
+  | "youtube:captionTracks"
   | "youtube:fetchTranscript"
   | "youtube:transcript"
   | "youtube:cacheTranscript"

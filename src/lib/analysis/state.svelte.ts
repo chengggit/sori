@@ -1,6 +1,13 @@
+import type { DictionarySessionCache } from "../dictionary/session-cache";
 import type { Analysis } from "../reader/analysis";
-import { wholeWordTerms } from "../reader/breakdown";
-import { dictionarySettings, lookupWord, type DictionaryDefinition } from "../dictionary/lookup";
+import { wholeWordTerms, wordBreakdown } from "../reader/breakdown";
+import {
+  dictionarySettings,
+  lookupWithFallback,
+  matchesPartOfSpeech,
+  type DictionaryDefinition,
+  type DictionaryProvider,
+} from "../dictionary/lookup";
 import { editWord, findWord, removeWord, saveWord } from "../library/commands";
 
 export type WordSource =
@@ -16,6 +23,7 @@ export type { WordDraft } from "../vocabulary/types";
 import type { WordDraft } from "../vocabulary/types";
 
 export class AnalysisModel {
+  constructor(private cache?: DictionarySessionCache) {}
   definitions = $state<DictionaryDefinition[]>([]);
   selected = $state<DictionaryDefinition | null>(null);
   saved = $state<SavedWord | null>(null);
@@ -24,6 +32,9 @@ export class AnalysisModel {
   saveError = $state("");
   saving = $state(false);
   matchedTerm = $state("");
+  partMeanings = $state<Record<string, DictionaryDefinition[]>>({});
+  partErrors = $state<Record<string, string>>({});
+  partsLoading = $state(false);
   private selection = 0;
   private lookupRequest = 0;
   private analysis!: Analysis;
@@ -52,6 +63,7 @@ export class AnalysisModel {
   }
   async lookup(
     terms = this.analysis.lookupTerms ?? wholeWordTerms(this.analysis.word, this.analysis.tokens),
+    tag?: string,
   ) {
     const request = ++this.lookupRequest;
     this.loading = true;
@@ -59,6 +71,9 @@ export class AnalysisModel {
     this.definitions = [];
     this.selected = null;
     this.matchedTerm = "";
+    this.partMeanings = {};
+    this.partErrors = {};
+    this.partsLoading = false;
     const settings = await dictionarySettings();
     if (request !== this.lookupRequest) return;
     if (!settings.ok || !settings.data) {
@@ -67,12 +82,8 @@ export class AnalysisModel {
       return;
     }
     for (const term of terms) {
-      let reply = await lookupWord(term, settings.data.provider);
+      const reply = await lookupWithFallback(term, settings.data.provider, tag, this.cache);
       if (request !== this.lookupRequest) return;
-      if (reply.ok && !reply.data?.length && settings.data.provider === "krdict") {
-        reply = await lookupWord(term, "wiktionary");
-        if (request !== this.lookupRequest) return;
-      }
       if (!reply.ok) {
         this.error = reply.error;
         break;
@@ -85,6 +96,31 @@ export class AnalysisModel {
       }
     }
     this.loading = false;
+    if (!this.error) void this.lookupPartMeanings(settings.data.provider, request);
+  }
+  private async lookupPartMeanings(provider: DictionaryProvider, request: number) {
+    const parts = [
+      ...new Map(wordBreakdown(this.analysis.tokens).map((part) => [part.term, part])).values(),
+    ];
+    this.partsLoading = true;
+    await Promise.all(
+      parts.map(async ({ term, tag }) => {
+        if (term === this.matchedTerm && this.definitions.length) {
+          const matching = this.definitions.filter((definition) =>
+            matchesPartOfSpeech(definition, tag),
+          );
+          if (matching.length) {
+            this.partMeanings[term] = matching;
+            return;
+          }
+        }
+        const reply = await lookupWithFallback(term, provider, tag, this.cache);
+        if (request !== this.lookupRequest) return;
+        if (reply.ok) this.partMeanings[term] = reply.data ?? [];
+        else this.partErrors[term] = reply.error;
+      }),
+    );
+    if (request === this.lookupRequest) this.partsLoading = false;
   }
   async save(draft: WordDraft) {
     if (!this.source || this.saving) return false;

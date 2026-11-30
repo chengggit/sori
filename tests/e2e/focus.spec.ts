@@ -19,8 +19,11 @@ for (const theme of ["light", "dark"] as const) {
     page,
   }) => {
     await page.goto("/#/settings");
-    await page.getByTestId(`settings-theme-${theme}`).click();
-    await singleFieldEdge(page.getByRole("combobox", { name: "Reading font" }));
+    await page.getByRole("combobox", { name: "Appearance", exact: true }).click();
+    await page
+      .getByRole("option", { name: theme === "dark" ? "Dark" : "Light", exact: true })
+      .click();
+    await singleFieldEdge(page.getByRole("combobox", { name: "Appearance", exact: true }));
     await page.getByTestId("nav-home").click();
     await singleFieldEdge(page.getByRole("textbox", { name: "Search YouTube", exact: true }));
     await page.getByTestId("nav-library").click();

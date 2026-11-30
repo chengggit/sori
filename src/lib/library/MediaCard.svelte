@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MediaTitle from "$lib/components/media/MediaTitle.svelte";
   import { EllipsisVertical, Film, Pencil, Trash2 } from "@lucide/svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import { DropdownMenu } from "bits-ui";
@@ -70,7 +71,7 @@
           <span style:width={`${progress}%`}></span>
         </span>{/if}
     </div>
-    <h3 {title}>{title}</h3>
+    <h3 {title}><MediaTitle text={title} /></h3>
     {#if video}<p class="metadata">
         {media.duration > 0
           ? `${media.seconds > 0 ? `${formatTime(media.seconds)} / ` : ""}${formatTime(media.duration)}`
@@ -195,10 +196,10 @@
   }
   h3 {
     margin-top: 8px;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 500;
     line-height: 1.5;
-    font-family: var(--font-korean);
+    font-family: var(--font-mixed);
     word-break: keep-all;
     overflow-wrap: anywhere;
     display: -webkit-box;
@@ -206,9 +207,6 @@
     line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-  }
-  .media-card:not(.video) h3 {
-    font-size: 14px;
   }
   .metadata {
     margin-top: 4px;

@@ -10,6 +10,13 @@ pub(crate) fn has_saved_api_key() -> bool {
         .is_some()
 }
 
+pub(crate) fn saved_api_key() -> Option<String> {
+    SAVED_API_KEY
+        .read()
+        .unwrap_or_else(|poison| poison.into_inner())
+        .clone()
+}
+
 pub(crate) fn set_saved_api_key(key: Option<String>) {
     *SAVED_API_KEY
         .write()

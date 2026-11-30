@@ -102,6 +102,22 @@ test("library renders portrait covers, video progress and searches display and o
   await expect(page.getByRole("status")).toContainText("No matching items");
 });
 
+test("library titles and text editor use Inter with a Korean fallback", async ({ page }) => {
+  await seed(page);
+  await page.goto("/#/library");
+  const titles = page.locator(".media-card h3");
+  await expect(titles.first()).toHaveCSS("font-family", 'Inter, "Noto Sans KR", sans-serif');
+  for (const title of await titles.all()) {
+    await expect(title).toHaveCSS("font-size", "14px");
+    await expect(title).toHaveCSS("font-weight", "500");
+  }
+  await page.getByTestId("import-text").click();
+  await expect(page.getByLabel("Text", { exact: true })).toHaveCSS(
+    "font-family",
+    'Inter, "Noto Sans KR", sans-serif',
+  );
+});
+
 test("paste, edit, save errors, cancel and delete work through item menus", async ({ page }) => {
   await seed(page);
   await page.goto("/#/library");
@@ -170,8 +186,9 @@ test("Library visual baselines fit desktop, dark theme, hover and narrow windows
   await expect(page.getByTestId("open-document-2")).toBeVisible();
   await page.getByTestId("open-document-2").hover();
   await page.screenshot({ path: "test-results/library-baseline/light.png", animations: "disabled" });
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
-  await page.getByTestId("theme-dark").click();
+  await page.getByTestId("nav-settings").click();
+  await page.getByRole("combobox", { name: "Appearance", exact: true }).click();
+  await page.getByRole("option", { name: "Dark", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-slot="sheet-content"]')).toHaveCount(0);
   await page.screenshot({ path: "test-results/library-baseline/dark.png", animations: "disabled" });

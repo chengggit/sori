@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { animateContentShift } from "$lib/analysis/content-motion.svelte";
+  import MediaTitle from "$lib/components/media/MediaTitle.svelte";
   import {
     ArrowLeft,
     Maximize,
@@ -9,19 +11,23 @@
     VolumeX,
     Plus,
     MoreVertical,
+    Captions,
   } from "@lucide/svelte";
   import { Popover } from "bits-ui";
   import { onMount, onDestroy, untrack } from "svelte";
   import { Button } from "$lib/components/ui/button";
+  import { Checkbox } from "$lib/components/ui/checkbox";
+  import { Select } from "$lib/components/ui/select";
   import AnalysisSidebar from "$lib/analysis/AnalysisSidebar.svelte";
   import CaptionDefinition from "$lib/video/CaptionDefinition.svelte";
   import TimedTranscript from "$lib/video/TimedTranscript.svelte";
   import TextTranscript from "$lib/video/TextTranscript.svelte";
   import YouTubePlayer from "$lib/video/YouTubePlayer.svelte";
   import TokenPassage from "$lib/reader/TokenPassage.svelte";
+  import { platform } from "../platform";
   import { WatchSession } from "$lib/video/session.svelte";
   import { formatTime } from "$lib/video/time";
-  import { activeSubtitleCues } from "$lib/video/subtitles";
+  import { activeSubtitleCues, type SubtitleCue } from "$lib/video/subtitles";
   import type { Analysis } from "$lib/reader/analysis";
   import type { TokenBlock } from "$lib/reader/tokens";
   import type { PlaybackControls } from "$lib/video/playback";
@@ -50,6 +56,7 @@
     captionsVisible = $state(true);
   let selected = $state<Analysis | null>(null),
     compact = $state(false);
+  let selectedCaption = $state.raw<{ cue: SubtitleCue; start: number } | null>(null);
   let captionHeight = $state(0);
   let resumeAfterLookup = false,
     lastSaved = 0,
@@ -123,6 +130,7 @@
   }
   function closeLookup(resume = true) {
     selected = null;
+    selectedCaption = null;
     compact = false;
     if (resume && resumeAfterLookup) play();
     resumeAfterLookup = false;
@@ -130,6 +138,7 @@
   function analyze(block: TokenBlock, context: string, caption = false) {
     if (!selected) resumeAfterLookup = playing;
     pause();
+    selectedCaption = null;
     selected = { word: block.text, context, tokens: block.morphemes };
     compact = caption;
   }
@@ -189,18 +198,112 @@
     }
     wake();
   }
+  let stopPointer = () => {};
   onMount(() => {
+    stopPointer = platform.onEvent("player-pointer-activity", (payload) => {
+      if (!youtubeId || !stage) return;
+      const point = (payload as { data?: { x: number; y: number } }).data;
+      const box = stage.getBoundingClientRect();
+      if (
+        point &&
+        point.x >= box.left &&
+        point.x <= box.right &&
+        point.y >= box.top &&
+        point.y <= box.bottom
+      )
+        wake();
+    });
     void session.load();
     window.addEventListener("pagehide", checkpoint);
   });
   onDestroy(() => {
     checkpoint();
     alive = false;
+    stopPointer();
     session.destroy();
     clearTimeout(hideTimer);
     window.removeEventListener("pagehide", checkpoint);
   });
+  let workspace: HTMLDivElement | null = $state(null);
+  animateContentShift(
+    () => !!selected && !compact,
+    () => workspace?.querySelector<HTMLElement>(".watch-column") ?? null,
+  );
 </script>
+
+{#snippet captionMenu(youtube: boolean)}
+  <Popover.Root bind:open={menuOpen}>
+    <Popover.Trigger
+      class={youtube ? "youtube-captions-button" : "player-button cc"}
+      aria-label={youtube ? "Subtitle settings" : "Subtitle and audio settings"}
+    >
+      {#if youtube}<Captions size={22} strokeWidth={1.8} />{:else}CC{/if}
+    </Popover.Trigger><Popover.Content
+      side="top"
+      align="end"
+      sideOffset={12}
+      class="track-menu"
+      data-testid="track-menu"
+      onInteractOutside={(event) => {
+        const detail = (
+          event as unknown as CustomEvent<{
+            originalEvent?: { target?: EventTarget | null };
+          }>
+        ).detail;
+        const target = (detail?.originalEvent?.target ?? event.target) as Element | null;
+        if (target?.closest?.(".sori-select-content")) event.preventDefault();
+      }}
+    >
+      <div class="track-field">
+        <span>Primary subtitle</span>
+        <Select
+          label="Primary subtitle track"
+          value={session.primary}
+          options={session.options}
+          onValueChange={(value) => void session.selectTrack("primary", value)}
+        />
+      </div>
+      <div class="track-field">
+        <span>Secondary subtitle</span>
+        <Select
+          label="Secondary subtitle track"
+          value={session.secondary}
+          options={session.options}
+          onValueChange={(value) => void session.selectTrack("secondary", value)}
+        />
+      </div>
+      <Checkbox label="Show subtitles" bind:checked={captionsVisible} />
+      {#if !youtube}
+        <Button
+          variant="outline"
+          size="sm"
+          class="w-full"
+          disabled={session.importing}
+          onclick={() => void session.attachSubtitles()}
+          data-testid="attach-subtitles"
+        >
+          Add subtitle files
+        </Button>
+      {/if}
+      {#if youtube && session.captionsError}<p role="alert" class="text-destructive">
+          {session.captionsError}
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={session.trackLoading}
+          onclick={() => void session.loadCaptionTracks()}
+        >
+          Retry caption list
+        </Button>
+      {/if}
+      {#if session.trackLoading}<p role="status">Loading subtitles…</p>{/if}
+      {#if session.trackError}<p role="alert" class="text-destructive">
+          {session.trackError}
+        </p>{/if}
+    </Popover.Content>
+  </Popover.Root>
+{/snippet}
 
 <svelte:window
   onkeydown={onKey}
@@ -210,7 +313,7 @@
     wake();
   }}
 />
-<div class="watch-workspace" class:analysis-open={!!selected && !compact}>
+<div bind:this={workspace} class="watch-workspace" class:analysis-open={!!selected && !compact}>
   <div class="watch-column">
     <Button variant="ghost" class="back" onclick={onBack}><ArrowLeft size={16} /> Back</Button>
     {#if session.error}<p class="text-sm text-destructive" role="alert" data-testid="watch-error">
@@ -233,6 +336,20 @@
       role="region"
       aria-label="Video player"
     >
+      {#if youtubeId}<div
+          class="youtube-caption-controls"
+          class:visible={showControls}
+          inert={!showControls}
+        >
+          <div class="youtube-caption-position">{@render captionMenu(true)}</div>
+          <button
+            class="youtube-captions-button youtube-fullscreen-button"
+            aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+            onclick={() => void toggleFullscreen()}
+          >
+            {#if fullscreen}<Minimize size={22} />{:else}<Maximize size={22} />{/if}
+          </button>
+        </div>{/if}
       {#if youtubeId && !session.loading}
         <YouTubePlayer
           id={youtubeId}
@@ -240,7 +357,10 @@
           start={session.start}
           events={{
             onTime: (time, total) => onTime(time, total),
-            onState: (value) => (playing = value),
+            onState: (value) => {
+              playing = value;
+              wake();
+            },
             onError: (message) => (session.error = message),
             onSave: (time, total) => void session.save(time, total ?? duration),
             onControls: (next) => {
@@ -302,25 +422,32 @@
         bind:clientHeight={captionHeight}
         data-testid="subtitle-overlay"
       >
-        {#each activePrimary as cue, index (`${cue.start}-${index}`)}<div
-            class="caption primary"
-            data-testid="primary-caption"
-            lang="ko"
-          >
-            <TokenPassage
-              text={cue.text}
-              start={0}
-              root={stage}
-              selectedStart={undefined}
-              onToken={(block) => analyze(block, cue.text, true)}
-            />
-          </div>{/each}
-        {#each activeSecondary as cue, index (`${cue.start}-${index}`)}<div
-            class="caption secondary"
-            data-testid="secondary-caption"
-          >
-            {cue.text}
-          </div>{/each}
+        {#if activePrimary.length || activeSecondary.length}
+          <div class="caption-group">
+            {#each activePrimary as cue, index (`${cue.start}-${index}`)}<div
+                class="caption primary"
+                data-testid="primary-caption"
+                lang="ko"
+              >
+                <TokenPassage
+                  text={cue.text}
+                  start={0}
+                  root={stage}
+                  selectedStart={selectedCaption?.cue === cue ? selectedCaption.start : undefined}
+                  onToken={(block) => {
+                    analyze(block, cue.text, true);
+                    selectedCaption = { cue, start: block.start };
+                  }}
+                />
+              </div>{/each}
+            {#each activeSecondary as cue, index (`${cue.start}-${index}`)}<div
+                class="caption secondary"
+                data-testid="secondary-caption"
+              >
+                {cue.text}
+              </div>{/each}
+          </div>
+        {/if}
       </div>
       {#if selected && compact}<div
           class="caption-popup"
@@ -336,6 +463,7 @@
       {#if !youtubeId}<div class="controls" class:visible={showControls} inert={!showControls}>
           <input
             class="timeline"
+            style:--range-progress={`${duration ? Math.max(0, Math.min(100, (seconds / duration) * 100)) : 0}%`}
             type="range"
             min="0"
             max={duration || 1}
@@ -369,6 +497,7 @@
             </button>
             <input
               class="volume"
+              style:--range-progress={`${muted ? 0 : volume * 100}%`}
               type="range"
               min="0"
               max="1"
@@ -381,58 +510,7 @@
                 audio();
               }}
             />
-            <Popover.Root bind:open={menuOpen}>
-              <Popover.Trigger class="player-button cc" aria-label="Subtitle and audio settings">
-                CC
-              </Popover.Trigger><Popover.Content
-                side="top"
-                align="end"
-                sideOffset={12}
-                class="track-menu"
-                data-testid="track-menu"
-              >
-                <label>
-                  Primary subtitle<select
-                    aria-label="Primary subtitle track"
-                    value={session.primary}
-                    onchange={(event) => void session.selectTrack("primary", event.currentTarget.value)}
-                  >
-                    {#each session.options as option (option.value)}<option value={option.value}>
-                        {option.label}
-                      </option>{/each}
-                  </select>
-                </label>
-                <label>
-                  Secondary subtitle<select
-                    aria-label="Secondary subtitle track"
-                    value={session.secondary}
-                    onchange={(event) =>
-                      void session.selectTrack("secondary", event.currentTarget.value)}
-                  >
-                    {#each session.options as option (option.value)}<option value={option.value}>
-                        {option.label}
-                      </option>{/each}
-                  </select>
-                </label>
-                <label class="check">
-                  <input type="checkbox" bind:checked={captionsVisible} /> Show subtitles
-                </label>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  class="w-full"
-                  disabled={session.importing}
-                  onclick={() => void session.attachSubtitles()}
-                  data-testid="attach-subtitles"
-                >
-                  Add subtitle files
-                </Button>
-                {#if session.trackLoading}<p role="status">Loading subtitles…</p>{/if}
-                {#if session.trackError}<p role="alert" class="text-destructive">
-                    {session.trackError}
-                  </p>{/if}
-              </Popover.Content>
-            </Popover.Root>
+            {@render captionMenu(false)}
             <button
               class="player-button"
               aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
@@ -442,28 +520,21 @@
             </button>
           </div>
         </div>{/if}
-      {#if selected && !compact && fullscreen}<AnalysisSidebar
-          analysis={selected}
+      {#if fullscreen}<AnalysisSidebar
+          analysis={compact ? null : selected}
           source={lookupSource}
           fullHeight
           onClose={() => closeLookup()}
           testId="watch-analysis"
         />{/if}
     </div>
-    <h1 class="video-title" data-testid="watch-title">{session.title || "Video"}</h1>
+    <h1 class="video-title" data-testid="watch-title">
+      <MediaTitle text={session.title || "Video"} />
+    </h1>
     <section class="transcript-card" aria-label="Transcript">
       <header class="transcript-header">
         <h2>Transcript</h2>
         <div class="ml-auto flex items-center gap-2">
-          {#if youtubeId}<Button
-              variant="ghost"
-              size="sm"
-              onclick={() => void session.fetchCaptions()}
-              disabled={session.trackLoading}
-              data-testid="fetch-transcript"
-            >
-              {session.trackLoading ? "Fetching…" : "Fetch captions"}
-            </Button>{/if}
           {#if session.text.content}
             <Button
               variant="ghost"
@@ -533,7 +604,9 @@
           <p>
             {session.loading || session.trackLoading
               ? "Loading subtitles…"
-              : "Select a primary text track in CC or add an SRT or VTT file."}
+              : youtubeId
+                ? "Choose a primary subtitle using the captions button near the bottom-right corner."
+                : "Select a primary text track in CC or add an SRT or VTT file."}
           </p>
           {#if !youtubeId}<Button
               variant="outline"
@@ -549,8 +622,8 @@
     </section>
   </div>
 </div>
-{#if selected && !compact && !fullscreen}<AnalysisSidebar
-    analysis={selected}
+{#if !fullscreen}<AnalysisSidebar
+    analysis={compact ? null : selected}
     source={lookupSource}
     fullHeight
     onClose={() => closeLookup()}
@@ -574,6 +647,52 @@
   :global(.back) {
     align-self: flex-start;
     margin-bottom: 16px;
+  }
+  .youtube-caption-controls {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+  .youtube-caption-controls.visible {
+    opacity: 1;
+  }
+  .youtube-caption-controls.visible .youtube-caption-position,
+  .youtube-caption-controls.visible .youtube-fullscreen-button {
+    pointer-events: auto;
+  }
+  .youtube-caption-position {
+    position: absolute;
+    bottom: 104px;
+    right: 62px;
+  }
+  .youtube-fullscreen-button {
+    position: absolute;
+    bottom: 104px;
+    right: 16px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .youtube-caption-controls {
+      transition: none;
+    }
+  }
+  :global(.youtube-captions-button) {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 36px;
+    border-radius: 10px;
+    background: #0009;
+    color: white;
+    border: 0;
+    cursor: pointer;
+    transition: background 150ms;
+  }
+  :global(.youtube-captions-button:hover),
+  :global(.youtube-captions-button[data-state="open"]) {
+    background: #000c;
   }
   .stage {
     position: relative;
@@ -640,8 +759,39 @@
     height: 14px;
   }
   input[type="range"] {
-    accent-color: white;
+    appearance: none;
+    background: transparent;
+    border: 0;
+    padding: 0;
     cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 3px;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(to right, white var(--range-progress), #ffffff40 var(--range-progress));
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 10px;
+    height: 10px;
+    margin-top: -3.5px;
+    border: 0;
+    border-radius: 50%;
+    background: white;
+  }
+  input[type="range"]::-moz-range-track {
+    height: 3px;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(to right, white var(--range-progress), #ffffff40 var(--range-progress));
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    border: 0;
+    border-radius: 50%;
+    background: white;
   }
   .clock {
     font-size: 12px;
@@ -677,16 +827,21 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
     pointer-events: none;
   }
   .captions.raised {
     bottom: 82px;
   }
-  .caption {
+  .caption-group {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-width: 100%;
     background: #000d;
     padding: 4px 12px;
     border-radius: 6px;
+  }
+  .caption {
     color: white;
     text-align: center;
     white-space: pre-wrap;
@@ -698,11 +853,17 @@
     font-family: var(--font-korean);
     font-size: 21px;
   }
-  .caption :global([role="button"]:hover) {
+  .caption :global([role="button"]:hover),
+  .caption :global([role="button"][aria-pressed="true"]) {
     color: #fde68a;
+    text-decoration: underline dotted 2px;
+    text-underline-offset: 4px;
   }
   .secondary {
-    font-size: 16px;
+    font-size: 15px;
+  }
+  .stage:fullscreen .secondary {
+    font-size: 20px;
   }
   .caption-popup {
     position: absolute;
@@ -712,7 +873,7 @@
   }
   .video-title {
     font-size: 20px;
-    font-weight: 600;
+    font-weight: 500;
     margin: 16px 0 20px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -767,25 +928,14 @@
     gap: 12px;
     font-size: 13px;
   }
-  :global(.track-menu label:not(.check)) {
+  :global(.track-menu .track-field > span) {
+    color: var(--foreground);
+  }
+  :global(.track-menu .track-field) {
     display: grid;
     gap: 8px;
     color: var(--muted-foreground);
     font-size: 12px;
-  }
-  :global(.track-menu select) {
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px;
-    color: var(--foreground);
-    background: var(--background);
-    width: 100%;
-    font-size: 13px;
-  }
-  :global(.track-menu .check) {
-    display: flex;
-    gap: 8px;
-    align-items: center;
   }
   :global(.transcript-options) {
     z-index: 35;

@@ -1,18 +1,18 @@
 <script lang="ts">
+  import MediaTitle from "$lib/components/media/MediaTitle.svelte";
   import { onMount } from "svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
-  import { fly } from "svelte/transition";
+  import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
   import { Film, Link, Play, RefreshCw } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
-  import VideoGrid from "$lib/youtube/VideoGrid.svelte";
+  import DiscoveryResults from "$lib/home/DiscoveryResults.svelte";
   import VideoLinkDialog from "$lib/youtube/VideoLinkDialog.svelte";
   import { loadLibraryState } from "$lib/library/commands";
-  import { Discovery } from "$lib/home/discovery.svelte";
+  import type { Discovery } from "$lib/home/discovery.svelte";
   import { formatTime, recentVideo, watchLink, type ResumeEntry } from "$lib/home/resume";
   import { platform } from "../platform";
 
-  let { request }: { request: { query: string; sequence: number } } = $props();
-  const discovery = new Discovery();
+  let { discovery }: { discovery: Discovery } = $props();
   let recent = $state<ResumeEntry>();
   let libraryError = $state("");
   let linkOpen = $state(false);
@@ -29,9 +29,6 @@
         : "",
   );
 
-  $effect(() => {
-    void discovery.load(request.query);
-  });
   onMount(() => {
     async function refresh() {
       const reply = await loadLibraryState();
@@ -51,17 +48,21 @@
     // Only refresh on returning to Home; thumbnail reads do not trigger mutations.
     return () => {
       active = false;
-      discovery.destroy();
     };
   });
 </script>
 
-<section class="resume-hero" aria-labelledby="continue-heading">
-  <h2 id="continue-heading" class="mb-4 text-xs font-semibold tracking-widest">CONTINUE WATCHING</h2>
-  {#if libraryError}<p role="alert" class="mb-3 text-sm text-destructive">{libraryError}</p>{/if}
-  {#if recent}
-    <div data-media-focus class="resume-card" data-testid="resume-card">
-      <div class="resume-thumbnail">
+{#if libraryError}<p role="alert" class="mb-3 text-sm text-destructive">{libraryError}</p>{/if}
+{#if recent}
+  <section class="resume-hero" aria-labelledby="continue-heading">
+    <h2 id="continue-heading" class="mb-4 text-xs font-semibold tracking-widest">CONTINUE WATCHING</h2>
+    <div class="resume-card" data-testid="resume-card">
+      <a
+        data-media-focus
+        class="resume-thumbnail"
+        href={watchLink(recent)}
+        aria-label={`Resume ${recent.displayTitle || recent.title}`}
+      >
         <MediaHover>
           {#if thumbnail && !thumbnailFailed}<img
               src={thumbnail}
@@ -69,40 +70,47 @@
               onerror={() => (thumbnailFailed = true)}
             />{:else}<Film size={32} aria-hidden="true" />{/if}
         </MediaHover>
-      </div>
+      </a>
       <div class="min-w-0 flex-1 py-3">
-        <h3 class="truncate font-semibold">{recent.displayTitle || recent.title}</h3>
-        <p class="mt-1 text-sm text-muted-foreground">
-          {recent.youtubeId ? recent.channel || "YouTube" : "Local video"}
-        </p>
-        {#if recent.duration > 0}<progress
-            class="resume-progress"
-            value={progress}
-            max="100"
-            aria-label="Playback progress"
-          >
-            {Math.round(progress)}%
-          </progress>{/if}
-        <p class="mt-1 text-sm text-muted-foreground">
-          {formatTime(recent.seconds)}{recent.duration > 0
-            ? ` / ${formatTime(recent.duration)}`
-            : " watched"}
-        </p>
+        <div class="min-w-0">
+          <h3 class="truncate font-medium">
+            <MediaTitle text={recent.displayTitle || recent.title} />
+          </h3>
+          <div class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            <span>{recent.youtubeId ? recent.channel || "YouTube" : "Local video"}</span>
+          </div>
+        </div>
+        {#if recent.duration > 0}
+          <div class="resume-progress-row">
+            <progress class="resume-progress" value={progress} max="100" aria-label="Playback progress">
+              {Math.round(progress)}%
+            </progress>
+          </div>
+        {/if}
+        <div class="mt-1 flex justify-between gap-3 text-sm text-muted-foreground">
+          <span>
+            {formatTime(recent.seconds)}{recent.duration > 0
+              ? ` / ${formatTime(recent.duration)}`
+              : " watched"}
+          </span>
+          {#if recent.duration > 0}
+            <span
+              class="shrink-0 whitespace-nowrap text-xs text-muted-foreground"
+              data-testid="resume-remaining"
+            >
+              {formatTime(Math.max(0, recent.duration - recent.seconds))} left
+            </span>{/if}
+        </div>
       </div>
-      <a class="resume-button" href={watchLink(recent)}>
+      <a class="resume-button shadow-xs" href={watchLink(recent)}>
         <Play size={16} />{recent.seconds > 0 ? "Resume" : "Watch again"}
       </a>
     </div>
-  {:else if !libraryError}
-    <p class="mb-4 text-sm text-muted-foreground">
-      Pick up where you left off. Your recent videos will appear here.
-    </p>
-    <a class="resume-button inline-flex" href="#/library">Open Library</a>
-  {/if}
-</section>
+  </section>
+{/if}
 
 <section
-  class="mt-6"
+  class:mt-6={!!recent}
   aria-labelledby="discover-heading"
   aria-busy={discovery.loading || discovery.loadingMore}
 >
@@ -123,54 +131,42 @@
       >
         <Link size={15} />Paste YouTube link
       </Button>
-      <Button variant="outline" size="sm" onclick={() => discovery.load(discovery.query)}>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={discovery.loading || discovery.loadingMore}
+        onclick={() => discovery.refresh()}
+      >
         <RefreshCw size={15} />Refresh
       </Button>
     </div>
   </div>
-  {#if discovery.error}<p role="alert" class="mb-4 text-sm text-destructive">{discovery.error}</p>{/if}
+  {#if discovery.error && !discovery.videos.length}<p
+      role="alert"
+      class="mb-4 text-sm text-destructive"
+    >
+      {discovery.error}
+    </p>{/if}
   {#if discovery.notice}<p class="text-sm text-muted-foreground" role="status">
       {discovery.notice}
       <a class="underline" href={discovery.hasKey ? "#/explore" : "#/settings"}>
         {discovery.hasKey ? "Explore" : "Open Settings"}
       </a>
     </p>{/if}
-  <div class="relative">
-    {#if discovery.loading || discovery.loadingMore}
-      <div
-        class="pointer-events-none absolute inset-0 z-10 grid place-items-center"
-        aria-hidden="true"
-        transition:fly={{ y: -12, duration: 180 }}
-      >
-        <span
-          class="grid size-14 place-items-center rounded-full bg-white text-dashboard-accent shadow-lg"
-        >
-          <span class="refresh-spinner"></span>
-        </span>
-      </div>
-    {/if}
-    <VideoGrid videos={discovery.videos} />
+  <div class="video-results" class:loading={discovery.loading}>
+    {#if discovery.loading}<LoadingIndicator />{/if}
+    <DiscoveryResults {discovery} />
   </div>
-  {#if discovery.hasMore}<div class="mt-6 flex justify-center">
-      <Button
-        variant="outline"
-        disabled={discovery.loading || discovery.loadingMore}
-        onclick={() => discovery.load(discovery.query, true)}
-      >
-        {discovery.loadingMore ? "Loading…" : "Load more"}
-      </Button>
-    </div>{/if}
 </section>
 
 <VideoLinkDialog bind:open={linkOpen} />
 
 <style>
   .resume-hero {
-    padding: 28px;
+    padding: 20px;
     border: 1px solid var(--chip);
     border-radius: 20px;
     background: var(--hero);
-    min-height: 248px;
   }
   .resume-card {
     display: flex;
@@ -192,32 +188,26 @@
     border-radius: 12px;
     overflow: hidden;
   }
-  .refresh-spinner {
-    width: 26px;
-    height: 26px;
-    border: 3px solid color-mix(in oklch, var(--dashboard-accent) 25%, transparent);
-    border-top-color: var(--dashboard-accent);
-    border-radius: 50%;
-    animation: refresh-spin 700ms linear infinite;
+  .video-results {
+    position: relative;
   }
-  @keyframes refresh-spin {
-    to {
-      transform: rotate(360deg);
-    }
+  .video-results.loading {
+    min-height: 64px;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .refresh-spinner {
-      animation-duration: 1.6s;
-    }
+  .resume-progress-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
   }
   .resume-progress {
     display: block;
     appearance: none;
     border: none;
     width: 100%;
-    max-width: 512px;
+    flex: 1;
+    min-width: 0;
     height: 8px;
-    margin-top: 12px;
     border-radius: 8px;
     overflow: hidden;
     background: var(--chip);
@@ -230,6 +220,7 @@
     border-radius: 8px;
   }
   .resume-button {
+    border: 1px solid transparent;
     display: inline-flex;
     gap: 8px;
     align-items: center;
@@ -237,21 +228,18 @@
     flex-shrink: 0;
     min-width: 116px;
     padding: 8px 16px;
-    background: var(--chip);
-    color: var(--dashboard-accent);
+    background: var(--primary);
+    color: var(--primary-foreground);
     border-radius: 9px;
     font-size: 13px;
     font-weight: 600;
   }
-  @media (max-width: 1000px) {
-    .resume-thumbnail {
-      width: 160px;
-    }
+  .resume-button:hover {
+    background: color-mix(in oklch, var(--primary) 80%, transparent);
   }
   @media (max-width: 600px) {
     .resume-hero {
-      padding: 18px;
-      min-height: auto;
+      padding: 16px;
     }
     .resume-card {
       flex-wrap: wrap;

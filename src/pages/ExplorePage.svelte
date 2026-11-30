@@ -1,19 +1,23 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
-  import { Search, Play, RefreshCw, Users, Trash2, Plus } from "@lucide/svelte";
+  import { onMount, tick, untrack } from "svelte";
+  import { Search, Users, Trash2, Plus } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import * as Sheet from "$lib/components/ui/sheet";
+  import ChannelAvatar from "$lib/youtube/ChannelAvatar.svelte";
   import VideoGrid from "$lib/youtube/VideoGrid.svelte";
-  import VideoLinkDialog from "$lib/youtube/VideoLinkDialog.svelte";
+  import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
   import { Explore } from "$lib/explore/state.svelte";
   import { topics } from "$lib/explore/topics";
 
   const model = new Explore();
   const discovery = model.discovery;
   let query = $state("");
-  let linkOpen = $state(false),
-    subscriptionsOpen = $state(false);
+  let subscriptionsOpen = $state(false);
+  $effect(() => {
+    const channels = discovery.channels;
+    if (subscriptionsOpen) untrack(() => void model.loadChannelProfiles(channels));
+  });
   let scroller: HTMLElement | null = null;
   let active = true;
   const busy = $derived(discovery.loading || discovery.loadingMore);
@@ -68,6 +72,7 @@
         size="icon"
         type="submit"
         aria-label="Search"
+        class="bg-card dark:bg-card"
         data-testid="youtube-search"
         disabled={!discovery.hasKey || !query.trim()}
       >
@@ -75,24 +80,12 @@
       </Button>
     </form>
     <div class="actions">
-      {#if model.selection}<Button
-          variant="outline"
-          size="icon"
-          aria-label="Refresh videos"
-          disabled={busy || !discovery.hasKey}
-          onclick={() => void model.refresh()}
-        >
-          <RefreshCw size={16} />
-        </Button>{/if}
       <Button variant="outline" onclick={() => (subscriptionsOpen = true)}>
         <Users size={15} />Subscriptions{#if discovery.channels.length}<span
             class="text-muted-foreground"
           >
             {discovery.channels.length}
           </span>{/if}
-      </Button>
-      <Button variant="outline" onclick={() => (linkOpen = true)}>
-        <Play size={15} />Paste video link
       </Button>
     </div>
   </div>
@@ -107,20 +100,6 @@
       >
         {topic.label}
       </Button>{/each}
-    <Button
-      variant="outline"
-      size="sm"
-      class="topic feed-topic"
-      aria-pressed={model.selection?.kind === "feed"}
-      disabled={!discovery.hasKey}
-      onclick={() => {
-        query = "";
-        void model.feed();
-        if (scroller) scroller.scrollTop = 0;
-      }}
-    >
-      Your feed
-    </Button>
   </nav>
   {#if discovery.configurationError}<div class="status" role="alert">
       <p>{discovery.configurationError}</p>
@@ -133,7 +112,7 @@
       role="status"
     >
       Add a YouTube API key in <a class="underline" href="#/settings">Settings</a> to search and browse topics.
-      You can still paste a video link.
+      You can still paste a video link on Home.
     </p>
   {:else if !discovery.configured}<p class="status text-muted-foreground" role="status">
       Loading Explore…
@@ -144,11 +123,7 @@
   <section
     class="results"
     class:loading={discovery.loading}
-    aria-label={model.selection?.kind === "feed"
-      ? "Your subscription feed"
-      : model.selection?.kind === "search"
-        ? `Results for ${model.selection.label}`
-        : "Videos"}
+    aria-label={model.selection ? `Results for ${model.selection.label}` : "Videos"}
     aria-busy={busy}
     data-testid="youtube-results"
   >
@@ -157,17 +132,10 @@
         <Button variant="outline" size="sm" onclick={() => void model.retry()}>Retry</Button>
       </div>{/if}
     {#if discovery.notice && model.selection}<p class="status text-muted-foreground" role="status">
-        {discovery.notice}{#if model.selection.kind === "feed" && !discovery.channels.length}<button
-            class="ml-1 underline"
-            onclick={() => (subscriptionsOpen = true)}
-          >
-            Add a channel
-          </button>{/if}
+        {discovery.notice}
       </p>{/if}
     <div class="grid-region">
-      {#if discovery.loading}<div class="loading-indicator" role="status">
-          <span class="spinner" aria-hidden="true"></span><span class="sr-only">Loading videos…</span>
-        </div>{/if}
+      {#if discovery.loading}<LoadingIndicator />{/if}
       <VideoGrid videos={discovery.videos} from="explore" />
     </div>
     {#if discovery.hasMore}<div class="load-more">
@@ -178,9 +146,11 @@
   </section>
 </div>
 
-<VideoLinkDialog bind:open={linkOpen} from="explore" />
 <Sheet.Root bind:open={subscriptionsOpen}>
-  <Sheet.Content class="w-[560px] max-w-[calc(100vw-32px)] rounded-2xl border-transparent gap-0 pb-0">
+  <Sheet.Content
+    class="w-[560px] max-w-[calc(100vw-32px)] rounded-2xl border-transparent gap-0 pb-0"
+    overlayProps={{ style: "backdrop-filter:none;" }}
+  >
     <Sheet.Header>
       <Sheet.Title>Subscriptions</Sheet.Title><Sheet.Description>
         Add YouTube channels to build your feed.
@@ -221,12 +191,22 @@
             Retry subscriptions
           </Button>
         </div>{/if}
+      {#if model.profileError}<div
+          class="flex items-center justify-between gap-2 text-xs text-muted-foreground"
+        >
+          <p>{model.profileError}</p>
+          <Button
+            variant="ghost"
+            size="sm"
+            onclick={() => void model.loadChannelProfiles(discovery.channels)}
+          >
+            Retry pictures
+          </Button>
+        </div>{/if}
       {#if discovery.channels.length}<ul class="channel-list">
           {#each discovery.channels as channel (channel.channelId)}<li>
-              <div class="min-w-0">
-                <p class="truncate font-medium">{channel.title}</p>
-                <p class="truncate text-xs text-muted-foreground">{channel.channelId}</p>
-              </div>
+              <ChannelAvatar title={channel.title} url={model.profileUrls[channel.channelId]} />
+              <p class="min-w-0 flex-1 truncate font-medium">{channel.title}</p>
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -241,20 +221,6 @@
       {:else if !discovery.channelsError}<p class="text-sm text-muted-foreground">
           No subscriptions yet.
         </p>{/if}
-      <div class="flex justify-end">
-        <Button
-          variant="outline"
-          onclick={() => {
-            subscriptionsOpen = false;
-            query = "";
-            void model.feed();
-            if (scroller) scroller.scrollTop = 0;
-          }}
-          disabled={!discovery.hasKey}
-        >
-          View feed
-        </Button>
-      </div>
     </div>
   </Sheet.Content>
 </Sheet.Root>
@@ -292,6 +258,7 @@
   .search-field :global(input) {
     padding-left: 36px;
     border-radius: 12px;
+    background: var(--card);
   }
   .actions {
     display: flex;
@@ -309,9 +276,6 @@
     border-color: transparent;
     box-shadow: none;
   }
-  :global(.feed-topic) {
-    margin-left: auto;
-  }
   .status {
     font-size: 14px;
     display: flex;
@@ -324,29 +288,7 @@
     position: relative;
   }
   .loading .grid-region {
-    min-height: 180px;
-  }
-  .loading-indicator {
-    position: absolute;
-    z-index: 2;
-    top: 8px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 48px;
-    height: 48px;
-    display: grid;
-    place-items: center;
-    background: var(--card);
-    border-radius: 50%;
-    box-shadow: 0 3px 14px #0003;
-  }
-  .spinner {
-    width: 22px;
-    height: 22px;
-    border: 2px solid var(--chip);
-    border-top-color: var(--dashboard-accent);
-    border-radius: 50%;
-    animation: spin 700ms linear infinite;
+    min-height: 64px;
   }
   .load-more {
     display: flex;
@@ -374,25 +316,12 @@
     padding: 10px 12px;
     font-size: 14px;
   }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
   @media (max-width: 600px) {
     .search {
       max-width: none;
     }
     .actions {
       width: 100%;
-    }
-    :global(.feed-topic) {
-      margin-left: 0;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .spinner {
-      animation-duration: 1.6s;
     }
   }
 </style>

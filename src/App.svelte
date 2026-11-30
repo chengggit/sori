@@ -1,7 +1,8 @@
 <script lang="ts">
   import { ArrowLeft } from "@lucide/svelte";
   import { normalizeDisplayText } from "$lib/text";
-  import { onMount } from "svelte";
+  import { onMount, onDestroy, untrack } from "svelte";
+  import { Discovery } from "$lib/home/discovery.svelte";
   import HomePage from "./pages/HomePage.svelte";
   import HomeSearch from "$lib/home/HomeSearch.svelte";
   import AnalysisPage from "./dev/AnalysisPage.svelte";
@@ -18,6 +19,12 @@
   import { startAutoHideScrollbars } from "$lib/scrollbars";
 
   let homeRequest = $state({ query: "", sequence: 0 });
+  const homeDiscovery = new Discovery();
+  onDestroy(() => homeDiscovery.destroy());
+  $effect(() => {
+    const request = homeRequest;
+    untrack(() => void homeDiscovery.load(request.query));
+  });
   let route = $state(location.hash);
   let readerTitle = $state("");
   let systemDark = $state(window.matchMedia("(prefers-color-scheme: dark)").matches);
@@ -68,10 +75,7 @@
 {:else}
   <AppShell
     {page}
-    appearance={ui.appearance}
-    {dark}
     pageScale={ui.pageScale}
-    onAppearance={(value) => (ui.appearance = value)}
     onScale={(value) => (ui.pageScale = value)}
     titleOverride={page === "reader"
       ? "Reader"
@@ -95,7 +99,7 @@
         />{/if}
     {/snippet}
     {#if page === "home"}
-      <HomePage request={homeRequest} />
+      <HomePage discovery={homeDiscovery} />
     {:else if page === "library"}
       <LibraryPage />
     {:else if page === "reader"}

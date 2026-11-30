@@ -8,11 +8,126 @@ function loadMainModule(name, mocks, globals = {}) {
   const module = { exports: {} };
   runInNewContext(readFileSync(join(__dirname, "../../electron/main", name), "utf8"), {
     module,
-    require: (id) => (Object.hasOwn(mocks, id) ? mocks[id] : require(id)),
+    require: (id) =>
+      Object.hasOwn(mocks, id)
+        ? mocks[id]
+        : id === "./dictionary-scrollbars.cjs"
+          ? { attach() {} }
+          : id === "./dictionary-view.cjs"
+            ? () => {}
+            : require(id),
     ...globals,
   });
   return module.exports;
 }
+
+test("development and packaged windows remove the native menu bar", () => {
+  for (const isPackaged of [false, true]) {
+    let removed = false;
+    class Window {
+      webContents = { on() {}, setWindowOpenHandler() {} };
+      removeMenu() {
+        removed = true;
+      }
+      loadURL() {}
+      loadFile() {}
+    }
+    loadMainModule(
+      "index.cjs",
+      {
+        electron: {
+          app: {
+            isPackaged,
+            setPath() {},
+            getAppPath: () => "/app",
+            whenReady: () => ({ then: (callback) => callback() }),
+            on() {},
+          },
+          BrowserWindow: Window,
+          protocol: { registerSchemesAsPrivileged() {}, handle() {} },
+        },
+        "./runtime.cjs": { legacyDataDirectory: () => "/tmp/sori-menu-test", loadNative: () => null },
+        "./media.cjs": {},
+        "./security.cjs": { applyCsp() {} },
+        "./ipc.cjs": () => {},
+      },
+      { process: { argv: [], env: {} } },
+    );
+    assert.equal(removed, true, `menu removed with isPackaged=${isPackaged}`);
+  }
+});
+
+test("Ctrl/Cmd+Shift+I toggles DevTools on keydown without restoring a menu bar", () => {
+  for (const platform of ["linux", "darwin"]) {
+    const handlers = new Map();
+    let toggles = 0,
+      prevented = 0,
+      removed = false;
+    class Window {
+      webContents = {
+        on(name, handler) {
+          handlers.set(name, handler);
+        },
+        setWindowOpenHandler() {},
+        toggleDevTools() {
+          toggles += 1;
+        },
+      };
+      removeMenu() {
+        removed = true;
+      }
+      loadURL() {}
+      loadFile() {}
+    }
+    loadMainModule(
+      "index.cjs",
+      {
+        electron: {
+          app: {
+            isPackaged: true,
+            setPath() {},
+            getAppPath: () => "/app",
+            whenReady: () => ({ then: (callback) => callback() }),
+            on() {},
+          },
+          BrowserWindow: Window,
+          protocol: { registerSchemesAsPrivileged() {}, handle() {} },
+        },
+        "./runtime.cjs": {
+          legacyDataDirectory: () => "/tmp/sori-devtools-test",
+          loadNative: () => null,
+        },
+        "./media.cjs": {},
+        "./security.cjs": { applyCsp() {} },
+        "./ipc.cjs": () => {},
+      },
+      { process: { argv: [], env: {}, platform } },
+    );
+    const input = (overrides = {}) => ({
+      type: "keyDown",
+      key: "i",
+      control: platform !== "darwin",
+      meta: platform === "darwin",
+      shift: true,
+      alt: false,
+      ...overrides,
+    });
+    const event = () => ({
+      preventDefault() {
+        prevented += 1;
+      },
+    });
+    const beforeInput = handlers.get("before-input-event");
+    beforeInput(event(), input());
+    beforeInput(event(), input({ type: "keyUp" }));
+    beforeInput(event(), input({ shift: false }));
+    beforeInput(event(), input({ alt: true }));
+    beforeInput(event(), input({ key: "j" }));
+    assert.equal(toggles, 1, `one toggle on ${platform}`);
+    assert.equal(prevented, 1, `one prevented keydown on ${platform}`);
+    assert.equal(removed, true, `menu removed on ${platform}`);
+  }
+});
 
 test("successful mutations notify the invoking renderer; failures do not", async () => {
   const handlers = new Map();

@@ -11,18 +11,31 @@
   } from "pdfjs-dist";
   import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
   import "pdfjs-dist/web/pdf_viewer.css";
+  import { pdfViewActive } from "./pdf-view";
+  import { tokenizeText } from "$lib/nlp/tokenization";
+  import { wordRanges, type WordRange } from "./tokens";
   GlobalWorkerOptions.workerSrc = workerSrc;
   let {
     documentId,
     position,
     onProgress,
     onWord,
+    selectionActive = false,
   }: {
     documentId: number;
     position: number;
     onProgress: (position: number) => void;
     onWord: (word: string) => void;
+    selectionActive?: boolean;
   } = $props();
+  let selectedRange: { page: number; span: number; start: number; end: number } | null = null;
+  $effect(() => {
+    if (!selectionActive) {
+      container
+        ?.querySelectorAll<HTMLElement>(".pdf-word-selected")
+        .forEach((line) => (line.hidden = true));
+    }
+  });
   let pdf: PDFDocumentProxy | null = null;
   let pageCount = $state(0),
     currentPage = $state(1);
@@ -31,6 +44,7 @@
     error = $state(""),
     loading = $state(true);
   let container: HTMLDivElement;
+  let workspace: HTMLDivElement;
   let generation = 0,
     disposed = false,
     rendering = false;
@@ -48,6 +62,7 @@
     }
   }
   onMount(() => {
+    pdfViewActive.set(true);
     lastPosition = position;
     const task = getDocument({ url: `sori-pdf://pdf/${documentId}.pdf` });
     void task.promise
@@ -75,13 +90,18 @@
       resizeTimer = setTimeout(() => void renderPages(), 100);
     });
     observer.observe(container);
+    workspace.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("keydown", onZoomKey, true);
     window.addEventListener("pagehide", save);
     return () => {
+      pdfViewActive.set(false);
       save();
       disposed = true;
       generation++;
       renderTask?.cancel();
       observer.disconnect();
+      workspace.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onZoomKey, true);
       clearTimeout(resizeTimer);
       clearTimeout(saveTimer);
       window.removeEventListener("pagehide", save);
@@ -127,30 +147,126 @@
         if (disposed || token !== generation) return;
         const layer = document.createElement("div");
         layer.className = "textLayer";
+        // The standalone TextLayer needs the scale normally supplied by PDFViewer.
+        layer.style.setProperty("--total-scale-factor", String(viewport.scale));
         host.append(layer);
         const content = await page.getTextContent();
         if (disposed || token !== generation) return;
-        await new TextLayer({ textContentSource: content, container: layer, viewport }).render();
+        const textLayer = new TextLayer({ textContentSource: content, container: layer, viewport });
+        await textLayer.render();
         if (disposed || token !== generation) return;
+        const clickable = new Map<HTMLElement, WordRange[]>();
+        const pageText = textLayer.textDivs.map((span) => span.textContent ?? "").join("\n");
+        // Match the Qt reader's Korean ranges, including attached numeric prefixes.
+        void tokenizeText(pageText)
+          .then((tokens) => {
+            if (disposed || token !== generation) return;
+            const ranges = wordRanges(pageText, tokens);
+            let offset = 0;
+            for (const span of textLayer.textDivs) {
+              const end = offset + (span.textContent?.length ?? 0);
+              clickable.set(
+                span,
+                ranges
+                  .filter((range) => range.start >= offset && range.end <= end)
+                  .map((range) => ({ start: range.start - offset, end: range.end - offset })),
+              );
+              offset = end + 1;
+            }
+          })
+          .catch((cause) => {
+            if (!disposed && token === generation) error = String(cause);
+          });
+        function wordAt(event: MouseEvent) {
+          const target = event.target;
+          const caret = document.caretPositionFromPoint(event.clientX, event.clientY);
+          if (
+            !(target instanceof HTMLElement) ||
+            !caret ||
+            caret.offsetNode.nodeType !== Node.TEXT_NODE ||
+            !target.contains(caret.offsetNode)
+          )
+            return;
+          for (const word of clickable.get(target) ?? []) {
+            // At a word boundary the caret can point to the end of the preceding word.
+            if (caret.offset < word.start || caret.offset > word.end) continue;
+            const range = document.createRange();
+            range.setStart(caret.offsetNode, word.start);
+            range.setEnd(caret.offsetNode, word.end);
+            const rect = range.getBoundingClientRect();
+            if (
+              event.clientX >= rect.left &&
+              event.clientX <= rect.right &&
+              event.clientY >= rect.top &&
+              event.clientY <= rect.bottom
+            )
+              return {
+                rect,
+                text: range.toString(),
+                span: textLayer.textDivs.indexOf(target),
+                start: word.start,
+                end: word.end,
+              };
+          }
+        }
+        const underline = document.createElement("div");
+        underline.className = "pdf-word-hover";
+        underline.hidden = true;
+        host.append(underline);
+        function drawUnderline(line: HTMLElement, rect: DOMRect) {
+          const bounds = host.getBoundingClientRect();
+          const scaleX = bounds.width / host.offsetWidth;
+          const scaleY = bounds.height / host.offsetHeight;
+          line.style.left = `${(rect.left - bounds.left) / scaleX}px`;
+          line.style.top = `${(rect.bottom - bounds.top) / scaleY}px`;
+          line.style.width = `${rect.width / scaleX}px`;
+          // Use the displayed text height, not a fixed border that overwhelms fit-to-page text.
+          line.style.setProperty("--dot-size", `${Math.max(0.75, (rect.height / scaleY) * 0.12)}px`);
+          line.hidden = false;
+        }
+        const selectedLine = document.createElement("div");
+        selectedLine.className = "pdf-word-hover pdf-word-selected";
+        selectedLine.hidden = true;
+        host.append(selectedLine);
+        if (selectionActive && selectedRange?.page === number) {
+          const node = textLayer.textDivs[selectedRange.span]?.firstChild;
+          if (node && selectedRange.end <= (node.textContent?.length ?? 0)) {
+            const range = document.createRange();
+            range.setStart(node, selectedRange.start);
+            range.setEnd(node, selectedRange.end);
+            drawUnderline(selectedLine, range.getBoundingClientRect());
+          }
+        }
+        layer.addEventListener("pointermove", (event) => {
+          const hit = wordAt(event);
+          layer.style.cursor = hit ? "pointer" : "text";
+          if (!hit) {
+            underline.hidden = true;
+            return;
+          }
+          drawUnderline(underline, hit.rect);
+        });
+        layer.addEventListener("pointerleave", () => (underline.hidden = true));
         layer.addEventListener("click", (event) => {
           const target = event.target as HTMLElement;
           if (target === layer) {
-            if (mode === "book")
-              goTo(
-                currentPage +
-                  (event.clientX < host.getBoundingClientRect().x + host.clientWidth / 2 ? -1 : 1),
-              );
+            if (mode === "book") {
+              const bounds = host.getBoundingClientRect();
+              const edge = Math.min(56, bounds.width * 0.08);
+              if (event.clientX <= bounds.left + edge) goTo(currentPage - 1);
+              else if (event.clientX >= bounds.right - edge) goTo(currentPage + 1);
+            }
             return;
           }
-          const caret = document.caretPositionFromPoint(event.clientX, event.clientY);
-          const text = target.textContent ?? "";
-          const offset = caret?.offsetNode.parentElement === target ? caret.offset : 0;
-          const start = text.slice(0, offset).search(/\S+$/u);
-          const end = text.slice(offset).search(/\s/u);
-          const word = text
-            .slice(start < 0 ? offset : start, end < 0 ? text.length : offset + end)
-            .trim();
-          if (word) onWord(word);
+          const hit = wordAt(event);
+          if (hit) {
+            container
+              .querySelectorAll<HTMLElement>(".pdf-word-selected")
+              .forEach((line) => (line.hidden = true));
+            selectedRange = { page: number, span: hit.span, start: hit.start, end: hit.end };
+            drawUnderline(selectedLine, hit.rect);
+            onWord(hit.text);
+          }
         });
       }
       if (mode === "scroll") {
@@ -182,6 +298,24 @@
     zoom = Math.max(0.5, Math.min(2, Math.round(value * 10) / 10));
     void renderPages();
   }
+  function onWheel(event: WheelEvent) {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    setZoom(zoom - Math.sign(event.deltaY) * 0.1);
+  }
+  function onZoomKey(event: KeyboardEvent) {
+    if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey || event.isComposing)
+      return;
+    const direction = ["Equal", "NumpadAdd"].includes(event.code)
+      ? 1
+      : ["Minus", "NumpadSubtract"].includes(event.code)
+        ? -1
+        : 0;
+    if (!direction && !["Digit0", "Numpad0"].includes(event.code)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setZoom(direction ? zoom + direction * 0.1 : 1);
+  }
   function onScroll() {
     if (mode !== "scroll" || rendering) return;
     const top = container.getBoundingClientRect().top;
@@ -207,7 +341,7 @@
 </script>
 
 <svelte:window onkeydown={onKey} />
-<div class="pdf-workspace">
+<div class="pdf-workspace" bind:this={workspace}>
   <div class="toolbar">
     {#if mode === "book"}<Button
         variant="ghost"
@@ -292,5 +426,17 @@
     min-height: 0;
     overflow: auto;
     padding: 18px 24px 24px;
+  }
+  .pdf-pages :global(.textLayer span) {
+    cursor: inherit;
+  }
+  .pdf-pages :global(.pdf-word-hover) {
+    position: absolute;
+    pointer-events: none;
+    height: var(--dot-size);
+    background-image: radial-gradient(circle closest-side, #000 90%, transparent 100%);
+    background-size: calc(var(--dot-size) * 2) var(--dot-size);
+    background-repeat: repeat-x;
+    z-index: 2;
   }
 </style>

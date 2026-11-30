@@ -1,10 +1,10 @@
-"""Optional JSON-only helper; Qt and application state remain in Rust/QML."""
+"""JSON-only caption helper; application state remains in Rust."""
 
 import json
 import sys
 
 
-def fetch(video_id, language):
+def fetch(video_id, language, generated=None):
     try:
         from requests import Session
         from youtube_transcript_api import YouTubeTranscriptApi
@@ -25,9 +25,21 @@ def fetch(video_id, language):
             return super().request(*args, **kwargs)
 
     try:
-        transcript = YouTubeTranscriptApi(http_client=TimedSession()).fetch(
-            video_id, languages=[language]
-        )
+        api = YouTubeTranscriptApi(http_client=TimedSession())
+        if language == "--list":
+            return {"tracks": [
+                {"id": f"{track.language_code}:{'auto' if track.is_generated else 'manual'}",
+                 "language": track.language_code,
+                 "label": track.language + (" (automatic)" if track.is_generated else ""),
+                 "generated": track.is_generated}
+                for track in api.list(video_id)
+            ]}
+        if generated is None:
+            transcript = api.fetch(video_id, languages=[language])
+        else:
+            tracks = api.list(video_id)
+            find = tracks.find_generated_transcript if generated else tracks.find_manually_created_transcript
+            transcript = find([language]).fetch()
         return {
             "language": transcript.language_code,
             "cues": [
@@ -58,4 +70,4 @@ if __name__ == "__main__":
         from youtube_transcript_api import YouTubeTranscriptApi
         print(json.dumps({"ready": True, "version": version("youtube-transcript-api")}))
     else:
-        print(json.dumps(fetch(sys.argv[1], sys.argv[2]), ensure_ascii=False))
+        print(json.dumps(fetch(sys.argv[1], sys.argv[2], (sys.argv[3] == "auto") if len(sys.argv) > 3 else None), ensure_ascii=False))

@@ -54,10 +54,37 @@ function createWindow() {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      devTools: true,
     },
   });
-  // Keep Electron's default menu in development so View → Toggle Developer Tools works.
-  if (!isDev) window.removeMenu();
+  window.removeMenu();
+  require("./dictionary-scrollbars.cjs").attach(window.webContents);
+  // Cross-origin embeds do not bubble pointer events to the renderer shell.
+  let lastMouseActivity = 0;
+  window.webContents.on("before-mouse-event", (_event, mouse) => {
+    if (!["mouseMove", "mouseDown", "mouseWheel"].includes(mouse.type)) return;
+    const now = Date.now();
+    if (mouse.type === "mouseMove" && now - lastMouseActivity < 80) return;
+    lastMouseActivity = now;
+    window.webContents.send("core:event", {
+      name: "player-pointer-activity",
+      data: { x: mouse.x, y: mouse.y },
+    });
+  });
+  window.webContents.on("before-input-event", (event, input) => {
+    const primary = process.platform === "darwin" ? input.meta : input.control;
+    if (
+      input.type !== "keyDown" ||
+      input.isAutoRepeat ||
+      !primary ||
+      !input.shift ||
+      input.alt ||
+      input.key.toLowerCase() !== "i"
+    )
+      return;
+    event.preventDefault();
+    window.webContents.toggleDevTools();
+  });
   window.webContents.on("will-navigate", (event) => event.preventDefault());
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 

@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick } from "svelte";
+  import { animateContentShift } from "$lib/analysis/content-motion.svelte";
+  import { onDestroy, onMount, tick, setContext } from "svelte";
+  import { DictionarySessionCache, dictionarySessionKey } from "$lib/dictionary/session-cache";
+  import { platform } from "../platform";
   import AnalysisSidebar from "$lib/analysis/AnalysisSidebar.svelte";
   import PdfReader from "$lib/reader/PdfReader.svelte";
   import TokenPassage from "$lib/reader/TokenPassage.svelte";
@@ -17,6 +20,13 @@
 
   let { documentId, onTitle }: { documentId: number; onTitle: (title: string) => void } = $props();
 
+  const lookupCache = new DictionarySessionCache();
+  setContext(dictionarySessionKey, lookupCache);
+  onDestroy(() => lookupCache.clear());
+  onMount(() => platform.onEvent("settings-changed", () => lookupCache.clear()));
+
+  let workspace: HTMLDivElement | null = $state(null);
+
   type Passage = { text: string; start: number; tokens: KoreanToken[] };
 
   let document = $state<DocumentView | null>(null);
@@ -26,6 +36,22 @@
   let selectedStart = $state<number>();
   let selectionRequest = 0;
   let scroller = $state<HTMLElement>();
+  let textZoom = $state(1);
+
+  $effect(() => {
+    if (!scroller) return;
+    const element = scroller;
+    function zoomText(event: WheelEvent) {
+      if ((!event.ctrlKey && !event.metaKey) || !event.deltaY) return;
+      event.preventDefault();
+      textZoom = Math.max(
+        0.5,
+        Math.min(2, Math.round((textZoom - Math.sign(event.deltaY) * 0.1) * 10) / 10),
+      );
+    }
+    element.addEventListener("wheel", zoomText, { passive: false });
+    return () => element.removeEventListener("wheel", zoomText);
+  });
   let stopTracking: (() => void) | undefined;
 
   let active = true;
@@ -106,9 +132,13 @@
       if (!saved.ok) error = saved.error;
     });
   }
+  animateContentShift(
+    () => !!selected,
+    () => workspace?.querySelector<HTMLElement>(".text-column, .pdf-pages") ?? null,
+  );
 </script>
 
-<div class="workspace" class:analysis-open={!!selected}>
+<div bind:this={workspace} class="workspace" class:analysis-open={!!selected}>
   {#if error}<p class="reader-error text-sm text-destructive" role="alert" data-testid="reader-error">
       {error}
     </p>{/if}
@@ -119,6 +149,7 @@
         position={document.position}
         onProgress={savePdfProgress}
         onWord={analyzePdfWord}
+        selectionActive={!!selected}
       />
     </div>
   {:else}
@@ -127,15 +158,15 @@
       data-testid="reader-text"
       class="text-scroller"
       style:font-family={ui.readingFont === "noto" ? "var(--font-korean)" : "var(--font-ui)"}
-      style:font-size={`${ui.readerTextSize}px`}
-      style:line-height={`${ui.readerLineHeight}px`}
+      style:font-size={`${ui.readerTextSize * textZoom}px`}
+      style:line-height={`${ui.readerLineHeight * textZoom}px`}
     >
       <article class="text-column" lang="ko">
         {#each passages as passage (passage.start)}<TokenPassage
             text={passage.text}
             start={passage.start}
             root={scroller}
-            {selectedStart}
+            selectedStart={selected ? selectedStart : undefined}
             onToken={analyze}
           />{/each}
       </article>
@@ -143,14 +174,12 @@
   {/if}
 </div>
 
-{#if selected}
-  <AnalysisSidebar
-    analysis={selected}
-    source={{ kind: "document", id: documentId }}
-    onClose={() => (selected = null)}
-    testId="reader-analysis"
-  />
-{/if}
+<AnalysisSidebar
+  analysis={selected}
+  source={{ kind: "document", id: documentId }}
+  onClose={() => (selected = null)}
+  testId="reader-analysis"
+/>
 
 <style>
   .workspace {

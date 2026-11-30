@@ -134,7 +134,7 @@ git merge --no-ff feat/frontend-shell
       dictionary provider/key, YouTube key and embedded tabs remain configurable;
       persistence and saved-key/environment fallback semantics are preserved.
 
-- [ ] **10. Final acceptance — `chore/frontend-acceptance`**
+- [ ] **10. Final acceptance — `chore/frontend-polish`**
       Review every page against the old UI and current product requirements. Remove
       replaced components and unused assets/dependencies; fix cross-page styling,
       stale routes and duplicated state. Update design, usage and structure docs.
@@ -485,5 +485,43 @@ Svelte layout's settings sheet.
 ## Integration and polish
 
 The user accepted integration of Reader through Settings on 2026-11-28.
-These slices are merged into `feat/frontend-rework`; final acceptance continues
-on `chore/frontend-polish`. CI stays manual-only until that acceptance pass.
+These slices are merged into `feat/frontend-rework`; the final UI polish was
+completed on `chore/frontend-polish`. CI remains manual-only from the rework
+pause and must be restored before merging the integration branch into `main`.
+
+## Home polish acceptance
+
+Home accepted by the user on 2026-11-29. The polish pass consolidates appearance
+controls in Settings, matches the header/sidebar backgrounds, restores Qt's
+newest-first/shuffled subscription mix and manual refresh feedback, and adds
+automatic pagination with complete responsive rows. Terminal pages retain all
+remaining videos; failed pagination pauses for Retry. Continue Watching retains
+its 224×126 thumbnail at half-width instead of shrinking it prematurely.
+
+Validated with typecheck/build, unit checks and focused Home browser regressions,
+including refresh, pagination, error recovery, responsive rows and the half-width
+resume layout. This records the initial Home acceptance; the subsequent polish
+and integration status is recorded below.
+
+
+## Frontend completion and release review
+
+The user accepted the frontend rework on 2026-11-30 and requested merging polish
+into `feat/frontend-rework`, followed by a review PR to `main`. The completed
+polish covers all pages, shared controls, reader/Watch content motion, dictionary
+breakdowns and embedded tabs, YouTube captions, cached channel metadata, and
+three-column discovery with responsive pagination. Continue Watching is compact,
+shows remaining time, and hides for empty or completed latest history.
+
+Integration validation passed: typecheck, production build, formatting, 47 unit
+tests, 66 Rust tests (three environment-dependent tests ignored), two Electron
+security test files, and 93 browser checks across the full run and a corrected
+stale Explore/Home link-entry regression. Native Kiwi, persistence, schema
+migration, HTTP bridge and Watch smokes passed with temporary libraries. All four
+caption-helper tests passed using `.venv-youtube`. The production build retains
+a large-chunk advisory.
+
+Step 10 remains open for release gates: restore automatic CI triggers, validate
+current packaged builds on Linux/Windows/macOS, and finish the final integration
+review. Those checks were not replaced by the browser fixtures. No version bump,
+tag or release publication is part of the frontend integration PRs.

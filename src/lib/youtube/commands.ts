@@ -19,7 +19,7 @@ export type Subscription = {
   uploadsPlaylistId: string;
 };
 
-export type YouTubeSettings = { hasKey: boolean; saved: boolean };
+export type YouTubeSettings = { hasKey: boolean; saved: boolean; key: string | null };
 
 export function fetchMetadata(id: string) {
   return platform.invoke<{ title: string; channel: string }>("youtube:metadata", { id });
@@ -93,8 +93,13 @@ export function saveYouTubeProgress(
   return platform.invoke<null>("youtube:saveProgress", { id, title, channel, seconds, duration });
 }
 
-export function fetchTranscript(id: string, language = "ko") {
-  return platform.invoke<unknown>("youtube:fetchTranscript", { id, language });
+export type CaptionTrack = { id: string; language: string; label: string; generated: boolean };
+export type CaptionData = { language: string; cues: import("$lib/video/subtitles").SubtitleCue[] };
+export function captionTracks(id: string) {
+  return platform.invoke<{ tracks: CaptionTrack[] }>("youtube:captionTracks", { id });
+}
+export function fetchTranscript(id: string, language = "ko", generated?: boolean) {
+  return platform.invoke<CaptionData>("youtube:fetchTranscript", { id, language, generated });
 }
 
 export function readTranscript(id: string) {
@@ -111,4 +116,17 @@ export function saveYouTubeKey(key: string) {
 
 export function removeYouTubeKey() {
   return platform.invoke<null>("youtube:removeKey");
+}
+
+export function channelProfiles(ids: string[]) {
+  return platform.invoke<Record<string, string>>("youtube:channelProfiles", { ids });
+}
+
+export type VideoDisplayDetails = {
+  channelThumbnail?: string | null;
+  viewCount?: number | null;
+  publishedAt?: string | null;
+};
+export function fetchVideoDetails(ids: string[]) {
+  return platform.invoke<Record<string, VideoDisplayDetails>>("youtube:videoDetails", { ids });
 }

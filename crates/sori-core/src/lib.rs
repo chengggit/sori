@@ -280,7 +280,7 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
         })()),
         "dictionary:settings" => bridge::reply((|| {
             let (key, provider) = krdict::read_settings(&library()?.connection()?)?;
-            Ok(json!({ "provider": provider, "hasKey": key.is_some() }))
+            Ok(json!({ "provider": provider, "hasKey": key.is_some(), "key": key }))
         })()),
         "dictionary:saveKey" => bridge::reply((|| {
             let key = text(payload, "key")?;
@@ -337,6 +337,16 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let id = text(payload, "id")?;
             youtube::remove_subscription(&library()?.connection()?, &id)
         })()),
+        "youtube:videoDetails" => bridge::reply((|| {
+            let ids: Vec<String> = serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
+                .map_err(|_| "Provide video IDs.".to_string())?;
+            youtube::video_display_details(&ids)
+        })()),
+        "youtube:channelProfiles" => bridge::reply((|| {
+            let ids: Vec<String> = serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
+                .map_err(|_| "Provide channel IDs.".to_string())?;
+            youtube::channel_profiles(&ids)
+        })()),
         "youtube:subscriptions" => bridge::reply((|| {
             youtube::subscriptions(&library()?.connection()?)
         })()),
@@ -348,6 +358,9 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let duration = fraction(payload, "duration")?;
             library()?.save_youtube_progress(id, title, channel, seconds, duration)
         })()),
+        "youtube:captionTracks" => bridge::reply((|| {
+            youtube_transcript::tracks(&text(payload, "id")?)
+        })()),
         "youtube:fetchTranscript" => bridge::reply((|| {
             let id = text(payload, "id")?;
             let language = payload
@@ -355,7 +368,7 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
                 .and_then(Value::as_str)
                 .unwrap_or("ko")
                 .to_string();
-            youtube_transcript::fetch(&id, &language)
+            youtube_transcript::fetch(&id, &language, payload.get("generated").and_then(Value::as_bool))
         })()),
         "youtube:transcript" => bridge::reply((|| {
             let id = text(payload, "id")?;
@@ -369,6 +382,7 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
         "youtube:settings" => bridge::reply(Ok(json!({
             "hasKey": youtube::has_api_key(),
             "saved": youtube::has_saved_api_key(),
+            "key": youtube::saved_api_key(),
         }))),
         "youtube:saveKey" => bridge::reply((|| {
             let key = text(payload, "key")?;

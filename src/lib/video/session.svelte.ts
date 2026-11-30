@@ -18,6 +18,9 @@ import {
   type TextTranscript,
 } from "./commands";
 import {
+  captionTracks,
+  type CaptionTrack,
+  type CaptionData,
   fetchMetadata,
   fetchTranscript,
   readTranscript,
@@ -47,6 +50,10 @@ export class WatchSession {
   importing = $state(false);
   private pending = $state({ primary: false, secondary: false });
   private fetching = $state(false);
+  youtubeTracks = $state<CaptionTrack[]>([]);
+  captionsError = $state("");
+  private captionCache = new Map<string, CaptionData>();
+  private cachedCaption: CaptionData | null = null;
   get trackLoading() {
     return this.pending.primary || this.pending.secondary || this.fetching;
   }
@@ -65,11 +72,14 @@ export class WatchSession {
     return [
       { value: "off", label: "Off" },
       ...(this.youtubeId
-        ? [{ value: "youtube", label: "YouTube captions" }]
+        ? this.youtubeTracks.map((track) => ({ value: `youtube:${track.id}`, label: track.label }))
         : (this.probe?.tracks ?? []).map((track) => ({
             value: `index:${track.index}`,
             label: `${track.index} · ${track.label || track.language || "Subtitle"}`,
           }))),
+      ...(this.primary === "youtube:cached" || this.secondary === "youtube:cached"
+        ? [{ value: "youtube:cached", label: "Korean (saved)" }]
+        : []),
       ...(this.attached.length ? [{ value: "attached", label: this.attachedName }] : []),
     ];
   }
@@ -106,7 +116,17 @@ export class WatchSession {
         this.title = info.data.title || this.title;
         this.channel = info.data.channel || this.channel;
       });
-      if (captions.ok && captions.data) this.setYouTubeCues(captions.data);
+      if (captions.ok && captions.data) {
+        const cached = captions.data as CaptionData;
+        if (cached.cues?.length) {
+          this.cachedCaption = cached;
+          if (/^ko(?:-|$)/i.test(cached.language ?? "")) {
+            this.primary = "youtube:cached";
+            this.primaryCues = cached.cues;
+          }
+        }
+      }
+      void this.loadCaptionTracks(true);
     } else {
       const saved = await readVideo(this.videoId);
       if (!this.alive) return;
@@ -162,6 +182,38 @@ export class WatchSession {
       this[`${which}Cues`] = value === "off" ? [] : this.attached;
       return;
     }
+    if (this.youtubeId && value === "youtube:cached") {
+      this[`${which}Cues`] = this.cachedCaption?.cues ?? [];
+      return;
+    }
+    if (this.youtubeId && value.startsWith("youtube:")) {
+      const track = this.youtubeTracks.find((track) => `youtube:${track.id}` === value);
+      this[`${which}Cues`] = [];
+      if (!track) return;
+      this.pending[which] = true;
+      let data = this.captionCache.get(track.id);
+      if (!data) {
+        const reply = await fetchTranscript(this.youtubeId, track.language, track.generated);
+        if (!this.alive) return;
+        if (reply.ok && reply.data) {
+          data = reply.data;
+          this.captionCache.set(track.id, data);
+        } else if (request === this.requests[which])
+          this.trackError = reply.error || "Could not load captions.";
+      }
+      if (request !== this.requests[which] || !this.alive) return;
+      this.pending[which] = false;
+      this[`${which}Cues`] = data?.cues ?? [];
+      if (data && which === "primary") {
+        const cached = await platform.invoke("youtube:cacheTranscript", {
+          id: this.youtubeId,
+          input: data,
+        });
+        if (this.alive && request === this.requests[which] && !cached.ok)
+          this.trackError = cached.error;
+      }
+      return;
+    }
     if (!this.source || !value.startsWith("index:")) return;
     this.pending[which] = true;
     const reply = await videoTrack(this.source.id, Number(value.slice(6)));
@@ -199,31 +251,32 @@ export class WatchSession {
     this.attachedName = reply.data.name;
     await this.selectTrack("primary", "attached");
   }
-  private setYouTubeCues(data: unknown) {
-    const cues = (data as { cues?: SubtitleCue[] })?.cues;
-    if (Array.isArray(cues)) {
-      this.primaryCues = cues;
-      this.primary = cues.length ? "youtube" : "off";
-    }
-  }
-  async fetchCaptions() {
-    if (this.trackLoading) return;
+  async loadCaptionTracks(defaultKorean = false) {
+    if (this.fetching) return;
+    const primaryRequest = this.requests.primary;
     this.fetching = true;
-    this.trackError = "";
-    const reply = await fetchTranscript(this.youtubeId);
+    this.captionsError = "";
+    const reply = await captionTracks(this.youtubeId);
     if (!this.alive) return;
     this.fetching = false;
-    if (!reply.ok) this.trackError = reply.error;
-    else {
-      this.setYouTubeCues(reply.data);
-      if (this.primaryCues.length) {
-        const cached = await platform.invoke("youtube:cacheTranscript", {
-          id: this.youtubeId,
-          data: reply.data,
-        });
-        if (this.alive && !cached.ok) this.trackError = cached.error;
-      }
-      if (!this.primaryCues.length) this.trackError = "No timed captions found.";
+    if (!reply.ok || !reply.data) {
+      this.captionsError = reply.error || "Could not list available captions.";
+      return;
+    }
+    this.youtubeTracks = reply.data.tracks ?? [];
+    if (!this.youtubeTracks.length) this.captionsError = "No captions are available for this video.";
+    const korean =
+      this.youtubeTracks.find((t) => /^ko(?:-|$)/i.test(t.language) && !t.generated) ??
+      this.youtubeTracks.find((t) => /^ko(?:-|$)/i.test(t.language));
+    if (
+      defaultKorean &&
+      korean &&
+      (this.primary === "off" || this.primary === "youtube:cached") &&
+      primaryRequest === this.requests.primary
+    ) {
+      if (this.cachedCaption?.language === korean.language)
+        this.captionCache.set(korean.id, this.cachedCaption);
+      await this.selectTrack("primary", `youtube:${korean.id}`);
     }
   }
   async attachText() {

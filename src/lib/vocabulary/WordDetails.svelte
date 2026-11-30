@@ -12,14 +12,10 @@
     entry,
     width = $bindable(500),
     onClose,
-    onEdit,
-    onRemove,
   }: {
     entry: VocabularyEntry;
     width?: number;
     onClose: () => void;
-    onEdit: () => void;
-    onRemove: () => void;
   } = $props();
   let maximum = $state(900);
   let minimum = $derived(Math.min(320, maximum));
@@ -146,16 +142,6 @@
     </section>
     {#if error}<p class="text-sm text-destructive" role="alert">{error}</p>{/if}
   </div>
-  <footer>
-    <Button variant="outline" size="sm" onclick={onEdit}>Edit</Button><Button
-      variant="ghost"
-      size="sm"
-      class="text-destructive"
-      onclick={onRemove}
-    >
-      Remove
-    </Button>
-  </footer>
 </aside>
 
 <style>
@@ -258,13 +244,6 @@
     padding: 3px 8px;
     border-radius: 999px;
     font-size: 12px;
-  }
-  footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    padding: 12px 24px;
-    border-top: 1px solid var(--border);
   }
   .resize {
     position: absolute;

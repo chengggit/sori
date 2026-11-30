@@ -31,6 +31,10 @@ async function seed(page: Page, hasKey = true, channels = true) {
           (window as any).exploreCalls.push({ command, payload });
           let data: any = null;
           if (command === "youtube:settings") data = { hasKey, saved: hasKey };
+          if (command === "youtube:channelProfiles")
+            data = Object.fromEntries(
+              payload.ids.map((id: string) => [id, `https://yt3.ggpht.com/${id}`]),
+            );
           if (command === "youtube:subscriptions") data = subscriptions.map((item) => ({ ...item }));
           if (command === "youtube:search") {
             if (payload.query === "slow") await delay(450);
@@ -64,13 +68,6 @@ async function seed(page: Page, hasKey = true, channels = true) {
                   nextPage: payload.query === "empty" ? "" : "page-2",
                 };
           }
-          if (command === "youtube:feed")
-            data = {
-              videos: payload.tokens?.UCtwo
-                ? [videos[0], { id: "feedvideo01", title: "Older upload", channel: "KBS 다큐" }]
-                : videos,
-              nextPageTokens: payload.tokens?.UCtwo ? {} : { UCtwo: "feed-page-2" },
-            };
           if (command === "youtube:addSubscription") {
             if ((window as any).failAdd) {
               (window as any).failAdd = false;
@@ -114,6 +111,12 @@ async function seed(page: Page, hasKey = true, channels = true) {
     },
     { hasKey, channels },
   );
+  await page.route("https://yt3.ggpht.com/**", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#729a47"/></svg>',
+    }),
+  );
   await page.route("https://i.ytimg.com/**", (route) =>
     route.fulfill({
       contentType: "image/svg+xml",
@@ -125,7 +128,7 @@ async function seed(page: Page, hasKey = true, channels = true) {
   );
   await page.setViewportSize({ width: 1908, height: 1030 });
   await page.goto("/#/explore");
-  await expect(page.getByRole("button", { name: "Paste video link", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Subscriptions/ })).toBeVisible();
 }
 async function search(page: Page, query: string) {
   const input = page.getByRole("textbox", { name: "Search YouTube", exact: true });
@@ -137,6 +140,7 @@ test("Qt topics, shared cards, Watch links and return context", async ({ page })
   await seed(page);
   await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.locator(".video-card")).toHaveCount(16);
+  await expect(page.getByRole("button", { name: "Refresh videos", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "History", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -180,7 +184,7 @@ test("new searches discard stale responses, and errors and empty results stay di
   await expect(page.locator(".video-card")).toHaveCount(16);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await search(page, "empty");
-  await expect(page.getByRole("status")).toHaveText("No videos found.");
+  await expect(page.getByRole("status").filter({ hasText: "No videos found." })).toBeVisible();
   await expect(page.locator(".video-card")).toHaveCount(0);
 });
 
@@ -194,7 +198,10 @@ test("pagination appends unique videos, retains failures for retry and stops rep
     (window as any).failNextMore = true;
     (window as any).firstCard = document.querySelector(".video-card");
   });
-  await page.getByRole("button", { name: "Load more", exact: true }).click();
+  // Avoid scrolling into the automatic loader before exercising the explicit action.
+  await page
+    .getByRole("button", { name: "Load more", exact: true })
+    .evaluate((button) => (button as HTMLButtonElement).click());
   await expect(page.getByRole("alert")).toContainText("Could not load the next page");
   await expect(page.locator(".video-card")).toHaveCount(16);
   await page.getByRole("button", { name: "Retry", exact: true }).click();
@@ -205,13 +212,22 @@ test("pagination appends unique videos, retains failures for retry and stops rep
   ).toBe(true);
 });
 
-test("subscriptions add/remove failures retain entries, update the feed, and use per-channel pagination", async ({
+test("subscriptions use profile pictures, omit IDs and retain entries on add/remove failures", async ({
   page,
 }) => {
   await seed(page);
   await page.getByRole("button", { name: /^Subscriptions/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Korean Culture Podcast");
+  await expect(dialog.getByText("UCone", { exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "View feed", exact: true })).toHaveCount(0);
+  const image = dialog.locator(".channel-avatar img").first();
+  await expect(image).toBeVisible();
+  await expect
+    .poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(dialog.locator(".channel-avatar").first()).toHaveCSS("border-radius", "50%");
+  await expect(page.locator('[data-slot="sheet-overlay"]')).toHaveCSS("backdrop-filter", "none");
   await page.evaluate(() => {
     (window as any).failAdd = true;
   });
@@ -229,44 +245,24 @@ test("subscriptions add/remove failures retain entries, update the feed, and use
   await expect(dialog.getByText("New channel", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Remove New channel", exact: true }).click();
   await expect(dialog.getByText("New channel", { exact: true })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "View feed", exact: true }).click();
-  await expect(page.locator(".video-card")).toHaveCount(16);
-  await page.getByRole("button", { name: "Load more", exact: true }).click();
-  await expect(page.locator(".video-card")).toHaveCount(17);
-  expect(
-    await page.evaluate(
-      () =>
-        (window as any).exploreCalls.filter((c: any) => c.command === "youtube:feed").at(-1).payload,
-    ),
-  ).toEqual({ tokens: { UCtwo: "feed-page-2" } });
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
 });
 
-test("empty subscriptions offer a real action and missing keys still allow pasted playback", async ({
-  page,
-}) => {
+test("empty subscriptions remain manageable", async ({ page }) => {
   await seed(page, true, false);
-  await page.getByRole("button", { name: "Your feed", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Subscribe to channels");
-  await page.getByRole("button", { name: "Add a channel", exact: true }).click();
+  await page.getByRole("button", { name: /^Subscriptions/ }).click();
   await expect(page.getByRole("dialog")).toContainText("No subscriptions yet.");
 });
 
-test("no key keeps topics disabled and the link dialog validates input without needing an API key", async ({
-  page,
-}) => {
+test("no key keeps topics disabled and subscriptions explain the requirement", async ({ page }) => {
   await seed(page, false);
   await expect(page.getByRole("status")).toContainText("Add a YouTube API key");
   await expect(page.getByRole("button", { name: "History", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "Paste video link", exact: true }).click();
-  const input = page.getByRole("textbox", { name: "YouTube link", exact: true });
-  await expect(input).toBeFocused();
-  await input.fill("not a video");
-  await input.press("Enter");
-  await expect(page.getByRole("alert")).toHaveText("Paste a valid YouTube video link.");
-  await input.fill("https://youtu.be/abcdefgh000");
-  await input.press("Enter");
-  await expect(page).toHaveURL(/#\/watch\?v=abcdefgh000&from=explore$/);
-  await expect(page.getByTestId("youtube-player")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Paste video link", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Subscriptions/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("Adding a channel requires a YouTube API key");
+  await expect(page.getByRole("button", { name: "Add channel", exact: true })).toBeDisabled();
 });
 
 test("Explore visual baselines fit light, dark, narrow and zoomed layouts", async ({ page }) => {

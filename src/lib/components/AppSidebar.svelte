@@ -1,12 +1,8 @@
 <script lang="ts">
-  import { Bookmark, Compass, History, House, Library, Settings, SunMoon } from "@lucide/svelte";
+  import { Bookmark, Compass, History, House, Library, Settings } from "@lucide/svelte";
   import * as Sidebar from "$lib/components/ui/sidebar";
 
-  let {
-    page,
-    openSettings,
-    openAppearance,
-  }: { page: string; openSettings: () => void; openAppearance: () => void } = $props();
+  let { page, openSettings }: { page: string; openSettings: () => void } = $props();
   const sidebar = Sidebar.useSidebar();
   const links = [
     { label: "Home", icon: House, href: "#/home" },
@@ -86,19 +82,6 @@
         >
           <Settings />
           <span class="group-data-[collapsible=icon]:hidden">Settings</span>
-        </Sidebar.MenuButton>
-      </Sidebar.MenuItem>
-      <Sidebar.MenuItem>
-        <Sidebar.MenuButton
-          aria-label="Appearance"
-          tooltipContent="Appearance"
-          onclick={() => {
-            sidebar.setOpenMobile(false);
-            openAppearance();
-          }}
-          class="h-[34px] rounded-xl px-3 text-[13px]"
-        >
-          <SunMoon /><span class="group-data-[collapsible=icon]:hidden">Appearance</span>
         </Sidebar.MenuButton>
       </Sidebar.MenuItem>
     </Sidebar.Menu>

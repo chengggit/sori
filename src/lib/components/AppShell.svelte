@@ -1,27 +1,21 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import AppSidebar from "./AppSidebar.svelte";
   import SettingsDialog from "$lib/settings/SettingsDialog.svelte";
   import * as Sidebar from "$lib/components/ui/sidebar";
-  import * as Sheet from "$lib/components/ui/sheet";
-  import { appearanceOptions, clampPageScale, type Appearance } from "$lib/appearance";
+  import { clampPageScale } from "$lib/appearance";
+  import { pdfViewActive } from "$lib/reader/pdf-view";
 
   let {
     page,
-    appearance,
-    dark,
     pageScale,
-    onAppearance,
     onScale,
     titleOverride,
     children,
     header,
   }: {
     page: string;
-    appearance: Appearance;
-    dark: boolean;
     pageScale: number;
-    onAppearance: (value: Appearance) => void;
     onScale: (value: number) => void;
     titleOverride?: string;
     children?: Snippet;
@@ -29,7 +23,6 @@
   } = $props();
 
   let open = $state(localStorage.getItem("sori-sidebar-collapsed") !== "true");
-  let appearanceOpen = $state(false);
   let settingsOpen = $state(false);
   const titles: Record<string, string> = {
     home: "Home",
@@ -43,6 +36,7 @@
   $effect(() => localStorage.setItem("sori-sidebar-collapsed", String(!open)));
 
   function onZoomKey(event: KeyboardEvent) {
+    if ($pdfViewActive) return;
     if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey || event.isComposing)
       return;
     const direction = ["Equal", "NumpadAdd"].includes(event.code)
@@ -54,9 +48,11 @@
     event.preventDefault();
     onScale(direction ? clampPageScale(Math.round((pageScale + direction * 0.1) * 10) / 10) : 1);
   }
+  onMount(() => {
+    window.addEventListener("keydown", onZoomKey, true);
+    return () => window.removeEventListener("keydown", onZoomKey, true);
+  });
 </script>
-
-<svelte:window onkeydown={onZoomKey} />
 
 <Sidebar.Provider
   bind:open
@@ -68,16 +64,14 @@
     openSettings={() => {
       if (page !== "settings") settingsOpen = true;
     }}
-    openAppearance={() => (appearanceOpen = true)}
   />
   <main data-testid="page-content" class="min-w-0 flex-1 overflow-auto">
-    <header
-      class:hidden={page === "watch"}
-      class="sticky top-0 z-10 border-b border-border bg-background"
-    >
+    <header class:hidden={page === "watch"} class="sticky top-0 z-10 border-b border-border bg-sidebar">
       <div
         class="mx-auto flex h-14 items-center gap-2 px-4 sm:px-8"
-        class:home-width={["home", "library", "explore", "history", "vocabulary"].includes(page)}
+        class:home-width={["home", "library", "explore", "history", "vocabulary", "reader"].includes(
+          page,
+        )}
         class:max-w-6xl={![
           "home",
           "library",
@@ -121,49 +115,6 @@
 </Sidebar.Provider>
 
 <SettingsDialog bind:open={settingsOpen} />
-
-<Sheet.Root bind:open={appearanceOpen}>
-  <Sheet.Content>
-    <Sheet.Header>
-      <Sheet.Title>Appearance</Sheet.Title>
-      <Sheet.Description>Choose a theme and adjust the size of the app.</Sheet.Description>
-    </Sheet.Header>
-    <div class="space-y-6 px-4 pb-4">
-      <fieldset class="space-y-3">
-        <legend class="font-medium">Theme</legend>
-        <div class="flex gap-2">
-          {#each appearanceOptions as option (option.value)}
-            <button
-              type="button"
-              data-testid={`theme-${option.value}`}
-              aria-pressed={appearance === option.value}
-              class="rounded-lg border border-border px-3 py-2 hover:bg-neutral-hover aria-pressed:bg-accent-soft"
-              onclick={() => onAppearance(option.value)}
-            >
-              {option.label}
-            </button>
-          {/each}
-        </div>
-        <p data-testid="theme-state" class="text-sm text-muted-foreground">{dark ? "Dark" : "Light"}</p>
-      </fieldset>
-      <label class="flex flex-col gap-3 text-sm">
-        <span>App zoom · {Math.round(pageScale * 100)}%</span>
-        <input
-          type="range"
-          min="0.5"
-          max="1.5"
-          step="0.1"
-          value={pageScale}
-          aria-label="App zoom"
-          oninput={(event) => onScale(clampPageScale(Number(event.currentTarget.value)))}
-        />
-      </label>
-      <p class="text-xs text-muted-foreground">
-        Ctrl/Cmd + Shift + Plus or Minus to zoom. Ctrl/Cmd + Shift + 0 to reset.
-      </p>
-    </div>
-  </Sheet.Content>
-</Sheet.Root>
 
 <style>
   .watch-workspace {

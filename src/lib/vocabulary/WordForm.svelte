@@ -66,7 +66,7 @@
       required={mode === "panel"}
       maxlength={100}
       lang="ko"
-      class="rounded-xl bg-background font-[family-name:var(--font-korean)]"
+      class={`rounded-xl font-[family-name:var(--font-korean)] ${mode === "edit" ? "bg-card dark:bg-card" : "bg-background"}`}
     />
   </label>
   <label class="grid gap-2 text-sm">
@@ -77,7 +77,8 @@
       maxlength={8000}
       rows="3"
       placeholder="Add a meaning (optional)"
-      class="resize-y rounded-xl border border-input bg-background p-3 text-sm"></textarea>
+      class={`resize-y rounded-xl border border-input p-3 text-sm ${mode === "edit" ? "bg-card" : "bg-background"}`}
+    ></textarea>
   </label>
   <label class="grid gap-2 text-sm">
     Tags<Input
@@ -86,7 +87,7 @@
       disabled={saving}
       maxlength={1100}
       placeholder="e.g. reading, verbs, science"
-      class="rounded-xl bg-background"
+      class={`rounded-xl ${mode === "edit" ? "bg-card dark:bg-card" : "bg-background"}`}
     />{#if mode === "panel"}<span class="text-xs text-muted-foreground">
         Separate tags with commas.
       </span>{/if}
@@ -98,7 +99,8 @@
       disabled={saving}
       maxlength={4000}
       rows="2"
-      class="w-full rounded-xl border border-input bg-background p-3 text-sm"></textarea>
+      class={`w-full rounded-xl border border-input p-3 text-sm ${mode === "edit" ? "bg-card" : "bg-background"}`}
+    ></textarea>
   {/snippet}
   {#if mode === "edit"}
     <label class="grid gap-2 text-sm">Note{@render noteField()}</label>
@@ -120,7 +122,15 @@
       >
         Remove saved word
       </Button>{/if}
-    <Button type="button" variant="outline" disabled={saving} onclick={onClose}>Cancel</Button>
+    <Button
+      class={mode === "edit" ? "bg-card dark:bg-card" : undefined}
+      type="button"
+      variant="outline"
+      disabled={saving}
+      onclick={onClose}
+    >
+      Cancel
+    </Button>
     <Button
       data-testid={mode === "edit" ? "save-vocabulary" : undefined}
       type="submit"

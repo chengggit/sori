@@ -126,7 +126,7 @@
       <Search class="pointer-events-none absolute left-3 top-3 text-muted-foreground" size={15} />
       <Input
         bind:ref={searchField}
-        class="h-[38px] pl-9 text-[13px]"
+        class="h-[38px] bg-card pl-9 text-[13px]"
         placeholder="Search your library"
         aria-label="Search your library"
         bind:value={query}
@@ -258,7 +258,7 @@
         <span>Text</span>
         <textarea
           aria-label="Text"
-          class="min-h-16 flex-1 resize-none rounded-xl border border-input bg-transparent p-3 font-[family-name:var(--font-korean)] text-[15px] font-normal outline-none placeholder:text-muted-foreground"
+          class="min-h-16 flex-1 resize-none rounded-xl border border-input bg-transparent p-3 font-[family-name:var(--font-mixed)] text-[15px] font-normal outline-none placeholder:text-muted-foreground"
           placeholder="Paste or type Korean text"
           bind:value={draftText}
           disabled={library.busy}></textarea>
@@ -279,7 +279,7 @@
         <Button
           type="submit"
           variant="ghost"
-          class="h-[38px] bg-accent-soft px-4 text-[13px] text-dashboard-accent hover:bg-accent-soft disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-100"
+          class="h-[38px] px-4 text-[13px]"
           disabled={library.busy || !draftText.trim() || (!!editing && !draftTitle.trim())}
           data-testid="save-document"
         >
