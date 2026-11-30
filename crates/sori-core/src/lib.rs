@@ -37,6 +37,8 @@ use crate::library_service::LibraryService;
 
 static ANALYZER: OnceLock<Mutex<nlp::KoreanAnalyzer>> = OnceLock::new();
 static LIBRARY: OnceLock<Mutex<LibraryService>> = OnceLock::new();
+// Serialize thumbnail writers without blocking library reads or mutations.
+static THUMBNAIL_JOB: Mutex<()> = Mutex::new(());
 
 /// Initialize native resources once. Safe to call again after success.
 pub fn init(resources: PathBuf) -> Result<(), String> {
@@ -167,7 +169,15 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
         })()),
         "video:thumbnail" => bridge::reply((|| {
             let id = number(payload, "id")?;
-            library()?.prepare_video_thumbnail(id)
+            let database = library()?
+                .database
+                .clone()
+                .ok_or("Could not open the library database.")?;
+            let _job = THUMBNAIL_JOB
+                .lock()
+                .map_err(|_| "Thumbnail job lock is poisoned.")?;
+            library_jobs::video_thumbnail(&database, id)?;
+            library()?.refresh_video_metadata(id)
         })()),
         "video:read" => bridge::reply((|| {
             let id = number(payload, "id")?;
