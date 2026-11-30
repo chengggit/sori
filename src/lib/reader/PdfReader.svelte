@@ -8,12 +8,13 @@
     TextLayer,
     type PDFDocumentProxy,
     type RenderTask,
+    type PDFPageProxy,
   } from "pdfjs-dist";
   import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
   import "pdfjs-dist/web/pdf_viewer.css";
   import { pdfViewActive } from "./pdf-view";
-  import { tokenizeText } from "$lib/nlp/tokenization";
-  import { wordRanges, type WordRange } from "./tokens";
+  import { pdfWordRanges } from "./pdf-text";
+  import type { WordRange } from "./tokens";
   GlobalWorkerOptions.workerSrc = workerSrc;
   let {
     documentId,
@@ -47,8 +48,20 @@
   let workspace: HTMLDivElement;
   let generation = 0,
     disposed = false,
-    rendering = false;
-  let renderTask: RenderTask | undefined;
+    layingOut = false;
+  type PageSlot = {
+    number: number;
+    host: HTMLDivElement;
+    version: number;
+    rendered: boolean;
+    task?: RenderTask;
+    layer?: TextLayer;
+    page?: PDFPageProxy;
+  };
+  let slots: PageSlot[] = [];
+  let wanted = new Set<number>();
+  let workerGeneration = 0;
+  const sizes = new Map<number, { width: number; height: number }>();
   let resizeTimer: ReturnType<typeof setTimeout>;
   let saveTimer: ReturnType<typeof setTimeout>;
   let lastPosition = 0;
@@ -98,7 +111,7 @@
       save();
       disposed = true;
       generation++;
-      renderTask?.cancel();
+      slots.forEach(releasePage);
       observer.disconnect();
       workspace.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onZoomKey, true);
@@ -108,179 +121,255 @@
       void task.destroy();
     };
   });
+  function releasePage(slot: PageSlot) {
+    slot.version++;
+    slot.rendered = false;
+    slot.task?.cancel();
+    slot.layer?.cancel();
+    slot.task = undefined;
+    slot.layer = undefined;
+    for (const canvas of slot.host.querySelectorAll("canvas")) canvas.width = canvas.height = 0;
+    slot.host.replaceChildren();
+    slot.page?.cleanup();
+  }
+  function dimensions(base: { width: number; height: number }) {
+    const availableWidth = Math.max(100, container.clientWidth - 48);
+    const scale =
+      (mode === "book"
+        ? Math.min(
+            availableWidth / base.width,
+            Math.max(100, container.clientHeight - 48) / base.height,
+          )
+        : Math.min(920, availableWidth) / base.width) * zoom;
+    return { scale, width: base.width * scale, height: base.height * scale };
+  }
   async function renderPages() {
     if (!pdf || !container || disposed) return;
     const token = ++generation;
-    renderTask?.cancel();
-    rendering = true;
+    slots.forEach(releasePage);
+    slots = [];
+    wanted.clear();
+    layingOut = true;
     loading = true;
     error = "";
     container.replaceChildren();
     const anchor = currentPage;
     try {
+      const page = await pdf.getPage(anchor);
+      if (disposed || token !== generation) return;
+      const base = page.getViewport({ scale: 1 });
+      sizes.set(anchor, { width: base.width, height: base.height });
       const numbers = mode === "book" ? [anchor] : Array.from({ length: pageCount }, (_, i) => i + 1);
       for (const number of numbers) {
-        const page = await pdf.getPage(number);
-        if (disposed || token !== generation) return;
-        const base = page.getViewport({ scale: 1 });
-        const availableWidth = Math.max(100, container.clientWidth - 48);
-        const scale =
-          mode === "book"
-            ? Math.min(
-                availableWidth / base.width,
-                Math.max(100, container.clientHeight - 48) / base.height,
-              ) * zoom
-            : (Math.min(920, availableWidth) / base.width) * zoom;
-        const viewport = page.getViewport({ scale });
+        const size = dimensions(sizes.get(number) ?? base);
         const host = document.createElement("div");
         host.dataset.page = String(number);
-        host.style.cssText = `position:relative;flex-shrink:0;background:white;width:${viewport.width}px;height:${viewport.height}px;`;
+        host.style.cssText = `position:relative;flex-shrink:0;background:white;width:${size.width}px;height:${size.height}px;`;
         container.append(host);
-        const canvas = document.createElement("canvas");
-        const ratio = window.devicePixelRatio || 1;
-        canvas.width = Math.ceil(viewport.width * ratio);
-        canvas.height = Math.ceil(viewport.height * ratio);
-        canvas.style.cssText = `display:block;width:${viewport.width}px;height:${viewport.height}px`;
-        host.append(canvas);
-        renderTask = page.render({ canvas, viewport, transform: [ratio, 0, 0, ratio, 0, 0] });
-        await renderTask.promise;
-        if (disposed || token !== generation) return;
-        const layer = document.createElement("div");
-        layer.className = "textLayer";
-        // The standalone TextLayer needs the scale normally supplied by PDFViewer.
-        layer.style.setProperty("--total-scale-factor", String(viewport.scale));
-        host.append(layer);
-        const content = await page.getTextContent();
-        if (disposed || token !== generation) return;
-        const textLayer = new TextLayer({ textContentSource: content, container: layer, viewport });
-        await textLayer.render();
-        if (disposed || token !== generation) return;
-        const clickable = new Map<HTMLElement, WordRange[]>();
-        const pageText = textLayer.textDivs.map((span) => span.textContent ?? "").join("\n");
-        // Match the Qt reader's Korean ranges, including attached numeric prefixes.
-        void tokenizeText(pageText)
-          .then((tokens) => {
-            if (disposed || token !== generation) return;
-            const ranges = wordRanges(pageText, tokens);
-            let offset = 0;
-            for (const span of textLayer.textDivs) {
-              const end = offset + (span.textContent?.length ?? 0);
-              clickable.set(
-                span,
-                ranges
-                  .filter((range) => range.start >= offset && range.end <= end)
-                  .map((range) => ({ start: range.start - offset, end: range.end - offset })),
-              );
-              offset = end + 1;
-            }
-          })
-          .catch((cause) => {
-            if (!disposed && token === generation) error = String(cause);
-          });
-        function wordAt(event: MouseEvent) {
-          const target = event.target;
-          const caret = document.caretPositionFromPoint(event.clientX, event.clientY);
-          if (
-            !(target instanceof HTMLElement) ||
-            !caret ||
-            caret.offsetNode.nodeType !== Node.TEXT_NODE ||
-            !target.contains(caret.offsetNode)
-          )
-            return;
-          for (const word of clickable.get(target) ?? []) {
-            // At a word boundary the caret can point to the end of the preceding word.
-            if (caret.offset < word.start || caret.offset > word.end) continue;
-            const range = document.createRange();
-            range.setStart(caret.offsetNode, word.start);
-            range.setEnd(caret.offsetNode, word.end);
-            const rect = range.getBoundingClientRect();
-            if (
-              event.clientX >= rect.left &&
-              event.clientX <= rect.right &&
-              event.clientY >= rect.top &&
-              event.clientY <= rect.bottom
-            )
-              return {
-                rect,
-                text: range.toString(),
-                span: textLayer.textDivs.indexOf(target),
-                start: word.start,
-                end: word.end,
-              };
-          }
-        }
-        const underline = document.createElement("div");
-        underline.className = "pdf-word-hover";
-        underline.hidden = true;
-        host.append(underline);
-        function drawUnderline(line: HTMLElement, rect: DOMRect) {
-          const bounds = host.getBoundingClientRect();
-          const scaleX = bounds.width / host.offsetWidth;
-          const scaleY = bounds.height / host.offsetHeight;
-          line.style.left = `${(rect.left - bounds.left) / scaleX}px`;
-          line.style.top = `${(rect.bottom - bounds.top) / scaleY}px`;
-          line.style.width = `${rect.width / scaleX}px`;
-          // Use the displayed text height, not a fixed border that overwhelms fit-to-page text.
-          line.style.setProperty("--dot-size", `${Math.max(0.75, (rect.height / scaleY) * 0.12)}px`);
-          line.hidden = false;
-        }
-        const selectedLine = document.createElement("div");
-        selectedLine.className = "pdf-word-hover pdf-word-selected";
-        selectedLine.hidden = true;
-        host.append(selectedLine);
-        if (selectionActive && selectedRange?.page === number) {
-          const node = textLayer.textDivs[selectedRange.span]?.firstChild;
-          if (node && selectedRange.end <= (node.textContent?.length ?? 0)) {
-            const range = document.createRange();
-            range.setStart(node, selectedRange.start);
-            range.setEnd(node, selectedRange.end);
-            drawUnderline(selectedLine, range.getBoundingClientRect());
-          }
-        }
-        layer.addEventListener("pointermove", (event) => {
-          const hit = wordAt(event);
-          layer.style.cursor = hit ? "pointer" : "text";
-          if (!hit) {
-            underline.hidden = true;
-            return;
-          }
-          drawUnderline(underline, hit.rect);
-        });
-        layer.addEventListener("pointerleave", () => (underline.hidden = true));
-        layer.addEventListener("click", (event) => {
-          const target = event.target as HTMLElement;
-          if (target === layer) {
-            if (mode === "book") {
-              const bounds = host.getBoundingClientRect();
-              const edge = Math.min(56, bounds.width * 0.08);
-              if (event.clientX <= bounds.left + edge) goTo(currentPage - 1);
-              else if (event.clientX >= bounds.right - edge) goTo(currentPage + 1);
-            }
-            return;
-          }
-          const hit = wordAt(event);
-          if (hit) {
-            container
-              .querySelectorAll<HTMLElement>(".pdf-word-selected")
-              .forEach((line) => (line.hidden = true));
-            selectedRange = { page: number, span: hit.span, start: hit.start, end: hit.end };
-            drawUnderline(selectedLine, hit.rect);
-            onWord(hit.text);
-          }
-        });
+        slots.push({ number, host, version: 0, rendered: false });
       }
-      if (mode === "scroll") {
-        const host = container.querySelector<HTMLElement>(`[data-page="${anchor}"]`);
-        if (host) container.scrollTop = host.offsetTop - 18;
-      } else container.scrollTop = 0;
+      const host = slots.find((slot) => slot.number === anchor)?.host;
+      container.scrollTop = mode === "scroll" && host ? host.offsetTop - 18 : 0;
     } catch (cause) {
       if (!disposed && token === generation) error = String(cause);
     } finally {
       if (!disposed && token === generation) {
-        rendering = false;
-        loading = false;
+        layingOut = false;
+        renderNearby();
       }
     }
+  }
+  function renderNearby() {
+    if (disposed || layingOut) return;
+    const bounds = container.getBoundingClientRect();
+    const margin = container.clientHeight;
+    wanted = new Set(
+      slots
+        .filter(({ host }) => {
+          const rect = host.getBoundingClientRect();
+          return rect.bottom >= bounds.top - margin && rect.top <= bounds.bottom + margin;
+        })
+        .map((slot) => slot.number),
+    );
+    for (const slot of slots) if (!wanted.has(slot.number) && slot.rendered) releasePage(slot);
+    if (workerGeneration === generation) return;
+    const token = generation;
+    workerGeneration = token;
+    void (async () => {
+      try {
+        while (!disposed && token === generation) {
+          const slot = slots.find((slot) => wanted.has(slot.number) && !slot.rendered);
+          if (!slot) break;
+          slot.rendered = true;
+          const version = ++slot.version;
+          const isCurrent = () => !disposed && token === generation && slot.version === version;
+          try {
+            await renderPage(slot, isCurrent);
+            if (isCurrent()) renderNearby();
+          } catch (cause) {
+            if (isCurrent()) error = String(cause);
+          } finally {
+            if (!isCurrent()) slot.page?.cleanup();
+          }
+        }
+      } finally {
+        if (token === generation) {
+          workerGeneration = 0;
+          loading = false;
+        }
+      }
+    })();
+  }
+  async function renderPage(slot: PageSlot, isCurrent: () => boolean) {
+    const { number, host } = slot;
+    const page = await pdf!.getPage(number);
+    if (!isCurrent()) {
+      page.cleanup();
+      return;
+    }
+    slot.page = page;
+    const base = page.getViewport({ scale: 1 });
+    sizes.set(number, { width: base.width, height: base.height });
+    const size = dimensions(base);
+    // Replace estimated geometry with the actual page size without moving the reading anchor.
+    const anchor = slots.find((entry) => entry.number === currentPage)?.host;
+    const before = anchor?.offsetTop ?? 0;
+    host.style.width = `${size.width}px`;
+    host.style.height = `${size.height}px`;
+    if (mode === "scroll" && anchor) container.scrollTop += anchor.offsetTop - before;
+    const viewport = page.getViewport({ scale: size.scale });
+    const canvas = document.createElement("canvas");
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.ceil(viewport.width * ratio);
+    canvas.height = Math.ceil(viewport.height * ratio);
+    canvas.style.cssText = `display:block;width:${viewport.width}px;height:${viewport.height}px`;
+    host.append(canvas);
+    slot.task = page.render({ canvas, viewport, transform: [ratio, 0, 0, ratio, 0, 0] });
+    await slot.task.promise;
+    if (!isCurrent()) return;
+    const layer = document.createElement("div");
+    layer.className = "textLayer";
+    // The standalone TextLayer needs the scale normally supplied by PDFViewer.
+    layer.style.setProperty("--total-scale-factor", String(viewport.scale));
+    host.append(layer);
+    const content = await page.getTextContent();
+    if (!isCurrent()) return;
+    const textLayer = new TextLayer({ textContentSource: content, container: layer, viewport });
+    slot.layer = textLayer;
+    await textLayer.render();
+    if (!isCurrent()) return;
+    const clickable = new Map<HTMLElement, WordRange[]>();
+    const pageText = textLayer.textDivs.map((span) => span.textContent ?? "").join("\n");
+    // Match the Qt reader's Korean ranges, including attached numeric prefixes.
+    void pdfWordRanges(pageText, isCurrent)
+      .then((ranges) => {
+        if (!isCurrent()) return;
+        let offset = 0;
+        for (const span of textLayer.textDivs) {
+          const end = offset + (span.textContent?.length ?? 0);
+          clickable.set(
+            span,
+            ranges
+              .filter((range) => range.start >= offset && range.end <= end)
+              .map((range) => ({ start: range.start - offset, end: range.end - offset })),
+          );
+          offset = end + 1;
+        }
+      })
+      .catch((cause) => {
+        if (isCurrent()) error = String(cause);
+      });
+    function wordAt(event: MouseEvent) {
+      const target = event.target;
+      const caret = document.caretPositionFromPoint(event.clientX, event.clientY);
+      if (
+        !(target instanceof HTMLElement) ||
+        !caret ||
+        caret.offsetNode.nodeType !== Node.TEXT_NODE ||
+        !target.contains(caret.offsetNode)
+      )
+        return;
+      for (const word of clickable.get(target) ?? []) {
+        // At a word boundary the caret can point to the end of the preceding word.
+        if (caret.offset < word.start || caret.offset > word.end) continue;
+        const range = document.createRange();
+        range.setStart(caret.offsetNode, word.start);
+        range.setEnd(caret.offsetNode, word.end);
+        const rect = range.getBoundingClientRect();
+        if (
+          event.clientX >= rect.left &&
+          event.clientX <= rect.right &&
+          event.clientY >= rect.top &&
+          event.clientY <= rect.bottom
+        )
+          return {
+            rect,
+            text: range.toString(),
+            span: textLayer.textDivs.indexOf(target),
+            start: word.start,
+            end: word.end,
+          };
+      }
+    }
+    const underline = document.createElement("div");
+    underline.className = "pdf-word-hover";
+    underline.hidden = true;
+    host.append(underline);
+    function drawUnderline(line: HTMLElement, rect: DOMRect) {
+      const bounds = host.getBoundingClientRect();
+      const scaleX = bounds.width / host.offsetWidth;
+      const scaleY = bounds.height / host.offsetHeight;
+      line.style.left = `${(rect.left - bounds.left) / scaleX}px`;
+      line.style.top = `${(rect.bottom - bounds.top) / scaleY}px`;
+      line.style.width = `${rect.width / scaleX}px`;
+      // Use the displayed text height, not a fixed border that overwhelms fit-to-page text.
+      line.style.setProperty("--dot-size", `${Math.max(0.75, (rect.height / scaleY) * 0.12)}px`);
+      line.hidden = false;
+    }
+    const selectedLine = document.createElement("div");
+    selectedLine.className = "pdf-word-hover pdf-word-selected";
+    selectedLine.hidden = true;
+    host.append(selectedLine);
+    if (selectionActive && selectedRange?.page === number) {
+      const node = textLayer.textDivs[selectedRange.span]?.firstChild;
+      if (node && selectedRange.end <= (node.textContent?.length ?? 0)) {
+        const range = document.createRange();
+        range.setStart(node, selectedRange.start);
+        range.setEnd(node, selectedRange.end);
+        drawUnderline(selectedLine, range.getBoundingClientRect());
+      }
+    }
+    layer.addEventListener("pointermove", (event) => {
+      const hit = wordAt(event);
+      layer.style.cursor = hit ? "pointer" : "text";
+      if (!hit) {
+        underline.hidden = true;
+        return;
+      }
+      drawUnderline(underline, hit.rect);
+    });
+    layer.addEventListener("pointerleave", () => (underline.hidden = true));
+    layer.addEventListener("click", (event) => {
+      const target = event.target as HTMLElement;
+      if (target === layer) {
+        if (mode === "book") {
+          const bounds = host.getBoundingClientRect();
+          const edge = Math.min(56, bounds.width * 0.08);
+          if (event.clientX <= bounds.left + edge) goTo(currentPage - 1);
+          else if (event.clientX >= bounds.right - edge) goTo(currentPage + 1);
+        }
+        return;
+      }
+      const hit = wordAt(event);
+      if (hit) {
+        container
+          .querySelectorAll<HTMLElement>(".pdf-word-selected")
+          .forEach((line) => (line.hidden = true));
+        selectedRange = { page: number, span: hit.span, start: hit.start, end: hit.end };
+        drawUnderline(selectedLine, hit.rect);
+        onWord(hit.text);
+      }
+    });
   }
   function goTo(page: number) {
     const next = Math.max(1, Math.min(pageCount, page));
@@ -317,13 +406,14 @@
     setZoom(direction ? zoom + direction * 0.1 : 1);
   }
   function onScroll() {
-    if (mode !== "scroll" || rendering) return;
+    if (mode !== "scroll" || layingOut) return;
     const top = container.getBoundingClientRect().top;
     const hosts = [...container.querySelectorAll<HTMLElement>("[data-page]")];
     const visible = hosts.find((host) => host.getBoundingClientRect().bottom > top + 40);
     if (visible) currentPage = Number(visible.dataset.page);
     clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 500);
+    renderNearby();
   }
   function onKey(event: KeyboardEvent) {
     if (
