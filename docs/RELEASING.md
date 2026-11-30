@@ -7,24 +7,40 @@ The workflow is [Electron builds](../.github/workflows/build-electron.yml).
 
 | Event                                         | Validation               | Packages, checksums and package uploads |
 | --------------------------------------------- | ------------------------ | --------------------------------------- |
-| Pull request                                  | Linux, Windows and macOS | No                                      |
-| Push to `main`                                | Linux, Windows and macOS | No                                      |
+| Pull request                                  | Selected affected checks | No                                      |
+| Push to `main`                                | Selected affected checks | No                                      |
 | Manual `workflow_dispatch` on a branch or tag | Linux, Windows and macOS | No                                      |
 | Push of a `v*` tag                            | Linux, Windows and macOS | Yes, after validation                   |
 
-Each platform installs Node/Rust, prepares Kiwi resources, and runs the native,
-persistence, migration, TypeScript, unit, Electron and Playwright checks listed
-in the workflow. Ordinary pushes to other branches do not start a separate push
-run; an open PR receives its PR checks. Documentation-only PRs and main pushes
-skip builds and tests. This covers root Markdown files, `docs/**`, and Markdown
-release notes under `.github/releases/`. Mixed changes and CI/configuration
-changes run full validation. Manual runs and version tags always run validation.
+PRs and pushes to `main` select checks from the changed files:
 
-A small change-detection job still runs for documentation changes. The three
-required platform checks report success without installing toolchains or running
-tests; they use Linux runners for this lightweight result. Workflow-level path
-filters are avoided so required checks cannot remain pending. Detection failures
-fail the required checks.
+| Changed files                                                                       | Validation                                                                              |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Documentation only                                                                  | No builds or tests                                                                      |
+| Renderer code, frontend tests or fixtures                                           | Typecheck, unit tests, renderer build and browser tests on Linux                        |
+| Rust code or native smoke scripts                                                   | Clippy, core tests, addon build and native/database/media smokes on all three platforms |
+| Electron code                                                                       | Native checks on all platforms, plus Electron and renderer checks on Linux              |
+| Electron tests only                                                                 | Electron tests on Linux                                                                 |
+| Kiwi setup or licenses                                                              | Native checks on all platforms and setup tests on Linux                                 |
+| Script tests only                                                                   | Script/setup tests on Linux                                                             |
+| Shared bridge contracts, dependencies, build/CI configuration or unrecognized paths | Full validation on all platforms                                                        |
+
+Mixed changes select the union of affected checks. Formatting runs once on Linux
+for non-documentation changes. Database upgrade checks use temporary libraries to
+verify older SQLite schemas remain readable without losing existing data; they
+are not a test of migrating the application framework.
+
+Manual runs and version tags always select full validation. Only `v*` tag pushes
+package and upload artifacts. Ordinary branch pushes do not start a separate
+push run; an open PR receives its PR checks. Documentation exemptions cover root
+Markdown files, `docs/**`, and Markdown release notes under `.github/releases/`.
+
+The detection job and all three required platform checks always report a result.
+Platforms with no selected checks use lightweight Linux jobs without toolchain
+installation, avoiding Windows/macOS runner queues for frontend-only changes.
+Workflow-level path filters are avoided so required checks cannot remain pending.
+Unknown files, empty diffs and missing event history select full validation;
+Git/detection failures fail the required checks rather than skipping validation.
 
 Keep these check names stable: repository rules require them before a PR can merge:
 

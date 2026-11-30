@@ -83,7 +83,7 @@ mpv build, or Vulkan SDK is required. Prepare Kiwi with
 ## Testing
 
 ```sh
-npm run test:setup       # Kiwi resource setup checks (temporary directories)
+npm run test:setup       # CI routing and Kiwi setup checks (temporary directories)
 npm run lint:rust        # Clippy for all Rust targets; warnings fail CI
 npm run test:core        # Rust domain tests
 npm run test:native      # Kiwi analysis through the addon
@@ -91,7 +91,7 @@ npm run test:thumbnail   # background thumbnails keep the library responsive
 npm run test:http-bridge # real HTTP client dispatch with offline proxy failures
 npm run test:persistence # CRUD through the bridge on a temp DB
 node scripts/smoke-watch.mjs # Watch transcripts, sidecars and vocabulary on temp DBs
-npm run test:migration   # upgrade the old Tauri schema fixture
+npm run test:migration   # database upgrade compatibility (temporary DB)
 npm run test:unit        # Vitest helpers
 npm run test:electron    # Electron IPC/security regressions (no display)
 npm run test:e2e         # Playwright renderer tests
