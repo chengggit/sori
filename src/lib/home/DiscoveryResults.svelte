@@ -42,16 +42,23 @@
   });
   onMount(() => {
     scroller = document.querySelector('[data-testid="page-content"]');
+    let frame = 0;
     const observer = new ResizeObserver(() => {
-      const grid = host.querySelector(".video-grid");
-      if (grid) columns = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(" ").length);
-      more();
+      cancelAnimationFrame(frame);
+      // Grid updates can change the observed height. Defer writes until the next
+      // frame rather than scheduling another layout inside resize delivery.
+      frame = requestAnimationFrame(() => {
+        const grid = host.querySelector(".video-grid");
+        if (grid) columns = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(" ").length);
+        more();
+      });
     });
     observer.observe(host);
     scroller?.addEventListener("scroll", more, { passive: true });
     return () => {
       active = false;
       observer.disconnect();
+      cancelAnimationFrame(frame);
       scroller?.removeEventListener("scroll", more);
     };
   });
