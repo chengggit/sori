@@ -82,6 +82,8 @@ async function seed(page: Page, youtube = false) {
         let data: any = null;
         if (name === "video:read")
           data = { path: `/movie-${dataIn.id}.webm`, seconds: 2, sidecar: null };
+        if (name === "video:expose" && (window as any).slowExposure)
+          await new Promise((resolve) => setTimeout(resolve, 300));
         if (name === "video:expose")
           data = {
             id: command,
@@ -135,6 +137,10 @@ async function seed(page: Page, youtube = false) {
         }
         if (name === "library:state")
           data = {
+            documents: [],
+            videos: [],
+            vocabulary: [],
+            error: "",
             youtubeHistory: [{ youtubeId: "dQw4w9WgXcQ", seconds: 2, title: "YouTube sample" }],
           };
         if (name === "youtube:metadata") data = { title: "YouTube sample", channel: "Korean" };
@@ -543,4 +549,29 @@ test("Watch shortcuts, mute, and leaving a video preserve progress without stale
       ),
     ),
   ).toBe(true);
+});
+
+test("leaving Watch releases its video, including an exposure that resolves after navigation", async ({
+  page,
+}) => {
+  await seed(page);
+  const released = () =>
+    page.evaluate(() =>
+      (window as any).watchCalls.filter((call: any) => call.name === "video:release"),
+    );
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect.poll(released).toHaveLength(1);
+  await page.evaluate(() => {
+    (window as any).slowExposure = true;
+    location.hash = "/watch?id=2";
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as any).watchCalls.filter((call: any) => call.name === "video:expose").length,
+      ),
+    )
+    .toBe(2);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect.poll(released).toHaveLength(2);
 });

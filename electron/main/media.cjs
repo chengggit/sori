@@ -113,7 +113,7 @@ function serveMedia(request) {
   return new Response(body, { status: range ? 206 : 200, headers });
 }
 
-async function exposeVideo(path) {
+async function exposeVideo(path, owner) {
   const local = await realpath(path);
   const info = await stat(local);
   if (!info.isFile() || !info.size) throw new Error("Choose a non-empty local video file.");
@@ -123,6 +123,7 @@ async function exposeVideo(path) {
   const url = `sori-media://watch/${id}/video${extension ? `.${extension}` : ""}`;
   const record = {
     id,
+    owner,
     local,
     size: info.size,
     url,
@@ -130,6 +131,16 @@ async function exposeVideo(path) {
   };
   mediaFiles.set(id, record);
   return record;
+}
+
+// Revocation only removes the capability. Streams already opened keep their own
+// file handle/path and can finish without depending on the registry entry.
+function releaseVideo(id, owner) {
+  if (mediaFiles.get(id)?.owner === owner) mediaFiles.delete(id);
+}
+
+function releaseVideos(owner) {
+  for (const [id, record] of mediaFiles) if (record.owner === owner) mediaFiles.delete(id);
 }
 
 function currentMedia(id) {
@@ -143,6 +154,8 @@ module.exports = {
   servePdf,
   serveMedia,
   exposeVideo,
+  releaseVideo,
+  releaseVideos,
   currentMedia,
   videoExtensions,
   textCodecs,
