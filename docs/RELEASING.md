@@ -4,10 +4,9 @@ This guide is for maintainers preparing and publishing Sori releases.
 
 ## CI artifacts
 
-[Electron builds](../.github/workflows/build-electron.yml) is temporarily
-manual-only during the frontend rework. Pushes and pull requests do not trigger
-builds. Use `workflow_dispatch` to run it manually; restore automatic triggers
-before the final integration into `main`.
+[Electron builds](../.github/workflows/build-electron.yml) runs automatically
+for pull requests and pushes to `main`. Use `workflow_dispatch` for an additional
+manual build of a selected branch.
 
 Each platform job installs Node/Rust, prepares Kiwi resources, runs the Rust,
 Vitest, Playwright and smoke checks, then builds a package and checksums:
