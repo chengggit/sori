@@ -18,5 +18,5 @@ does not create or publish the release.
 
 ## Known limitations
 
-- List anything deferred from MIGRATION.md (for example the Python caption
-  helper bundling) before publishing.
+- Review the known limitations in [the release guide](../../docs/RELEASING.md)
+  and record any additional issues found while validating these packages.

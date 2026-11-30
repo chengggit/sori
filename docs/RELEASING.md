@@ -15,8 +15,16 @@ The workflow is [Electron builds](../.github/workflows/build-electron.yml).
 Each platform installs Node/Rust, prepares Kiwi resources, and runs the native,
 persistence, migration, TypeScript, unit, Electron and Playwright checks listed
 in the workflow. Ordinary pushes to other branches do not start a separate push
-run; an open PR receives its PR checks. Documentation-only PRs currently run the
-same validation matrix.
+run; an open PR receives its PR checks. Documentation-only PRs and main pushes
+skip builds and tests. This covers root Markdown files, `docs/**`, and Markdown
+release notes under `.github/releases/`. Mixed changes and CI/configuration
+changes run full validation. Manual runs and version tags always run validation.
+
+A small change-detection job still runs for documentation changes. The three
+required platform checks report success without installing toolchains or running
+tests; they use Linux runners for this lightweight result. Workflow-level path
+filters are avoided so required checks cannot remain pending. Detection failures
+fail the required checks.
 
 Keep these check names stable: repository rules require them before a PR can merge:
 
@@ -96,5 +104,3 @@ Those Qt-era automation steps were not carried into this Electron workflow.
 - Local playback depends on Chromium's supported codecs; alternate audio-track
   selection is not exposed in the current UI.
 - Production renderer builds currently report a large-chunk advisory.
-- [MIGRATION.md](../MIGRATION.md) retains migration history and deferred work;
-  [FRONTEND_REWORK.md](FRONTEND_REWORK.md) records UI acceptance and validation.
