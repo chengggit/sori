@@ -13,6 +13,7 @@ async function seed(page: Page, hasKey = true) {
         "집콕 · 비 오는 날",
         "함께하는 한국 생활",
         "한국어로 이야기해요",
+        "한국 여행 이야기",
       ];
       const videos = titles.map((title, index) => ({
         id: `abcdefghij${index}`,
@@ -42,6 +43,19 @@ async function seed(page: Page, hasKey = true) {
               youtubeHistory: [],
               error: "",
             };
+          if (command === "library:state" && (window as any).homeHistoryOverride)
+            data = (window as any).homeHistoryOverride;
+          if (command === "youtube:videoDetails")
+            data = Object.fromEntries(
+              (payload.ids ?? []).map((id: string) => [
+                id,
+                {
+                  channelThumbnail: `https://yt3.ggpht.com/${id}`,
+                  viewCount: 9300,
+                  publishedAt: "2026-11-29T00:00:00Z",
+                },
+              ]),
+            );
           if (command === "youtube:settings") data = { hasKey, saved: hasKey };
           if (command === "youtube:subscriptions")
             data = [{ channelId: "channel", title: "Korean culture" }];
@@ -69,9 +83,9 @@ async function seed(page: Page, hasKey = true) {
               }));
               const page = Number(payload.tokens?.channel ?? 0);
               const bounds = [
-                [0, 7],
-                [7, 13],
-                [13, 16],
+                [0, 8],
+                [8, 14],
+                [14, 16],
                 [16, 17],
               ][page];
               data = {
@@ -97,6 +111,12 @@ async function seed(page: Page, hasKey = true) {
       };
     },
     { hasKey },
+  );
+  await page.route("https://yt3.ggpht.com/**", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#718b51"/></svg>',
+    }),
   );
   await page.route("https://i.ytimg.com/**", async (route) => {
     await route.fulfill({
@@ -128,8 +148,38 @@ test("home shows stored progress, subscription videos, and deduplicated paginati
   await seed(page);
   await page.goto("/#/home");
   await expect(page.getByTestId("resume-card")).toContainText("5:48 / 1:04:33");
-  await expect(page.getByRole("link", { name: "Resume" })).toHaveAttribute("href", "#/watch?id=3");
-  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(page.getByTestId("resume-remaining")).toHaveText("58:45 left");
+  await expect(page.getByTestId("resume-card").getByTestId("media-channel")).toHaveCount(0);
+  const remaining = (await page.getByTestId("resume-remaining").boundingBox())!;
+  const progressBar = (await page
+    .getByRole("progressbar", { name: "Playback progress" })
+    .boundingBox())!;
+  expect(remaining.y).toBeGreaterThan(progressBar.y + progressBar.height);
+  expect(Math.abs(remaining.x + remaining.width - progressBar.x - progressBar.width)).toBeLessThan(2);
+  const avatar = page.locator(".video-card").first().getByTestId("media-channel").locator("img");
+  await expect(page.locator(".video-card").first().getByTestId("video-stats")).toHaveCSS(
+    "display",
+    "flex",
+  );
+  await expect(avatar).toBeVisible();
+  await expect(page.locator(".video-card").first().getByTestId("video-stats")).toContainText(
+    "9.3K views",
+  );
+  await expect(page.locator(".video-card").first().locator("time")).toHaveAttribute(
+    "datetime",
+    "2026-11-29T00:00:00Z",
+  );
+  await expect
+    .poll(() => avatar.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  expect(
+    (await page.getByRole("progressbar", { name: "Playback progress" }).boundingBox())!.width,
+  ).toBeGreaterThan(512);
+  await expect(page.getByRole("link", { name: "Resume", exact: true })).toHaveAttribute(
+    "href",
+    "#/watch?id=3",
+  );
+  await expect(page.locator(".video-card")).toHaveCount(9);
   await expect(page.locator(".video-card img").first()).toHaveAttribute(
     "src",
     "https://i.ytimg.com/vi/abcdefghij0/mqdefault.jpg",
@@ -144,13 +194,13 @@ test("home shows stored progress, subscription videos, and deduplicated paginati
     .toBeGreaterThan(0);
   await nextPage(page);
   await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
-  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(page.locator(".video-card")).toHaveCount(9);
 });
 
 test("Home retains its feed across page switches and refreshes only on request", async ({ page }) => {
   await seed(page);
   await page.goto("/#/home");
-  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(page.locator(".video-card")).toHaveCount(9);
   await nextPage(page);
   const titles = await page.locator(".video-card h3").allTextContents();
   const feedCount = () =>
@@ -161,7 +211,7 @@ test("Home retains its feed across page switches and refreshes only on request",
   await page.getByRole("link", { name: "My Library", exact: true }).click();
   await expect(page.getByLabel("Search your library")).toBeVisible();
   await page.getByRole("link", { name: "Home", exact: true }).click();
-  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(page.locator(".video-card")).toHaveCount(9);
   expect(await page.locator(".video-card h3").allTextContents()).toEqual(titles);
   expect(await feedCount()).toBe(count);
   await expect(page.getByTestId("video-loading")).toHaveCount(0);
@@ -192,7 +242,7 @@ test("without an API key, local resume and valid pasted links remain available",
   await seed(page, false);
   await page.goto("/#/home");
   await expect(page.getByRole("status")).toContainText("Add a YouTube API key");
-  await expect(page.getByRole("link", { name: "Resume" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Resume", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Paste YouTube link" }).click();
   await page.getByRole("textbox", { name: "YouTube link", exact: true }).fill("invalid");
   await page.getByRole("button", { name: "Open video", exact: true }).click();
@@ -209,7 +259,7 @@ test("home visual baselines fit desktop, dark mode and narrow windows", async ({
   await seed(page);
   await page.setViewportSize({ width: 1908, height: 1030 });
   await page.goto("/#/home");
-  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(page.locator(".video-card")).toHaveCount(9);
   await page.screenshot({ path: "test-results/home-baseline/light.png", animations: "disabled" });
   await page.getByTestId("nav-settings").click();
   await page.getByRole("combobox", { name: "Appearance", exact: true }).click();
@@ -231,7 +281,7 @@ test("manual refresh reloads the first page and keeps a compact spinner visible 
 }) => {
   await seed(page);
   await page.goto("/#/home");
-  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(page.locator(".video-card")).toHaveCount(9);
   await nextPage(page);
   await expect(page.getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
   await page.evaluate(() => {
@@ -245,7 +295,7 @@ test("manual refresh reloads the first page and keeps a compact spinner visible 
   await expect(spinner).toHaveCSS("width", "40px");
   await expect(refresh).toBeDisabled();
   await page.screenshot({ path: "test-results/home-baseline/refresh.png" });
-  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(page.locator(".video-card")).toHaveCount(9);
   await expect(page.locator(".video-card h3").first()).toContainText("Refreshed");
   await expect(spinner).toHaveCount(0);
   await expect(refresh).toBeEnabled();
@@ -278,7 +328,7 @@ test("manual refresh retries failed configuration rather than reusing its initia
     (window as any).homeConfigFails = false;
   });
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(page.locator(".video-card")).toHaveCount(9);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -291,7 +341,7 @@ test("refresh remixes unchanged subscription uploads while pinning the newest an
     (window as any).homeOlderPage = true;
   });
   await page.goto("/#/home");
-  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(page.locator(".video-card")).toHaveCount(9);
   const order = () =>
     page.locator(".video-card").evaluateAll((cards) => cards.map((card) => card.getAttribute("href")));
   const first = await order();
@@ -315,13 +365,13 @@ test("refresh remixes unchanged subscription uploads while pinning the newest an
     (window as any).savedCard = document.querySelector(".video-card");
   });
   await nextPage(page);
-  await expect(page.locator(".video-card")).toHaveCount(9);
-  expect((await order()).slice(0, 8)).toEqual(mixed);
+  await expect(page.locator(".video-card")).toHaveCount(10);
+  expect((await order()).slice(0, 9)).toEqual(mixed);
   expect(
     await page.evaluate(() => (window as any).savedCard === document.querySelector(".video-card")),
   ).toBe(true);
   await refresh.click();
-  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(page.locator(".video-card")).toHaveCount(9);
   expect((await order())[0]).toEqual(first[0]);
 });
 
@@ -333,11 +383,11 @@ test("refresh keeps ranked search results in the server order instead of shuffli
     Math.random = () => 0;
   });
   await page.goto("/#/home");
-  await expect(page.locator(".video-card")).toHaveCount(8);
+  await expect(page.locator(".video-card")).toHaveCount(9);
   const input = page.getByRole("textbox", { name: "Search YouTube", exact: true });
   await input.fill("ranked");
   await input.press("Enter");
-  const ranked = Array.from({ length: 8 }, (_, i) => `#/watch?v=abcdefghij${i}`);
+  const ranked = Array.from({ length: 9 }, (_, i) => `#/watch?v=abcdefghij${i}`);
   const order = () =>
     page.locator(".video-card").evaluateAll((cards) => cards.map((card) => card.getAttribute("href")));
   await expect.poll(order).toEqual(ranked);
@@ -353,13 +403,14 @@ test("automatic discovery pages buffer incomplete rows and release the final vid
   await page.addInitScript(() => {
     (window as any).homeRowPages = true;
   });
+  await page.setViewportSize({ width: 1908, height: 600 });
   await page.goto("/#/home");
-  await expect(page.locator(".video-card")).toHaveCount(4);
-  await expect(page.getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
-  await page.setViewportSize({ width: 1200, height: 480 });
   await expect(page.locator(".video-card")).toHaveCount(6);
-  await page.setViewportSize({ width: 1908, height: 720 });
-  await expect(page.locator(".video-card")).toHaveCount(4);
+  await expect(page.getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
+  await page.setViewportSize({ width: 900, height: 480 });
+  await expect(page.locator(".video-card")).toHaveCount(8);
+  await page.setViewportSize({ width: 1908, height: 600 });
+  await expect(page.locator(".video-card")).toHaveCount(6);
   await page.screenshot({
     path: "test-results/home-baseline/complete-rows.png",
     animations: "disabled",
@@ -372,7 +423,7 @@ test("automatic discovery pages buffer incomplete rows and release the final vid
   expect(
     await page
       .locator(".video-card")
-      .evaluateAll((cards) => cards.slice(0, 4).map((card) => card.getAttribute("href"))),
+      .evaluateAll((cards) => cards.slice(0, 6).map((card) => card.getAttribute("href"))),
   ).toEqual(before);
   // A near-end prefetch may also fill the following page while the viewport is still close.
   for (let attempt = 0; attempt < 3 && (await page.locator(".video-card").count()) < 17; attempt++) {
@@ -380,7 +431,7 @@ test("automatic discovery pages buffer incomplete rows and release the final vid
     await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
     await page.waitForTimeout(400);
     const count = await page.locator(".video-card").count();
-    expect(count === 17 || count % 4 === 0).toBe(true);
+    expect(count === 17 || count % 3 === 0).toBe(true);
   }
   await expect(page.locator(".video-card")).toHaveCount(17);
   const calls = await page.evaluate(
@@ -403,11 +454,12 @@ test("automatic loading stops on failure and retries without losing buffered upl
     (window as any).homeRowPages = true;
     (window as any).homeMoreFails = true;
   });
+  await page.setViewportSize({ width: 1908, height: 600 });
   await page.goto("/#/home");
-  await expect(page.locator(".video-card")).toHaveCount(4);
+  await expect(page.locator(".video-card")).toHaveCount(6);
   await nextPage(page);
   await expect(page.getByRole("alert")).toHaveText("Could not load more videos.");
-  await expect(page.locator(".video-card")).toHaveCount(7);
+  await expect(page.locator(".video-card")).toHaveCount(8);
   const count = await page.evaluate(
     () => (window as any).homeRequests.filter((r: any) => r.command === "youtube:feed").length,
   );
@@ -424,6 +476,35 @@ test("automatic loading stops on failure and retries without losing buffered upl
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect.poll(() => page.locator(".video-card").count()).toBeGreaterThanOrEqual(12);
   const countAfterRetry = await page.locator(".video-card").count();
-  expect(countAfterRetry === 17 || countAfterRetry % 4 === 0).toBe(true);
+  expect(countAfterRetry === 17 || countAfterRetry % 3 === 0).toBe(true);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+for (const source of ["empty", "local", "youtube"]) {
+  test(`Continue Watching hides for ${source === "empty" ? "empty history" : `a completed latest ${source} video`}`, async ({
+    page,
+  }) => {
+    await seed(page);
+    await page.addInitScript((source) => {
+      const older = {
+        id: 3,
+        title: "Older unfinished video",
+        seconds: 20,
+        duration: 100,
+        watchedAt: 10,
+      };
+      const finished = { id: 4, title: "Finished video", seconds: 100, duration: 100, watchedAt: 20 };
+      (window as any).homeHistoryOverride = {
+        documents: [],
+        vocabulary: [],
+        error: "",
+        videos: source === "empty" ? [] : source === "local" ? [older, finished] : [older],
+        youtubeHistory: source === "youtube" ? [{ ...finished, youtubeId: "abcdefghij0" }] : [],
+      };
+    }, source);
+    await page.goto("/#/home");
+    await expect(page.locator(".video-card")).toHaveCount(9);
+    await expect(page.getByRole("heading", { name: "CONTINUE WATCHING" })).toHaveCount(0);
+    await expect(page.getByTestId("resume-card")).toHaveCount(0);
+  });
+}

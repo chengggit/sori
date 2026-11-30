@@ -96,6 +96,19 @@ async function seed(page: Page, mode = "normal") {
           if (name === "video:probe") return { tracks: [] };
           if (name === "video:readTranscript" || name === "youtube:transcript") data = {};
           if (name === "youtube:metadata") data = { title: "한국 역사 이야기", channel: "KBS 다큐" };
+          if (name === "youtube:videoDetails" && mode === "offline")
+            return { ok: false, data: null, error: "Offline" };
+          if (name === "youtube:videoDetails")
+            data = Object.fromEntries(
+              (input.ids ?? []).map((id: string) => [
+                id,
+                {
+                  channelThumbnail: `https://yt3.ggpht.com/${id}`,
+                  viewCount: 9300,
+                  publishedAt: "2026-11-29T00:00:00Z",
+                },
+              ]),
+            );
           if (name === "youtube:settings") data = { hasKey: false };
           if (name === "youtube:subscriptions") data = [];
           return { ok: true, data, error: "" };
@@ -122,6 +135,12 @@ async function seed(page: Page, mode = "normal") {
   await page.route("https://www.youtube.com/embed/**", (route) =>
     route.fulfill({ contentType: "text/html", body: "<p>YouTube fixture</p>" }),
   );
+  await page.route("https://yt3.ggpht.com/**", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#718b51"/></svg>',
+    }),
+  );
   await page.route("https://i.ytimg.com/**", (route) =>
     route.fulfill({
       contentType: "image/svg+xml",
@@ -135,7 +154,7 @@ async function seed(page: Page, mode = "normal") {
 test("History merges real watch records in timestamp order and displays progress offline", async ({
   page,
 }) => {
-  await seed(page);
+  await seed(page, "offline");
   const rows = page.locator(".history-row");
   await expect(rows).toHaveCount(4);
   expect(
@@ -153,11 +172,10 @@ test("History merges real watch records in timestamp order and displays progress
     "aria-valuenow",
     "9",
   );
-  await expect(page.getByTestId("history-youtube:abcdefghijk").locator("img")).toHaveAttribute(
-    "src",
-    "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg",
-  );
-  await expect(page.getByTestId("history-local:1").locator(".lucide-film")).toBeVisible();
+  await expect(
+    page.getByTestId("history-youtube:abcdefghijk").locator(".thumbnail img"),
+  ).toHaveAttribute("src", "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg");
+  await expect(page.getByTestId("history-local:1").locator(".thumbnail .lucide-film")).toBeVisible();
   expect(
     await page.evaluate(() =>
       (window as any).historyCalls.some((c: any) => c.name === "video:thumbnail" && c.payload.id === 1),
@@ -165,9 +183,23 @@ test("History merges real watch records in timestamp order and displays progress
   ).toBe(true);
   expect(
     await page.evaluate(() =>
-      (window as any).historyCalls.some((c: any) => c.name.startsWith("youtube:")),
+      (window as any).historyCalls.some(
+        (c: any) =>
+          c.name.startsWith("youtube:") &&
+          !["youtube:videoDetails", "youtube:settings", "youtube:subscriptions"].includes(c.name),
+      ),
     ),
   ).toBe(false);
+});
+
+test("History retains channel statistics without channel avatars", async ({ page }) => {
+  await seed(page);
+  await page.goto("/#/history");
+  await expect(page.getByTestId("history-page").getByTestId("media-channel")).toHaveCount(0);
+  await expect(
+    page.getByTestId("history-youtube:abcdefghijk").getByTestId("video-stats"),
+  ).toContainText("9.3K views");
+  await expect(page.getByTestId("history-youtube:abcdefghijk").locator("img")).toHaveCount(1);
 });
 
 test("unplayed imports do not create history", async ({ page }) => {

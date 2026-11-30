@@ -337,6 +337,11 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let id = text(payload, "id")?;
             youtube::remove_subscription(&library()?.connection()?, &id)
         })()),
+        "youtube:videoDetails" => bridge::reply((|| {
+            let ids: Vec<String> = serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
+                .map_err(|_| "Provide video IDs.".to_string())?;
+            youtube::video_display_details(&ids)
+        })()),
         "youtube:channelProfiles" => bridge::reply((|| {
             let ids: Vec<String> = serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
                 .map_err(|_| "Provide channel IDs.".to_string())?;

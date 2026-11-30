@@ -6,7 +6,7 @@
   let { discovery }: { discovery: Discovery } = $props();
   let host: HTMLDivElement;
   let footer: HTMLDivElement;
-  let columns = $state(4);
+  let columns = $state(3);
   let minimumVisible = $state(0);
   let scroller: HTMLElement | null = null;
   let active = true;

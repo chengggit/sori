@@ -121,3 +121,12 @@ export function removeYouTubeKey() {
 export function channelProfiles(ids: string[]) {
   return platform.invoke<Record<string, string>>("youtube:channelProfiles", { ids });
 }
+
+export type VideoDisplayDetails = {
+  channelThumbnail?: string | null;
+  viewCount?: number | null;
+  publishedAt?: string | null;
+};
+export function fetchVideoDetails(ids: string[]) {
+  return platform.invoke<Record<string, VideoDisplayDetails>>("youtube:videoDetails", { ids });
+}

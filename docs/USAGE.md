@@ -3,8 +3,16 @@
 ## Home
 
 Home shows your most recently watched local or YouTube video with saved progress
-and a Resume link. Local resume works offline. If nothing has been watched yet,
-Open Library takes you to your imported media.
+and a Resume link. Local resume works offline. The banner is hidden when there
+is no watching history or the latest watched video has reached its final second;
+it does not fall back to an older unfinished video. Remaining time appears below
+the progress bar on the right. Home video cards show channel pictures;
+these load online with the configured YouTube API key and are cached for the app
+session. Continue Watching and History show channel names without profile pictures.
+View counts and relative posting dates on video cards and History share the same
+batched lookup; hover the posting date for its exact date and time. Continue
+Watching only shows the channel name. Unavailable metadata stays hidden. Initials
+appear on cards when channel pictures are unavailable.
 
 The search field in the header searches YouTube. With an API key configured,
 Home discovers uploads from the channels managed in Explore. Refresh reloads
@@ -12,7 +20,8 @@ the feed, keeps the newest upload first and shuffles the remaining subscribed
 uploads, matching Qt's discovery mix. Scrolling near the bottom automatically
 loads another page without reordering existing cards. While more pages are
 available, incomplete rows are buffered until they can fill the grid's current
-column count. The final page shows all remaining videos, including a short last
+column count (three on wide windows, two on medium windows, one on narrow
+windows). The final page shows all remaining videos, including a short last
 row. Failed page loads pause automatic loading and offer Retry.
 Search results keep YouTube's order.
 Paste YouTube link opens an embeddable

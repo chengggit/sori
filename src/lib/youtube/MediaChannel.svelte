@@ -1,0 +1,82 @@
+<script lang="ts">
+  import { Film } from "@lucide/svelte";
+  import ChannelAvatar from "./ChannelAvatar.svelte";
+  import { videoDetails } from "./profile-cache";
+  import type { VideoDisplayDetails } from "./commands";
+  let {
+    title,
+    videoId,
+    size = 22,
+    avatarOnly = false,
+    onDetails,
+  }: {
+    title: string;
+    videoId?: string;
+    size?: number;
+    avatarOnly?: boolean;
+    onDetails?: (details: VideoDisplayDetails | null) => void;
+  } = $props();
+  let host: HTMLSpanElement | null = $state(null);
+  let url = $state("");
+  $effect(() => {
+    const id = videoId;
+    const element = host;
+    url = "";
+    onDetails?.(null);
+    if (!id || !element) return;
+    let active = true;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        void videoDetails(id).then((value) => {
+          if (active) {
+            url = value?.channelThumbnail ?? "";
+            onDetails?.(value);
+          }
+        });
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(element);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  });
+</script>
+
+<span bind:this={host} class="media-channel" class:avatar-only={avatarOnly} data-testid="media-channel">
+  {#if videoId}<ChannelAvatar {title} {url} {size} />
+  {:else}<span
+      style:width={`${size}px`}
+      style:height={`${size}px`}
+      class="local-icon"
+      aria-hidden="true"
+    >
+      <Film size={Math.round(size * 0.55)} />
+    </span>{/if}
+  {#if !avatarOnly}<span class="truncate">{title.normalize("NFC")}</span>{/if}
+</span>
+
+<style>
+  .media-channel {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .avatar-only {
+    flex-shrink: 0;
+  }
+  .local-icon {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--chip);
+    color: var(--muted-foreground);
+  }
+</style>

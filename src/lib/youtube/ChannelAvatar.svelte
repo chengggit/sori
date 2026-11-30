@@ -1,5 +1,5 @@
 <script lang="ts">
-  let { url, title }: { url?: string; title: string } = $props();
+  let { url, title, size = 40 }: { url?: string; title: string; size?: number } = $props();
   let failed = $state(false);
   $effect(() => {
     url;
@@ -7,7 +7,13 @@
   });
 </script>
 
-<span class="channel-avatar" aria-hidden="true">
+<span
+  style:width={`${size}px`}
+  style:height={`${size}px`}
+  style:font-size={`${size * 0.4}px`}
+  class="channel-avatar"
+  aria-hidden="true"
+>
   {#if url && !failed}<img
       src={url}
       alt=""

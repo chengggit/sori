@@ -11,13 +11,8 @@
 <style>
   .video-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 26px 20px;
-  }
-  @media (max-width: 1250px) {
-    .video-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
   }
   @media (max-width: 1000px) {
     .video-grid {
