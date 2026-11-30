@@ -27,8 +27,8 @@ PRs and pushes to `main` select checks from the changed files:
 
 Mixed changes select the union of affected checks. Formatting runs once on Linux
 for non-documentation changes. Database upgrade checks use temporary libraries to
-verify older SQLite schemas remain readable without losing existing data; they
-are not a test of migrating the application framework.
+verify schema initialization adds required columns and tables while preserving
+stored documents and media records.
 
 Manual runs and version tags always select full validation. Only `v*` tag pushes
 package and upload artifacts. Ordinary branch pushes do not start a separate
@@ -66,7 +66,7 @@ package artifacts fail the upload step. Packages bundle the app icon, native
 addon, Kiwi library/models and static FFmpeg/FFprobe binaries. Windows builds are
 unsigned; macOS builds are not notarized.
 
-Local packaging remains available independently of CI:
+Build packages locally with:
 
 ```sh
 npm run package
@@ -97,8 +97,7 @@ build them. These local commands do not publish anything.
    description, all platform packages and the combined `SHA256SUMS.txt`. Review
    the assets and checksums before publishing.
 
-CI does not create a draft release, attach the notes to a release or publish one.
-Those Qt-era automation steps were not carried into this Electron workflow.
+Release creation, notes, asset attachment and publication are manual steps.
 
 ## Before publishing
 

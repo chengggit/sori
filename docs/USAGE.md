@@ -18,9 +18,9 @@ appear on cards when channel pictures are unavailable.
 The search field in the header searches YouTube. With an API key configured,
 Home discovers uploads from the channels managed in Explore. Refresh reloads
 the feed, keeps the newest upload first and shuffles the remaining subscribed
-uploads, matching Qt's discovery mix. Scrolling near the bottom automatically
-loads another page without reordering existing cards. While more pages are
-available, incomplete rows are buffered until they can fill the grid's current
+uploads. Scrolling near the bottom automatically loads another page without
+reordering existing cards. While more pages are available, incomplete rows are
+buffered until they can fill the grid's current
 column count (three on wide windows, two on medium windows, one on narrow
 windows). The final page shows all remaining videos, including a short last
 row. Failed page loads pause automatic loading and offer Retry.
@@ -118,11 +118,11 @@ YouTube. Local playback uses Chromium's supported codecs; alternate local audio
 track selection is not currently exposed.
 
 The sidebar's Sources section appears only on Analysis. Embedded dictionary hints
-hide after the frame loads. KRDict loads the same mobile website used by the Qt
-app in an isolated Electron browser view instead of an iframe. No API key is
-needed for this website tab. It follows sidebar resizing and zoom, hides behind
-app dialogs and when inactive, and closes after the sidebar has remained dismissed for 30 seconds. Open in
-browser remains available.
+hide after the frame loads. KRDict loads its mobile website in an isolated
+Electron browser view. This website tab works without an API key. It follows
+sidebar resizing and zoom, hides behind app dialogs and when inactive, and closes
+after the sidebar has remained dismissed for 30 seconds. Open in browser is
+available.
 
 ## History
 

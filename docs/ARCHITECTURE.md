@@ -36,20 +36,20 @@ Layer responsibilities are listed in `AGENTS.md`. Additional constraints:
 - Root `scripts/`, `resources/`, `assets/` and `tests/fixtures/` are shared by
   native builds, packaging and integration checks.
 
-This is one npm application plus a Cargo workspace. Electron does not require
-Tauri's `src-tauri` shape. Main/preload run as CommonJS; Vite bundles the renderer.
+The repository contains one npm application and a Cargo workspace. Main/preload
+run as CommonJS; Vite bundles the renderer.
 Generated `native/`, `dist/`, and `release/` stay outside source directories.
 See the [desktop layout guide](PROJECT_STRUCTURE.md) for individual modules.
 
 ## Services and command dispatcher
 
-`crates/sori-core` holds the domain layer copied from the Qt-era `core/` crate
-with Qt/mpv adapters removed. `crates/sori-node` exposes `init`,
+`crates/sori-core` owns application services, persistence and Korean analysis.
+`crates/sori-node` exposes `init`,
 `initLibrary` and `invoke(command, payload)` through napi-rs.
 
 | Module                                          | Responsibility                                             |
 | ----------------------------------------------- | ---------------------------------------------------------- |
-| `db.rs`, `schema.sql`                           | SQLite initialization and explicit migrations              |
+| `db.rs`, `schema.sql`                           | SQLite initialization and schema updates                   |
 | `library_service.rs`                            | Library state and domain operations; no UI dependency      |
 | `documents.rs`, `document_import.rs`            | TXT/PDF import validation and storage                      |
 | `vocabulary.rs`                                 | Saved words, meanings, tags, and source snapshots          |
@@ -63,14 +63,14 @@ with Qt/mpv adapters removed. `crates/sori-node` exposes `init`,
 
 ## Persistence
 
-- Database: `library.sqlite3` under `GenericDataLocation/com.sori.app`, matching
-  the Qt app. `SORI_DATA_DIR` overrides it for tests.
+- Database: `library.sqlite3` in the platform-specific
+  [library directory](../DEVELOPING.md#library-data). `SORI_DATA_DIR` overrides it.
 - Each operation owns a connection, enables foreign keys, and uses a five-second
   busy timeout.
 - `schema.sql` covers media, progress, vocabulary/meanings/tags, transcripts,
   YouTube subscriptions/history, and settings.
-- Missing pre-release columns (`pdf_path`, `duration`, `thumbnail`) are added
-  explicitly; new tables are created with `IF NOT EXISTS`.
+- Initialization creates tables with `IF NOT EXISTS` and ensures the
+  `pdf_path`, `duration` and `thumbnail` columns exist in one transaction.
 - Saved words retain source title, context, and meaning snapshots after source
   removal. Videos stay at their original paths; PDFs are copied into managed
   `pdfs/` storage.
@@ -134,8 +134,8 @@ Home manual refresh rereads key/channel configuration and reloads the first resu
 page. Home and Explore share a compact loading indicator at the top of the grid;
 loaded cards remain available until the refreshed response succeeds.
 Rust returns subscription uploads newest-first. On an initial feed or refresh,
-Discovery deduplicates them, pins the newest upload and shuffles the tail, as Qt's
-`showFeed` did. This is presentation ordering in `lib/youtube/feed.ts`; search and
+Discovery deduplicates them, pins the newest upload and shuffles the tail.
+`lib/youtube/feed.ts` owns this presentation ordering; search and
 appended pages preserve their returned order, and existing cards never reshuffle
 during pagination.
 Home's `DiscoveryResults` triggers pagination near the scroll container's end,
@@ -194,7 +194,7 @@ skips the visual movement.
 ## Media and progress
 
 - Chromium `<video>` plays local media through the privileged `sori-media://`
-  Range protocol; there is no mpv or native player addon.
+  Range protocol.
 - Local resume thumbnails use `sori-thumbnail://video/<id>.jpg`, restricted to
   managed JPEGs under the library thumbnail directory. Rust prepares missing
   metadata/thumbnails through `video:thumbnail`; imported media stays in place.
@@ -223,10 +223,12 @@ skips the visual movement.
   `scripts/setup-kiwi.mjs`; ordinary builds do not download them.
 - electron-builder produces AppImage, per-user NSIS installer, and DMG with the
   app icon, ASAR, unpacked native addon, Kiwi resources and FFmpeg binaries.
-- CI validates Ubuntu 24.04 LTS, Windows x86_64 and macOS arm64 on PRs, main pushes
-  and manual runs. Only `v*` tag pushes package and upload SHA-256 manifests and
-  installers. GitHub release creation/publication remains manual. The `(check)`
-  platform job names are required by repository rules.
+- CI selects affected checks for PRs and main pushes. Native checks run on
+  Ubuntu 24.04 LTS, Windows x86_64 and macOS arm64; portable checks run on Linux.
+  Manual runs, version tags and shared build/configuration changes run full
+  validation. Only `v*` tag pushes package and upload SHA-256 manifests and
+  installers. GitHub releases are created and published manually. The `(check)`
+  platform job names are required by repository rules. See [RELEASING.md](RELEASING.md).
 - Signing/notarization are separate release steps and are not configured.
 
 ### KRDict website view
@@ -238,9 +240,9 @@ The view has no preload or Node integration, uses a separate nonpersistent
 session, denies permissions/downloads, and restricts navigation to HTTPS KRDict.
 Svelte reports visible bounds during sidebar animation, resizing, scrolling and
 zoom. Inactive tabs and application dialogs hide the view; sidebar disposal,
-window closure and renderer failure close its web contents. View IDs prevent an
-old component's cleanup from closing a replacement. Website loading states are
-sent through the existing event envelope. API-based Analysis lookup is separate.
+window closure and renderer failure close its web contents. View IDs prevent a
+disposed component's cleanup from closing the active view. Website loading states
+are sent through the event envelope. API-based Analysis lookup is separate.
 
 Dictionary website scrollbars are styled by `dictionary-scrollbars.cjs`. It applies
 CSS only to HTTPS child frames directly under the app, excluding YouTube, and to

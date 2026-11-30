@@ -15,8 +15,8 @@ layouts and measurements.
 ## Consistency
 
 - Reuse `src/lib/components/` and the OKLCH tokens in `theme.css`.
-- Tailwind 4, Lucide icons, and shadcn-svelte conventions come from the original
-  Svelte app; keep the same spacing, typography, colors and control behavior.
+- Use Tailwind 4, Lucide icons and shadcn-svelte conventions for consistent
+  spacing, typography, colors and control behavior.
 - Use Inter for UI and Noto Sans KR for Korean reading text by default.
 - Design light and dark themes together, with comfortable line height and contrast.
 - Primary actions use dark buttons with light text in light mode and the inverse
@@ -27,7 +27,7 @@ layouts and measurements.
 
 ## Shared shell
 
-The shell reuses the original Svelte sidebar, sheet and tooltip components.
+The shell uses shared Svelte sidebar, sheet and tooltip components.
 Desktop navigation supports a persisted icon-only mode and Ctrl/Cmd+B; narrow
 windows use a modal navigation drawer that closes after selecting a page.
 The header keeps the page title and mobile navigation toggle in view. Header and
