@@ -26,14 +26,20 @@ dictionary lookups and YouTube features need an internet connection.
 ## Getting started
 
 See [DEVELOPING.md](DEVELOPING.md) to build and run from source. The app uses
-Electron, Svelte and Rust; packages ship for Linux, Windows and macOS.
+Electron, Svelte and Rust; package targets are Linux x86_64, Windows x86_64 and
+macOS arm64.
 
 The [project structure guide](docs/PROJECT_STRUCTURE.md) maps the Electron,
 Svelte, and Rust code. Sori targets the Electron desktop app; a separate browser
 or localhost client is not planned.
 
 The [usage guide](docs/USAGE.md) covers reading, playback controls, and
-dictionaries. [MIGRATION.md](MIGRATION.md) records the move from Qt to Electron.
+dictionaries. [MIGRATION.md](MIGRATION.md) records the move from Qt to Electron;
+[the frontend rework checklist](docs/FRONTEND_REWORK.md) records UI acceptance.
+
+[CI validates](docs/RELEASING.md) pull requests, pushes to `main`, and manual runs.
+Only `v*` tag pushes create packages, checksums, and package artifacts. Creating
+and publishing a GitHub release remains manual.
 
 ## Contributing
 

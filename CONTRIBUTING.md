@@ -41,6 +41,17 @@ For commit messages, use `type(scope): description`, for example
 `fix(reader): preserve PDF sharpness` or `docs: clarify setup`. For branches,
 use `type/description`, such as `fix/reader-zoom`.
 
+## CI and release builds
+
+Pull requests and pushes to `main` run the Electron validation matrix on Linux,
+Windows and macOS. Manual workflow runs also validate without packaging. Only
+`v*` tag pushes create installer artifacts and checksums; see
+[RELEASING.md](docs/RELEASING.md).
+
+Keep the platform check names ending in `(check)`: repository rules require
+those names before merging. Follow the repository's squash-merge policy and
+resolve required checks without bypassing them.
+
 ## Pull requests
 
 Describe what changed and why, link the related issue, and list what you

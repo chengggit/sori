@@ -1,8 +1,9 @@
 # Sori Electron release (TEMPLATE)
 
 Copy this file to `.github/releases/<version>.md` and fill it in before tagging
-an Electron release. The existing release workflow attaches the file matching
-the tag as the release description.
+an Electron release. A `v*` tag push builds package artifacts after validation.
+Use this file as the description when creating the GitHub release manually; CI
+does not create or publish the release.
 
 ## What's included
 
