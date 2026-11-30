@@ -1,32 +1,3 @@
-use std::{
-    collections::{HashMap, HashSet},
-    time::Instant,
-};
-
-#[derive(Default)]
-pub struct LibraryJobs {
-    pub pending_thumbnails: HashSet<i64>,
-    pub pending_metadata: HashSet<String>,
-    pub pending_durations: HashSet<String>,
-    pub last_thumbnail_attempt: HashMap<i64, Instant>,
-    pub last_metadata_attempt: HashMap<String, Instant>,
-    pub last_duration_attempt: HashMap<String, Instant>,
-}
-
-pub fn youtube_metadata(
-    database: &crate::db::Database,
-    id: &str,
-) -> Result<crate::youtube::Metadata, String> {
-    let metadata = crate::youtube::fetch_metadata(id)?;
-    crate::youtube::update_metadata(&database.connect()?, id, &metadata.title, &metadata.channel)?;
-    Ok(metadata)
-}
-
-pub fn youtube_duration(database: &crate::db::Database, id: &str) -> Result<(), String> {
-    let duration = crate::youtube::fetch_duration(id)?;
-    crate::youtube::update_duration(&database.connect()?, id, duration)
-}
-
 pub fn video_thumbnail(database: &crate::db::Database, id: i64) -> Result<bool, String> {
     use crate::video_library;
     use std::path::Path;

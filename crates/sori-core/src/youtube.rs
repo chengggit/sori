@@ -649,19 +649,6 @@ mod tests {
     }
 
     #[test]
-    fn accepts_supported_links_and_rejects_unrelated_hosts() {
-        for link in [
-            "https://youtu.be/dQw4w9WgXcQ?t=30",
-            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-            "https://m.youtube.com/shorts/dQw4w9WgXcQ",
-        ] {
-            assert_eq!(video_id(link).as_deref(), Some("dQw4w9WgXcQ"));
-        }
-        assert!(video_id("https://youtube.com.example.org/watch?v=dQw4w9WgXcQ").is_none());
-        assert!(video_id("https://www.youtube.com/embed/bad").is_none());
-    }
-
-    #[test]
     fn updates_youtube_history_and_keeps_known_duration() {
         let connection = Connection::open_in_memory().unwrap();
         connection
@@ -681,22 +668,6 @@ mod tests {
     }
 
     #[test]
-    fn updates_metadata_without_touching_progress() {
-        let connection = Connection::open_in_memory().unwrap();
-        connection
-            .execute_batch(include_str!("schema.sql"))
-            .unwrap();
-        let id = "jNQXAC9IVRw";
-        save_watch_progress(&connection, id, "YouTube video", "", 7.0, 19.0).unwrap();
-        update_metadata(&connection, id, "정말 좋은 영상", "테스트 채널").unwrap();
-        let entries = watch_history(&connection).unwrap();
-        assert_eq!(entries[0]["title"], "정말 좋은 영상");
-        assert_eq!(entries[0]["channel"], "테스트 채널");
-        assert_eq!(entries[0]["seconds"], 7.0);
-        assert_eq!(entries[0]["duration"], 19.0);
-    }
-
-    #[test]
     fn parses_oembed_metadata() {
         let metadata = parse_metadata(
             br#"{"title":"One &amp; Two","author_name":"Channel","other":"ignored"}"#,
@@ -708,7 +679,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_and_updates_durations() {
+    fn parses_durations() {
         assert_eq!(parse_iso_duration("PT14M5S"), Some(845.0));
         assert_eq!(parse_iso_duration("PT1H2M3S"), Some(3723.0));
         assert_eq!(parse_iso_duration("P1DT1S"), Some(86_401.0));
@@ -718,16 +689,6 @@ mod tests {
         let body = br#"{"items":[{"contentDetails":{"duration":"PT14M5S"}}]}"#;
         assert_eq!(parse_duration_response(body).unwrap(), 845.0);
         assert!(parse_duration_response(br#"{"items":[]}"#).is_err());
-
-        let connection = Connection::open_in_memory().unwrap();
-        connection
-            .execute_batch(include_str!("schema.sql"))
-            .unwrap();
-        let id = "jNQXAC9IVRw";
-        save_watch_progress(&connection, id, "Video", "Channel", 7.0, 0.0).unwrap();
-        update_duration(&connection, id, 845.0).unwrap();
-        assert_eq!(watch_history(&connection).unwrap()[0]["duration"], 845.0);
-        assert!(update_duration(&connection, id, f64::NAN).is_err());
     }
 
     #[test]

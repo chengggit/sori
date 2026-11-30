@@ -55,12 +55,16 @@ jobs:
           cache-dependency-path: package-lock.json
       - uses: dtolnay/rust-toolchain@stable
         if: needs.changes.outputs.run_ci == 'true'
+        with:
+          components: clippy
       - run: npm ci
         if: needs.changes.outputs.run_ci == 'true'
       - name: Prepare Kiwi resources
         if: needs.changes.outputs.run_ci == 'true'
         run: npm run setup:kiwi
       - run: npm run test:setup
+        if: needs.changes.outputs.run_ci == 'true'
+      - run: npm run lint:rust
         if: needs.changes.outputs.run_ci == 'true'
       - run: npm run test:core
         if: needs.changes.outputs.run_ci == 'true'
