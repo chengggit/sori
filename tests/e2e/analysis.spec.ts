@@ -408,8 +408,12 @@ test("dictionary tabs lift while dragging and slide neighbors into the vacated s
   await naver.click();
   await expect(naver).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Control+Shift+Equal");
-  await page.locator(".text-column").evaluate(async (element) => {
-    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  await expect(page.locator("html")).toHaveCSS("zoom", "1.1");
+  // The first reorder is still settling on other tabs; wait for those transforms,
+  // not the unrelated reader-content animation, before measuring the reverse drag.
+  await page.getByRole("tablist", { name: "Word tools" }).evaluate(async (element) => {
+    await document.fonts.ready;
+    await Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
   });
   await naver.hover();
   const moved = (await naver.boundingBox())!;
