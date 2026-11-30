@@ -16,16 +16,44 @@ const storageKey = "sori-token-cache";
 const memoryCache = new Map<string, KoreanToken[]>();
 const maxEntries = 80;
 
-function readPersistentCache(): Record<string, KoreanToken[]> {
+function readPersistentCache(): Record<string, unknown> {
+  // Passage text is arbitrary: keys such as "constructor" and "__proto__" are data.
+  const cache: Record<string, unknown> = Object.create(null);
   try {
     const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
-    return value && typeof value === "object" ? (value as Record<string, KoreanToken[]>) : {};
+    if (value && typeof value === "object" && !Array.isArray(value)) Object.assign(cache, value);
   } catch {
-    return {};
+    // Malformed or unavailable storage is a cache miss, not an analysis failure.
   }
+  return cache;
 }
 
-function writePersistentCache(cache: Record<string, KoreanToken[]>) {
+function validIndex(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function validCachedTokens(value: unknown, length: number): value is KoreanToken[] {
+  return (
+    Array.isArray(value) &&
+    value.every((item: unknown) => {
+      if (!item || typeof item !== "object") return false;
+      const token = item as Record<string, unknown>;
+      return (
+        typeof token.form === "string" &&
+        typeof token.tag === "string" &&
+        typeof token.surface === "string" &&
+        validIndex(token.start) &&
+        validIndex(token.end) &&
+        token.start <= token.end &&
+        token.end <= length &&
+        validIndex(token.wordIndex) &&
+        validIndex(token.sentenceIndex)
+      );
+    })
+  );
+}
+
+function writePersistentCache(cache: Record<string, unknown>) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(cache));
   } catch {
@@ -42,7 +70,7 @@ export async function tokenizeText(text: string): Promise<KoreanToken[]> {
   if (memory) return memory;
 
   const persistent = readPersistentCache()[key];
-  if (persistent) {
+  if (validCachedTokens(persistent, text.length)) {
     memoryCache.set(key, persistent);
     return persistent;
   }
