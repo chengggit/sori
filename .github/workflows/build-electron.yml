@@ -11,9 +11,22 @@ concurrency:
   group: electron-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  changes:
+    name: Detect documentation-only changes
+    runs-on: ubuntu-latest
+    outputs:
+      run_ci: ${{ steps.changes.outputs.run_ci }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: changes
+        run: node scripts/ci-changes.mjs
   build:
+    needs: changes
+    if: ${{ always() && !cancelled() }}
     name: ${{ matrix.name }} (${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && 'package' || 'check' }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.changes.outputs.run_ci == 'false' && 'ubuntu-latest' || matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -26,41 +39,65 @@ jobs:
           - os: macos-15
             name: macOS arm64
     steps:
+      - name: Verify change detection
+        if: needs.changes.result != 'success'
+        run: exit 1
+      - name: Documentation-only change
+        if: needs.changes.outputs.run_ci == 'false'
+        run: echo "Skipping builds and tests for documentation-only changes."
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.run_ci == 'true'
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.run_ci == 'true'
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
       - uses: dtolnay/rust-toolchain@stable
+        if: needs.changes.outputs.run_ci == 'true'
       - run: npm ci
+        if: needs.changes.outputs.run_ci == 'true'
       - name: Prepare Kiwi resources
+        if: needs.changes.outputs.run_ci == 'true'
         run: npm run setup:kiwi
       - run: npm run test:setup
+        if: needs.changes.outputs.run_ci == 'true'
       - run: npm run test:core
+        if: needs.changes.outputs.run_ci == 'true'
       - run: npm run native
+        if: needs.changes.outputs.run_ci == 'true'
       - run: npm run test:native
+        if: needs.changes.outputs.run_ci == 'true'
       - run: npm run test:http-bridge
+        if: needs.changes.outputs.run_ci == 'true'
       - run: npm run test:persistence
+        if: needs.changes.outputs.run_ci == 'true'
       - run: npm run test:migration
+        if: needs.changes.outputs.run_ci == 'true'
       - run: npm run typecheck
+        if: needs.changes.outputs.run_ci == 'true'
       - run: npm run test:unit
+        if: needs.changes.outputs.run_ci == 'true'
       - run: npm run test:electron
+        if: needs.changes.outputs.run_ci == 'true'
       - run: npm run build
+        if: needs.changes.outputs.run_ci == 'true'
       - name: Install Playwright Chromium
+        if: needs.changes.outputs.run_ci == 'true'
         run: npx playwright install chromium
       - name: Install Playwright system dependencies
-        if: runner.os == 'Linux'
+        if: needs.changes.outputs.run_ci == 'true' && (runner.os == 'Linux')
         run: npx playwright install-deps chromium
       - run: npm run test:e2e
+        if: needs.changes.outputs.run_ci == 'true'
       - name: Package
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: needs.changes.outputs.run_ci == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
         run: npm run package
       - name: Checksums
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: needs.changes.outputs.run_ci == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
         run: npm run checksums
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: needs.changes.outputs.run_ci == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
         with:
           name: electron-${{ matrix.os }}
           path: |
