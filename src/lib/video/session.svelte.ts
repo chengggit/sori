@@ -7,6 +7,7 @@ import {
 } from "$lib/library/commands";
 import {
   exposeVideo,
+  releaseVideo,
   probeVideo,
   videoTrack,
   attachSubtitles,
@@ -87,6 +88,10 @@ export class WatchSession {
     this.alive = false;
     this.requests.primary++;
     this.requests.secondary++;
+    if (this.source) {
+      void releaseVideo(this.source.id);
+      this.source = null;
+    }
   }
   async load() {
     const text = readTextTranscript(this.wordSource).then((reply) => {
@@ -142,7 +147,10 @@ export class WatchSession {
         this.primary = "attached";
       }
       const opened = await exposeVideo(saved.data.path);
-      if (!this.alive) return;
+      if (!this.alive) {
+        if (opened.ok && opened.data) void releaseVideo(opened.data.id);
+        return;
+      }
       if (!opened.ok || !opened.data) {
         this.error = opened.error || "Could not open video.";
         this.loading = false;

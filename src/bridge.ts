@@ -7,6 +7,7 @@ export type Command =
   | "dialog:openVideo"
   | "dialog:openTranscript"
   | "video:expose"
+  | "video:release"
   | "video:probe"
   | "video:track"
   | "video:attach"

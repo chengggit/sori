@@ -43,6 +43,8 @@ const desktopPlatform: Platform = {
         return native(() => host.invoke<T>("dialog:openVideo"));
       case "video:expose":
         return native(() => host.invoke<T>("video:expose", payload.path));
+      case "video:release":
+        return native(() => host.invoke<T>("video:release", payload.id));
       case "video:probe":
         return native(() => host.invoke<T>("video:probe", payload.id));
       case "video:track":
