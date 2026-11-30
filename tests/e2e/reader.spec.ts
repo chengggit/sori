@@ -1,11 +1,11 @@
 import { expect, test } from "./fixtures";
-function pdfFixture() {
+function pdfFixture(pages = 3) {
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R] /Count 3 >>",
+    `<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${4 + i * 2} 0 R`).join(" ")}] /Count ${pages} >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
   ];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < pages; i++) {
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`,
     );
@@ -195,4 +195,56 @@ test("PDF fits Book view and preserves its page across zoom, Scroll and resize",
   await expect(page.getByTestId("import-text")).toBeVisible();
   await page.keyboard.press("Control+Shift+Equal");
   expect(await page.evaluate(() => document.documentElement.style.zoom)).not.toBe(appZoom);
+});
+
+test("long PDFs retain only nearby canvases while restoring distant pages", async ({ page }) => {
+  await page.route("**/long.pdf", (route) =>
+    route.fulfill({ contentType: "application/pdf", body: pdfFixture(60) }),
+  );
+  await page.addInitScript(() => {
+    const open = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method: string, url: string | URL, ...args: any[]) {
+      return (open as any).call(
+        this,
+        method,
+        String(url).startsWith("sori-pdf:") ? "/long.pdf" : url,
+        ...args,
+      );
+    };
+    (window as any).sori = {
+      onEvent: () => () => {},
+      invoke: async (_channel: string, command: string) => ({
+        ok: true,
+        error: "",
+        data:
+          command === "document:read"
+            ? { content: "", pdfPath: "long.pdf", position: 0.5 }
+            : command === "library:state"
+              ? {
+                  documents: [{ id: 1, title: "Long PDF" }],
+                  videos: [],
+                  vocabulary: [],
+                  youtubeHistory: [],
+                }
+              : null,
+      }),
+    };
+  });
+  await page.goto("/#/reader?id=1");
+  await expect(page.getByTestId("pdf-page")).toHaveText("Page 31 / 60");
+  await page.getByRole("button", { name: "Scroll", exact: true }).click();
+  const container = page.getByTestId("pdf-container");
+  await expect(container.locator('[data-page="31"] canvas')).toBeVisible();
+  await expect.poll(() => container.locator("canvas").count()).toBeLessThanOrEqual(7);
+  await expect(container.locator('[data-page="1"] canvas')).toHaveCount(0);
+  await container.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(container.locator('[data-page="60"] canvas')).toBeVisible();
+  await expect(container.locator('[data-page="31"] canvas')).toHaveCount(0);
+  await expect.poll(() => container.locator("canvas").count()).toBeLessThanOrEqual(7);
+  await page.getByRole("button", { name: "Book", exact: true }).click();
+  await expect(page.getByTestId("pdf-page")).toHaveText("Page 60 / 60");
+  await expect(container.locator("canvas")).toHaveCount(1);
+  await expect(page.getByTestId("pdf-error")).toHaveCount(0);
 });
