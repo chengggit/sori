@@ -11,6 +11,7 @@ PR guidance is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - [Development](#development)
 - [Windows development](#windows-development)
 - [Testing](#testing)
+- [Optional YouTube caption helper](#optional-youtube-caption-helper)
 - [Additional options](#additional-options)
 
 ## Dependencies
@@ -31,13 +32,13 @@ git clone https://github.com/chengggit/sori.git
 cd sori
 npm ci
 cmake -P scripts/setup-kiwi.cmake
-npm run native
 npm run package
 npm run checksums
 ```
 
 The package target builds the renderer, the release napi addon, and a platform
-package in `release/`, then writes `SHA256SUMS.txt`.
+package in `release/`. Run `npm run checksums` separately to write
+`release/SHA256SUMS.txt`.
 
 - **Linux x86_64:** AppImage. Without FUSE, use `APPIMAGE_EXTRACT_AND_RUN=1`.
 - **macOS arm64:** DMG.
@@ -49,9 +50,12 @@ Packages are unsigned; macOS packages are not notarized. For releases see
 To build without packaging:
 
 ```sh
+npm run native
 npm run build
-npm run dev
 ```
+
+To launch the development app, use `npm run dev` as described below. Local
+`npm run package` remains available regardless of CI triggers.
 
 ## Development
 
@@ -82,7 +86,9 @@ mpv build, or Vulkan SDK is required. Prepare Kiwi with
 ```sh
 npm run test:core        # Rust domain tests
 npm run test:native      # Kiwi analysis through the addon
+npm run test:http-bridge # real HTTP client dispatch with offline proxy failures
 npm run test:persistence # CRUD through the bridge on a temp DB
+node scripts/smoke-watch.mjs # Watch transcripts, sidecars and vocabulary on temp DBs
 npm run test:migration   # upgrade the old Tauri schema fixture
 npm run test:unit        # Vitest helpers
 npm run test:electron    # Electron IPC/security regressions (no display)
@@ -90,7 +96,33 @@ npm run test:e2e         # Playwright renderer tests
 npm run format:check             # Prettier (with Svelte plugin)
 ```
 
-Playwright needs a browser once: `npx playwright install chromium`.
+Build the debug addon with `npm run native` before native or persistence smokes.
+Playwright needs a browser once: `npx playwright install chromium`. On Linux,
+`npx playwright install-deps chromium` installs the browser's system dependencies.
+Browser fixtures do not replace real Electron or packaged-app checks.
+
+CI validates PRs, pushes to `main` and manual runs; only `v*` tag pushes package
+and upload artifacts. The exact matrix and commands live in
+[the workflow](.github/workflows/build-electron.yml). See
+[RELEASING.md](docs/RELEASING.md) for the tag and publication process.
+
+## Optional YouTube caption helper
+
+Caption listing/fetching requires Python and the pinned helper dependency. In a
+Linux/macOS source checkout:
+
+```sh
+python3 -m venv .venv-youtube
+.venv-youtube/bin/python -m pip install -r scripts/requirements-youtube.txt
+.venv-youtube/bin/python -m unittest discover -s tests/python
+```
+
+On Windows, use `python -m venv .venv-youtube`, then the interpreter at
+`.venv-youtube/Scripts/python.exe` for the pip and unittest commands. The native
+core detects this development environment; `SORI_PYTHON` can select a different
+interpreter with the same dependency installed. Standalone Python is not bundled
+in Electron packages. Missing helper dependencies do not block local playback or
+saved transcripts.
 
 ## Additional options
 
@@ -98,10 +130,12 @@ Playwright needs a browser once: `npx playwright install chromium`.
 - `SORI_ENV_FILE=/path/to/.env.local` — point the YouTube key fallback at a
   specific file.
 - `SORI_YOUTUBE_API_KEY=...` — environment fallback when no key is saved.
+- `SORI_PYTHON=/path/to/python` — interpreter for the optional caption helper.
 - `SORI_SMOKE_HASH=<route>` — internal harness for packaged smoke checks.
 - Kiwi setup honours `KIWI_DESTINATION` and `SORI_ALLOW_DOWNLOADS`-style
   preparation; see `scripts/setup-kiwi.cmake` for the pinned resources.
 
-Debugging: run `npm run dev`, then use Electron's DevTools from the
-window menu or a debugger attached to the main process. Rust changes require
-`npm run native` to rebuild the addon.
+Debugging: attach a debugger to Electron's main process. Press Ctrl+Shift+I
+(Cmd+Shift+I on macOS) in the app to toggle renderer DevTools; no menu bar or
+in-app status bar is added. Development and packaged windows both omit the
+native menu bar. Rust changes require `npm run native` to rebuild the addon.

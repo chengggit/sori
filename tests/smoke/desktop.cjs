@@ -1,5 +1,5 @@
 const { execFileSync } = require("node:child_process");
-const { writeFileSync } = require("node:fs");
+const { writeFileSync, copyFileSync, unlinkSync } = require("node:fs");
 const { join } = require("node:path");
 const { tmpdir } = require("node:os");
 
@@ -13,7 +13,8 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
     () => finishSmoke(2, "Smoke check timed out waiting for the page."),
     20_000,
   );
-  window.webContents.once("did-fail-load", (_event, code, description) => {
+  window.webContents.on("did-fail-load", (_event, code, description, _url, isMainFrame) => {
+    if (!isMainFrame) return;
     clearTimeout(watchdog);
     finishSmoke(1, `Smoke check failed to load: ${description} (${code})`);
   });
@@ -30,26 +31,158 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         finishSmoke(1);
         return;
       }
-      if (smokeHash === "settings") {
-        await window.webContents.executeJavaScript(`location.hash = '#/settings'`);
-        for (let attempt = 0; attempt < 20; attempt += 1) {
-          await new Promise((resolve) => setTimeout(resolve, 300));
-          const ready = await window.webContents.executeJavaScript(
-            'Boolean(document.querySelector("[data-testid=appearance-settings]"))',
-          );
-          if (ready) break;
-        }
-        await window.webContents.executeJavaScript(
-          'document.querySelector("[data-testid=settings-theme-dark]").click()',
+      if (smokeHash === "home") {
+        const path = join(process.env.SORI_DATA_DIR, "home-smoke.mkv");
+        execFileSync(
+          app.isPackaged
+            ? join(process.resourcesPath, "bin", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg")
+            : "ffmpeg",
+          [
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=blue:s=320x240:d=4",
+            "-pix_fmt",
+            "yuv420p",
+            "-y",
+            path,
+          ],
+          { timeout: 30000 },
         );
+        const seeded = await window.webContents.executeJavaScript(`(async () => {
+          const imported = await window.sori.invoke('core:invoke', 'video:import', { path: ${JSON.stringify(path)} });
+          if (!imported.ok) throw new Error(imported.error);
+          const id = imported.data.id;
+          const saved = await window.sori.invoke('core:invoke', 'video:saveProgress', { id, seconds: 1, duration: 4 });
+          if (!saved.ok) throw new Error(saved.error);
+          const thumbnail = await window.sori.invoke('core:invoke', 'video:thumbnail', { id });
+          if (!thumbnail.ok) throw new Error(thumbnail.error);
+          return id;
+        })()`);
+        // Remount Home after seeding the real temporary library.
+        await window.webContents.executeJavaScript(`location.hash = '#/library'`);
         await new Promise((resolve) => setTimeout(resolve, 300));
-        const state = await window.webContents.executeJavaScript(`(() => ({
-        dark: document.documentElement.classList.contains('dark'),
-        sections: ['appearance-settings', 'dictionary-settings', 'youtube-settings', 'embed-settings']
-          .filter((id) => document.querySelector('[data-testid=' + id + ']')).length,
-      }))()`);
+        await window.webContents.executeJavaScript(`location.hash = '#/home'`);
+        let result;
+        for (let attempt = 0; attempt < 30; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          result = await window.webContents.executeJavaScript(`(() => {
+            const card = document.querySelector('[data-testid=resume-card]');
+            const img = card?.querySelector('img');
+            return { text: card?.textContent, loaded: !!img?.naturalWidth, href: card?.querySelector('a')?.getAttribute('href') };
+          })()`);
+          if (result.loaded) break;
+        }
         clearTimeout(watchdog);
-        finishSmoke(state.dark && state.sections === 4 ? 0 : 1, `Settings: ${JSON.stringify(state)}`);
+        finishSmoke(
+          result.loaded && result.href === "#/watch?id=" + seeded ? 0 : 1,
+          `Home page: ${JSON.stringify(result)}`,
+        );
+        return;
+      }
+      if (smokeHash === "settings") {
+        const js = (code) => window.webContents.executeJavaScript(code);
+        const waitFor = async (code) => {
+          for (let attempt = 0; attempt < 30; attempt++) {
+            if (await js(code)) return true;
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
+          throw new Error("Settings UI did not reach the expected state.");
+        };
+        const click = (label) =>
+          js(`(() => {
+          const button = [...document.querySelectorAll('[data-testid=settings-content] button')]
+            .find(node => node.textContent.trim() === ${JSON.stringify(label)});
+          if (!button) throw new Error('Missing Settings control');
+          button.click();
+        })()`);
+        const choose = (text) =>
+          js(`(() => {
+          const option = [...document.querySelectorAll('[role=option]')]
+            .find(node => node.textContent.trim() === ${JSON.stringify(text)});
+          if (!option) throw new Error('Missing Settings option');
+          for (const type of ['pointerdown', 'pointerup'])
+            option.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: 0, clientY: 0 }));
+        })()`);
+        const fill = (label, value) =>
+          js(`(() => {
+          const field = document.querySelector('input[aria-label=' + ${JSON.stringify(JSON.stringify(label))} + ']');
+          field.focus();
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(value)});
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+        })()`);
+        await js(`location.hash = '#/library'`);
+        await waitFor(`Boolean(document.querySelector('[data-testid=nav-settings]'))`);
+        await js(`document.querySelector('[data-testid=nav-settings]').click()`);
+        await waitFor(`Boolean(document.querySelector('[data-testid=appearance-settings]'))`);
+        const stayed = await js(`location.hash === '#/library'`);
+        await js(`document.querySelector('[data-testid=settings-theme]').click()`);
+        await waitFor(`Boolean(document.querySelector('[role=option]'))`);
+        await choose("Dark");
+        await waitFor(`document.documentElement.classList.contains('dark')`);
+        await click("Dictionaries");
+        await js(`document.querySelector('[data-testid=dictionary-settings] [role=combobox]').click()`);
+        await waitFor(`Boolean(document.querySelector('[role=option]'))`);
+        await choose("KRDict");
+        await waitFor(`Boolean(document.querySelector('[aria-label="KRDict API key"]'))`);
+        await fill("KRDict API key", "0123456789abcdef0123456789abcdef");
+        await js(`document.activeElement.blur()`);
+        await waitFor(
+          `[...document.querySelectorAll('[data-testid=dictionary-settings] p')].some(node => node.textContent === 'KRDict API key saved.')`,
+        );
+        await waitFor(
+          `document.querySelector('[data-testid=dictionary-settings] [role=combobox]').textContent.includes('KRDict')`,
+        );
+        await waitFor(
+          `document.querySelector('[aria-label="KRDict API key"]').value === '0123456789abcdef0123456789abcdef'`,
+        );
+        const dictionary = await js(`window.sori.invoke('core:invoke', 'dictionary:settings', {})`);
+        await fill("KRDict API key", "");
+        await js(`document.activeElement.blur()`);
+        await waitFor(
+          `document.querySelector('[data-testid=dictionary-settings] [role=combobox]').textContent.includes('Wiktionary')`,
+        );
+        await click("Connections");
+        await waitFor(`!document.querySelector('[aria-label="YouTube API key"]').disabled`);
+        await fill("YouTube API key", "AIzaSettingsSmoke123456");
+        await js(`document.activeElement.blur()`);
+        await waitFor(
+          `[...document.querySelectorAll('[data-testid=youtube-settings] p')].some(node => node.textContent === 'YouTube API key saved.')`,
+        );
+        await waitFor(
+          `document.querySelector('[aria-label="YouTube API key"]').value === 'AIzaSettingsSmoke123456'`,
+        );
+        const youtube = await js(`window.sori.invoke('core:invoke', 'youtube:settings', {})`);
+        await fill("YouTube API key", "");
+        await js(`document.activeElement.blur()`);
+        await waitFor(
+          `[...document.querySelectorAll('[data-testid=youtube-settings] p')].some(node => node.textContent === 'Saved YouTube key removed.')`,
+        );
+        const cleared = await js(`window.sori.invoke('core:invoke', 'youtube:settings', {})`);
+        const state = await js(
+          `({ dark: document.documentElement.classList.contains('dark'), sections: ['appearance-settings', 'dictionary-settings', 'youtube-settings', 'embed-settings'].filter(id => document.querySelector('[data-testid=' + id + ']')).length })`,
+        );
+        clearTimeout(watchdog);
+        finishSmoke(
+          stayed &&
+            state.dark &&
+            state.sections === 4 &&
+            dictionary.data.provider === "krdict" &&
+            dictionary.data.hasKey &&
+            youtube.data.saved &&
+            !cleared.data.saved
+            ? 0
+            : 1,
+          `Settings: ${JSON.stringify({
+            stayed,
+            ...state,
+            dictionary: { provider: dictionary.data.provider, hasKey: dictionary.data.hasKey },
+            youtube: { saved: youtube.data.saved },
+            cleared: { saved: cleared.data.saved },
+          })}`,
+        );
         return;
       }
       if (smokeHash === "youtube") {
@@ -67,6 +200,16 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         };
       })()`);
         await window.webContents.executeJavaScript(`location.hash = '#/explore'`);
+        for (let attempt = 0; attempt < 20; attempt++) {
+          const ready = await window.webContents.executeJavaScript(
+            'Boolean(document.querySelector("[data-testid=explore-page]"))',
+          );
+          if (ready) break;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        await window.webContents.executeJavaScript(`(() => {
+          [...document.querySelectorAll('button')].find(node => node.textContent.trim() === 'Paste video link')?.click();
+        })()`);
         for (let attempt = 0; attempt < 20; attempt += 1) {
           await new Promise((resolve) => setTimeout(resolve, 300));
           const ready = await window.webContents.executeJavaScript(
@@ -81,12 +224,12 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         field.dispatchEvent(new Event('input', { bubbles: true }));
       })()`);
         await window.webContents.executeJavaScript(`(() => {
-        const play = [...document.querySelectorAll('button')].find((node) => node.textContent.trim() === 'Play');
+        const play = [...document.querySelectorAll('button')].find((node) => node.textContent.trim() === 'Open video');
         play?.click();
       })()`);
         await new Promise((resolve) => setTimeout(resolve, 800));
         const src = await window.webContents.executeJavaScript(
-          'document.querySelector("[data-testid=youtube-player] iframe")?.src ?? ""',
+          'document.querySelector("iframe[data-testid=youtube-player]")?.src ?? ""',
         );
         clearTimeout(watchdog);
         finishSmoke(
@@ -131,7 +274,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         );
         await new Promise((resolve) => setTimeout(resolve, 800));
         const panel = await window.webContents.executeJavaScript(
-          'Boolean(document.querySelector("[data-testid=dictionary-panel]"))',
+          'Boolean(document.querySelector("[data-testid=analysis-panel]"))',
         );
         const tabs = await window.webContents.executeJavaScript(
           'document.querySelectorAll("[data-testid^=embed-tab-]").length',
@@ -143,7 +286,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
             settings.provider === "wiktionary" &&
             settings.hasKey &&
             panel &&
-            tabs === 2
+            tabs >= 3
             ? 0
             : 1,
           `Dictionary: ${JSON.stringify({ settings, panel, tabs })}`,
@@ -202,13 +345,47 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
           );
           if (caption.includes("안녕하세요")) break;
         }
+        for (let attempt = 0; attempt < 30; attempt++) {
+          const ready = await window.webContents.executeJavaScript(
+            'Boolean(document.querySelector("[data-testid=primary-caption] [role=button]"))',
+          );
+          if (ready) break;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
         await window.webContents.executeJavaScript(`(() => {
-        document.querySelector('[data-testid=primary-caption] button')?.click();
+        document.querySelector('[data-testid=primary-caption] [role=button]')?.click();
       })()`);
         await new Promise((resolve) => setTimeout(resolve, 600));
+        await window.webContents.executeJavaScript(`(() => {
+          [...document.querySelectorAll('[data-testid=caption-definition] button')].find(node => node.textContent.trim() === 'Open full analysis')?.click();
+        })()`);
+        await new Promise((resolve) => setTimeout(resolve, 300));
         const analysis = await window.webContents.executeJavaScript(
           'document.querySelector("[data-testid=watch-analysis]")?.textContent ?? ""',
         );
+        const transcript = await window.webContents.executeJavaScript(
+          'Boolean(document.querySelector("[data-testid=transcript]"))',
+        );
+        await window.webContents.executeJavaScript(
+          `document.querySelector('[aria-label="Save word"]')?.click()`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await window.webContents.executeJavaScript(
+          `document.querySelector('[data-testid=save-word-editor] button[type=submit]')?.click()`,
+        );
+        let savedWord = false;
+        for (let attempt = 0; attempt < 15; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          savedWord = await window.webContents.executeJavaScript(`(async () => {
+            const state = await window.sori.invoke('core:invoke', 'library:state', {});
+            const entry = state.data.vocabulary[0];
+            if (!entry) return false;
+            const found = await window.sori.invoke('core:invoke', 'vocabulary:find', { kind: 'local', id: ${id}, word: entry.word, context: entry.context });
+            return found.ok && found.data?.id === entry.id;
+          })()`);
+          if (savedWord) break;
+        }
+
         await window.webContents.executeJavaScript(`(() => {
         document.querySelector('[data-testid=cue-3]')?.click();
       })()`);
@@ -216,15 +393,112 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         const position = await window.webContents.executeJavaScript(
           'document.querySelector("video").currentTime',
         );
-        const transcript = await window.webContents.executeJavaScript(
-          'Boolean(document.querySelector("[data-testid=transcript]"))',
-        );
         clearTimeout(watchdog);
         finishSmoke(
-          caption.includes("안녕하세요") && analysis.includes("Ending") && position >= 3 && transcript
+          caption.includes("안녕하세요") &&
+            analysis.includes("Ending") &&
+            position >= 3 &&
+            transcript &&
+            savedWord
             ? 0
             : 1,
-          `Subtitles: ${JSON.stringify({ caption, analysis, position, transcript })}`,
+          `Subtitles: ${JSON.stringify({ caption, analysis, position, transcript, savedWord })}`,
+        );
+        return;
+      }
+      if (smokeHash === "history") {
+        const path = join(process.env.SORI_DATA_DIR || tmpdir(), "history.mp4");
+        const unplayed = join(process.env.SORI_DATA_DIR || tmpdir(), "unplayed.mp4");
+        const ffmpeg = app.isPackaged
+          ? join(process.resourcesPath, "bin", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg")
+          : "ffmpeg";
+        execFileSync(
+          ffmpeg,
+          [
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=blue:s=320x240:d=5",
+            "-pix_fmt",
+            "yuv420p",
+            "-y",
+            path,
+          ],
+          { timeout: 30000 },
+        );
+        copyFileSync(path, unplayed);
+        const id = await window.webContents.executeJavaScript(`(async () => {
+          for (const path of ${JSON.stringify([path, unplayed])}) {
+            const reply = await window.sori.invoke('core:invoke', 'video:import', {path});
+            if (!reply.ok) throw new Error(reply.error);
+          }
+          const state = await window.sori.invoke('core:invoke', 'library:state', {});
+          const id = state.data.videos.find(item => item.title === 'history').id;
+          await window.sori.invoke('core:invoke', 'video:saveProgress', {id,seconds:1,duration:5});
+          await window.sori.invoke('core:invoke', 'youtube:saveProgress', {id:'abcdefghijk',title:'한국 역사',channel:'Korean',seconds:2,duration:10});
+          return id;
+        })()`);
+        await window.webContents.executeJavaScript(`location.hash = '#/history'`);
+        let rows = 0,
+          thumbnail = false;
+        for (let attempt = 0; attempt < 35; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          [rows, thumbnail] = await window.webContents.executeJavaScript(`[
+            document.querySelectorAll('.history-row').length,
+            Boolean(document.querySelector('[data-testid="history-local:${id}"] img')?.naturalWidth)
+          ]`);
+          if (rows === 2 && thumbnail) break;
+        }
+        await window.webContents.executeJavaScript(
+          `document.querySelector('[data-testid="history-local:${id}"]').click()`,
+        );
+        let resumed = false;
+        for (let attempt = 0; attempt < 25; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          resumed = await window.webContents.executeJavaScript(
+            `Boolean(document.querySelector('video')?.readyState >= 1 && Math.abs(document.querySelector('video').currentTime-1)<0.1)`,
+          );
+          if (resumed) break;
+        }
+        await window.webContents.executeJavaScript(`(async()=>{
+          const video = document.querySelector('video'); video.currentTime=2;await video.play();
+        })()`);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        await window.webContents.executeJavaScript(`document.querySelector('video').pause()`);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await window.webContents.executeJavaScript(
+          `[...document.querySelectorAll('button')].find(node=>node.textContent.trim()==='Back')?.click()`,
+        );
+        let returned = false;
+        for (let attempt = 0; attempt < 20; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 150));
+          returned = await window.webContents.executeJavaScript(
+            `location.hash === '#/history' && Boolean(document.querySelector('[data-testid="history-local:${id}"]')?.textContent.includes('0:02'))`,
+          );
+          if (returned) break;
+        }
+        unlinkSync(path);
+        await window.webContents.executeJavaScript(
+          `document.querySelector('[data-testid="history-local:${id}"]').click()`,
+        );
+        let unavailable = false;
+        for (let attempt = 0; attempt < 20; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          unavailable = await window.webContents.executeJavaScript(
+            `location.hash === '#/history' && [...document.querySelectorAll('[role=alert]')].some(node=>node.textContent.includes('moved or removed'))`,
+          );
+          if (unavailable) break;
+        }
+        const retained = await window.webContents.executeJavaScript(`(async()=>{
+          const state=await window.sori.invoke('core:invoke','library:state',{});
+          return state.data.videos.length === 2 && state.data.videos.find(item=>item.id===${id}).seconds>=2 && document.querySelectorAll('.history-row').length===2;
+        })()`);
+        clearTimeout(watchdog);
+        finishSmoke(
+          rows === 2 && thumbnail && resumed && returned && unavailable && retained ? 0 : 1,
+          `History page: ${JSON.stringify({ rows, thumbnail, resumed, returned, unavailable, retained })}`,
         );
         return;
       }
@@ -350,19 +624,36 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         const documentId = state.data.documents[0].id;
         await window.sori.invoke('core:invoke', 'vocabulary:save', {
           kind: 'document', id: documentId,
-          input: { word: '안녕', context: '안녕하세요', tags: [] }
+          input: { word: '안녕', context: '안녕하세요', tags: ['reading'] }
         });
+        await window.sori.invoke('core:invoke', 'document:remove', { id: documentId });
       })()`);
         await window.webContents.executeJavaScript(`location.hash = '#/vocabulary'`);
         for (let attempt = 0; attempt < 10; attempt += 1) {
           await new Promise((resolve) => setTimeout(resolve, 300));
           const ready = await window.webContents.executeJavaScript(
-            'Boolean(document.querySelector("[data-testid^=vocabulary-]"))',
+            'Boolean(document.querySelector("[data-testid^=word-card-]"))',
           );
           if (ready) break;
         }
         await window.webContents.executeJavaScript(`(() => {
-        document.querySelector('[aria-label="Edit 안녕"]').click();
+        document.querySelector('[aria-label="Open details for 안녕"]').click();
+      })()`);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        const snapshot = await window.webContents.executeJavaScript(`(() => {
+        const panel = document.querySelector('[data-testid=vocabulary-details]');
+        return panel.textContent.includes('단어 스모크') && panel.textContent.includes('안녕하세요');
+      })()`);
+        await window.webContents.executeJavaScript(
+          'document.querySelector("[aria-label=\"Close word details\"]").click()',
+        );
+        await window.webContents.executeJavaScript(`(() => {
+        document.querySelector('[aria-label="More actions for 안녕"]').click();
+      })()`);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await window.webContents.executeJavaScript(`(() => {
+        [...document.querySelectorAll('[role=menuitem]')]
+          .find((item) => item.textContent.includes('Edit')).click();
       })()`);
         await new Promise((resolve) => setTimeout(resolve, 300));
         await window.webContents.executeJavaScript(`(() => {
@@ -375,12 +666,27 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
           'document.querySelector("[data-testid=save-vocabulary]").click()',
         );
         await new Promise((resolve) => setTimeout(resolve, 600));
-        const meaning = await window.webContents.executeJavaScript(`(async () => {
+        const saved = await window.webContents.executeJavaScript(`(async () => {
         const state = await window.sori.invoke('core:invoke', 'library:state', {});
-        return state.data.vocabulary[0]?.definition?.text ?? '';
+        return state.data.vocabulary[0];
       })()`);
+        await window.webContents.executeJavaScript(
+          'document.querySelector("[aria-label=\"Open details for 안녕\"]").click()',
+        );
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        const detailsUpdated = await window.webContents.executeJavaScript(
+          'document.querySelector("[data-testid=vocabulary-details]").textContent.includes("hello")',
+        );
+        await window.webContents.executeJavaScript(
+          'document.querySelector("[aria-label=\"Close word details\"]").click()',
+        );
         await window.webContents.executeJavaScript(`(() => {
-        document.querySelector('[aria-label="Remove 안녕"]').click();
+        document.querySelector('[aria-label="More actions for 안녕"]').click();
+      })()`);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await window.webContents.executeJavaScript(`(() => {
+        [...document.querySelectorAll('[role=menuitem]')]
+          .find((item) => item.textContent.includes('Remove')).click();
       })()`);
         await new Promise((resolve) => setTimeout(resolve, 600));
         const dialogVisible = await window.webContents.executeJavaScript(
@@ -402,14 +708,24 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         }
         clearTimeout(watchdog);
         finishSmoke(
-          meaning === "hello" && remaining === 0 ? 0 : 1,
-          `Vocabulary page: ${JSON.stringify({ meaning, dialogVisible, remaining })}`,
+          snapshot &&
+            detailsUpdated &&
+            saved.definition?.text === "hello" &&
+            saved.documentId === null &&
+            saved.sourceTitle === "단어 스모크" &&
+            saved.context === "안녕하세요" &&
+            saved.tags.includes("reading") &&
+            dialogVisible &&
+            remaining === 0
+            ? 0
+            : 1,
+          `Vocabulary page: ${JSON.stringify({ snapshot, detailsUpdated, saved, dialogVisible, remaining })}`,
         );
         return;
       }
       if (smokeHash === "reader") {
         const id = await window.webContents.executeJavaScript(`(async () => {
-        await window.sori.invoke('core:invoke', 'document:add', { title: '리더 스모크', content: '학교에 갔어요. '.repeat(60) });
+        await window.sori.invoke('core:invoke', 'document:add', { title: '리더 스모크', content: '학교에 갔어요.\\n\\n'.repeat(160) });
         const state = await window.sori.invoke('core:invoke', 'library:state', {});
         return state.data.documents[0].id;
       })()`);
@@ -432,11 +748,13 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
           );
           if (panel.includes("학교")) break;
         }
-        await window.webContents.executeJavaScript(`(() => {
-        const save = [...document.querySelectorAll('[data-testid=analysis-panel] button')]
-          .find((node) => node.textContent.includes('Save word'));
-        save?.click();
-      })()`);
+        await window.webContents.executeJavaScript(
+          `document.querySelector('[aria-label="Save word"]')?.click()`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await window.webContents.executeJavaScript(
+          `document.querySelector('[data-testid=save-word-editor] button[type=submit]')?.click()`,
+        );
         let vocabulary = 0;
         for (let attempt = 0; attempt < 10; attempt += 1) {
           await new Promise((resolve) => setTimeout(resolve, 300));
@@ -464,20 +782,68 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         return;
       }
       if (smokeHash === "library") {
-        await window.webContents.executeJavaScript(
-          `window.sori.invoke('core:invoke', 'document:add', { title: '스모크 문서', content: '안녕하세요' })`,
+        const movie = join(process.env.SORI_DATA_DIR, "library-smoke.mkv");
+        execFileSync(
+          app.isPackaged
+            ? join(process.resourcesPath, "bin", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg")
+            : "ffmpeg",
+          [
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=blue:s=320x240:d=4",
+            "-pix_fmt",
+            "yuv420p",
+            "-y",
+            movie,
+          ],
+          { timeout: 30000 },
         );
+        const pdf = join(process.cwd(), "tests", "fixtures", "pdf-rendering.pdf");
+        const seeded = await window.webContents.executeJavaScript(`(async () => {
+          for (const [command, payload] of [
+            ['document:add', { title: '스모크 문서', content: '안녕하세요' }],
+            ['document:import', { path: ${JSON.stringify(pdf)} }],
+          ]) {
+            const reply = await window.sori.invoke('core:invoke', command, payload);
+            if (!reply.ok) throw new Error(reply.error);
+          }
+          const imported = await window.sori.invoke('core:invoke', 'video:import', { path: ${JSON.stringify(movie)} });
+          if (!imported.ok) throw new Error(imported.error);
+          const id = imported.data.id;
+          await window.sori.invoke('core:invoke', 'video:saveProgress', { id, seconds: 1, duration: 4 });
+          return id;
+        })()`);
         await window.webContents.executeJavaScript(`location.hash = '#/library'`);
-        let listed = "";
-        for (let attempt = 0; attempt < 10; attempt += 1) {
+        let result;
+        for (let attempt = 0; attempt < 35; attempt++) {
           await new Promise((resolve) => setTimeout(resolve, 300));
-          listed = await window.webContents.executeJavaScript(
-            'document.querySelector("[data-testid=document-list]")?.textContent ?? ""',
-          );
-          if (listed.includes("스모크 문서")) break;
+          result = await window.webContents.executeJavaScript(`(() => {
+            const documents = document.querySelector('[data-testid=document-list]');
+            const img = document.querySelector('[data-testid=video-list] img');
+            return { text: documents?.textContent, pdf: documents?.textContent.includes('PDF'), loaded: !!img?.naturalWidth, progress: document.querySelector('[data-testid=video-list] [role=progressbar]')?.getAttribute('aria-valuenow') };
+          })()`);
+          if (result.loaded && result.pdf) break;
         }
+        if (
+          !result.loaded ||
+          !result.pdf ||
+          !result.text?.includes("스모크 문서") ||
+          result.progress !== "25"
+        ) {
+          clearTimeout(watchdog);
+          finishSmoke(1, `Library page: ${JSON.stringify(result)}`);
+          return;
+        }
+        await window.webContents.executeJavaScript(`(async () => {
+          const reply = await window.sori.invoke('core:invoke', 'video:remove', { id: ${seeded} });
+          if (!reply.ok) throw new Error(reply.error);
+        })()`);
+        const retained = require("node:fs").existsSync(movie);
         clearTimeout(watchdog);
-        finishSmoke(listed.includes("스모크 문서") ? 0 : 1, `Library page: ${listed}`);
+        finishSmoke(retained ? 0 : 1, `Library page: ${JSON.stringify({ ...result, retained })}`);
         return;
       }
       if (smokeHash === "analysis") {

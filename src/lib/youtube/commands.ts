@@ -19,7 +19,7 @@ export type Subscription = {
   uploadsPlaylistId: string;
 };
 
-export type YouTubeSettings = { hasKey: boolean; saved: boolean };
+export type YouTubeSettings = { hasKey: boolean; saved: boolean; key: string | null };
 
 export function fetchMetadata(id: string) {
   return platform.invoke<{ title: string; channel: string }>("youtube:metadata", { id });
@@ -29,19 +29,46 @@ export function fetchDuration(id: string) {
   return platform.invoke<number>("youtube:duration", { id });
 }
 
-export function searchYouTube(query: string, page = "") {
-  return platform.invoke<YouTubeSearchPage>("youtube:search", { query, page });
+type VideoResult = Omit<YouTubeVideo, "thumbnail">;
+
+// Rust returns video identity/metadata. Artwork URLs are derived by the UI,
+// as in the Qt client; they are not fields in SearchVideo or FeedVideo.
+function withThumbnail(video: VideoResult): YouTubeVideo {
+  return {
+    ...video,
+    thumbnail: `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/mqdefault.jpg`,
+  };
+}
+
+export async function searchYouTube(query: string, page = "") {
+  const reply = await platform.invoke<{ videos: VideoResult[]; nextPage: string }>("youtube:search", {
+    query,
+    page,
+  });
+  return {
+    ...reply,
+    data: reply.data
+      ? {
+          videos: reply.data.videos.map(withThumbnail),
+          nextPageToken: reply.data.nextPage || undefined,
+        }
+      : null,
+  };
 }
 
 export function resolveChannel(input: string) {
   return platform.invoke<Subscription>("youtube:resolve", { input });
 }
 
-export function subscriptionFeed(tokens: Record<string, string> = {}) {
-  return platform.invoke<{ videos: YouTubeVideo[]; nextPageTokens: Record<string, string> }>(
-    "youtube:feed",
-    { tokens },
-  );
+export async function subscriptionFeed(tokens: Record<string, string> = {}) {
+  const reply = await platform.invoke<{
+    videos: VideoResult[];
+    nextPageTokens: Record<string, string>;
+  }>("youtube:feed", { tokens });
+  return {
+    ...reply,
+    data: reply.data ? { ...reply.data, videos: reply.data.videos.map(withThumbnail) } : null,
+  };
 }
 
 export function addSubscription(input: string) {
@@ -66,8 +93,13 @@ export function saveYouTubeProgress(
   return platform.invoke<null>("youtube:saveProgress", { id, title, channel, seconds, duration });
 }
 
-export function fetchTranscript(id: string, language = "ko") {
-  return platform.invoke<unknown>("youtube:fetchTranscript", { id, language });
+export type CaptionTrack = { id: string; language: string; label: string; generated: boolean };
+export type CaptionData = { language: string; cues: import("$lib/video/subtitles").SubtitleCue[] };
+export function captionTracks(id: string) {
+  return platform.invoke<{ tracks: CaptionTrack[] }>("youtube:captionTracks", { id });
+}
+export function fetchTranscript(id: string, language = "ko", generated?: boolean) {
+  return platform.invoke<CaptionData>("youtube:fetchTranscript", { id, language, generated });
 }
 
 export function readTranscript(id: string) {
@@ -84,4 +116,17 @@ export function saveYouTubeKey(key: string) {
 
 export function removeYouTubeKey() {
   return platform.invoke<null>("youtube:removeKey");
+}
+
+export function channelProfiles(ids: string[]) {
+  return platform.invoke<Record<string, string>>("youtube:channelProfiles", { ids });
+}
+
+export type VideoDisplayDetails = {
+  channelThumbnail?: string | null;
+  viewCount?: number | null;
+  publishedAt?: string | null;
+};
+export function fetchVideoDetails(ids: string[]) {
+  return platform.invoke<Record<string, VideoDisplayDetails>>("youtube:videoDetails", { ids });
 }

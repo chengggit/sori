@@ -1,9 +1,17 @@
 # Sori Electron migration
 
-This is the working plan for moving Sori from Qt Quick + Rust to Electron while
-keeping the app local-first, offline-capable, and consistent across Linux,
-Windows, and macOS. It is a living checklist: mark steps done as branches merge
-into the integration branch, and update the document when a decision changes.
+This document records the Qt Quick + Rust to Electron migration. The code
+cutover and desktop structure cleanup are complete; the frontend rework was
+accepted on 2026-11-30. The original plan and slice validation records below are
+historical, including old `core/` and `apps/desktop` paths. Current ownership and
+layout are documented in [ARCHITECTURE.md](docs/ARCHITECTURE.md) and
+[PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md).
+
+Frontend integration/release acceptance is tracked in
+[FRONTEND_REWORK.md](docs/FRONTEND_REWORK.md). CI now validates PRs, `main` pushes
+and manual runs, and packages only on `v*` tag pushes. Release creation and
+publication remain manual; see [RELEASING.md](docs/RELEASING.md). Migration
+checkboxes record code-slice completion, not certification of a new release.
 
 ## Why
 
@@ -16,14 +24,14 @@ into the integration branch, and update the document when a decision changes.
 
 ## Decisions
 
-| Decision           | Choice                                          | Reason                                                                                                                                                                                                                    |
-| ------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend framework | Keep Svelte 5 + TypeScript                      | Old Svelte codebase is the same repo's pre-Qt ancestor with current deps; it already builds as a static SPA via `adapter-static`                                                                                          |
-| Rust backend       | Keep it, expose through a napi-rs N-API addon   | Preserves field-tested domain logic and its tests; N-API is ABI-stable so no rebuild per Electron version; one app binary to ship                                                                                         |
-| Kiwi               | Keep the native Rust binding and vendored patch | Same tokens, UTF-16 offsets, POS tags, and tests; the patch fixes an out-of-bounds crash in Kiwi 0.24's `tagToString` probing (see `core/vendor/kiwi-rs/SORI-PATCH.md`) — it is not Qt-specific and Electron needs it too |
-| Playback           | Chromium `<video>` only, no mpv                 | The Electron demo plays real MKVs through a privileged `sori-media://` Range-streaming protocol                                                                                                                           |
-| Web client         | Dropped after migration review                  | Keep `Platform` as the desktop integration boundary                                                                                                                                                                       |
-| Repository         | Same repo, long-lived migration branch          | Preserves git history and issue/release continuity                                                                                                                                                                        |
+| Decision           | Choice                                          | Reason                                                                                                                                                                                                                                |
+| ------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend framework | Keep Svelte 5 + TypeScript                      | Reuses the pre-Qt Svelte UI and pure helpers; the current app is a Vite-built desktop SPA                                                                                                                                             |
+| Rust backend       | Keep it, expose through a napi-rs N-API addon   | Preserves field-tested domain logic and its tests; N-API is ABI-stable so no rebuild per Electron version; one app binary to ship                                                                                                     |
+| Kiwi               | Keep the native Rust binding and vendored patch | Same tokens, UTF-16 offsets, POS tags, and tests; the patch fixes an out-of-bounds crash in Kiwi 0.24's `tagToString` probing (see `crates/sori-core/vendor/kiwi-rs/SORI-PATCH.md`) — it is not Qt-specific and Electron needs it too |
+| Playback           | Chromium `<video>` only, no mpv                 | The Electron demo plays real MKVs through a privileged `sori-media://` Range-streaming protocol                                                                                                                                       |
+| Web client         | Dropped after migration review                  | Keep `Platform` as the desktop integration boundary                                                                                                                                                                                   |
+| Repository         | Same repo, long-lived migration branch          | Preserves git history and issue/release continuity                                                                                                                                                                                    |
 
 ## Current scope
 
@@ -41,7 +49,7 @@ crates/sori-core  # Rust domain layer, SQLite, Kiwi, media/HTTP services
 crates/sori-node  # napi-rs binding: invoke(command, payload) -> Response<T> + events
 ```
 
-Pure, stateless transforms (token grouping, POS labels, grammar explanations,
+Pure, stateless transforms (token grouping, POS labels,
 subtitle parsing, YouTube link/duration parsing, embedded-tab settings) live in
 TypeScript, reusing the old Svelte codebase. Everything that owns SQLite, Kiwi,
 or filesystem/media subprocesses stays in Rust. Do not add `better-sqlite3`
@@ -247,8 +255,9 @@ in Node would be worse than keeping it).
       played; the track was auto-selected, its cue rendered, a clicked word
       opened Kiwi analysis, and clicking a transcript cue sought to 3 s. Added
       `video:saveSubtitles` to the Rust dispatcher. Sidecar attachments work
-      for the session but are not persisted yet; they need a file-path-based
-      command. Smoke checks now use isolated data directories per route.
+      for the session at this migration stage. The frontend Watch rework later
+      connected file-path persistence and restored attachments on reopening.
+      Smoke checks use isolated data directories per route.
 
 - [x] **13. `feat/electron-dictionaries`** — Wiktionary + KRDict services,
       offline saved meanings, embedded Naver/Papago/KRDict/custom tabs with drag
@@ -300,7 +309,9 @@ in Node would be worse than keeping it).
       `PRODUCT.md` and `USAGE.md`, migrate a real library once more, rewrite all
       docs, delete `qml/`, `src/`, and CMake files, then merge
       `electron/migration` → `main`.
-      _Done when:_ the first Electron release is tagged.
+      _Original release criterion:_ the first Electron release is tagged. Code
+      cutover is complete; tagging/publication is tracked separately in the
+      current release guide.
       Parity audit: library import/paste/list/open/remove (documents **and**
       videos), TXT/PDF reading with clickable words and progress, local video
       playback with dual subtitles/transcript, Kiwi analysis, vocabulary,
@@ -309,9 +320,10 @@ in Node would be worse than keeping it).
       bridge with counts unchanged. All docs were rewritten for Electron; the
       legacy `qml/`, `src/`, `core/`, CMake and AppImage/Qt CI files were removed.
       Full check suite, all eleven smoke routes and the packaged app pass.
-      Remaining known gaps: PDF Book view uses page buttons rather than
-      click-half turning; the optional Python caption helper is not bundled;
-      live online responses and Windows/macOS clean installs are CI-only.
+      At cutover, PDF page turning was button-only; the frontend rework now also
+      supports blank edge click zones. The optional Python caption dependency
+      is still not bundled. Live online responses and current release-package
+      clean installs remain separate validation items.
       Tagging and publishing the first Electron release remain manual steps.
 
 Steps 7–15 were independent feature slices. A separate browser or localhost
@@ -336,12 +348,12 @@ their parsing is field-tested and would need rewriting plus fixtures in TS.
 
 - [ ] Retire the Rust copy of `youtube/parsing.rs` once background jobs are
       ported; step 3 added a UI-facing TS version, so both currently exist.
-- [ ] Port `core/src/dictionary.rs` (377 lines) — Wiktionary fetch + wikitext /
+- [ ] Port `crates/sori-core/src/dictionary.rs` — Wiktionary fetch + wikitext /
       Hanja parsing. Old TS `dictionary.ts` has only types/cache, so the parser
       must be rewritten and verified against real responses.
-- [ ] Port `core/src/krdict.rs` (312 lines) — KRDict API call + response mapping.
-- [ ] Reconsider `core/src/youtube_transcript.rs` — lines 111–165 are DB
-      functions and stay in Rust; only the helper orchestration could move, and
+- [ ] Port `crates/sori-core/src/krdict.rs` — KRDict API call + response mapping.
+- [ ] Reconsider `crates/sori-core/src/youtube_transcript.rs` — DB functions stay
+      in Rust; only the helper orchestration could move, and
       splitting it likely isn't worth it.
 
 Only do these if shrinking the native addon becomes valuable. Delete the Rust

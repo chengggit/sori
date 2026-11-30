@@ -106,6 +106,141 @@ fn get_json(url: Url) -> Result<Value, String> {
     serde_json::from_slice(&body).map_err(|_| "Could not read the YouTube response.".into())
 }
 
+pub(crate) fn channel_profiles(ids: &[String]) -> Result<HashMap<String, String>, String> {
+    if ids.len() > 50
+        || ids.iter().any(|id| {
+            id.len() != 24
+                || !id.starts_with("UC")
+                || !id
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+        })
+    {
+        return Err("Invalid channel IDs.".into());
+    }
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let key = api_key().ok_or("Add a YouTube API key in Settings first.")?;
+    let mut url = Url::parse("https://www.googleapis.com/youtube/v3/channels")
+        .expect("constant channels URL");
+    url.query_pairs_mut().extend_pairs([
+        ("part", "snippet"),
+        ("id", &ids.join(",")),
+        ("key", &key),
+    ]);
+    let data = get_json(url)?;
+    Ok(profile_urls(
+        data["items"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default(),
+    ))
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct VideoDisplayDetails {
+    channel_thumbnail: Option<String>,
+    view_count: Option<u64>,
+    published_at: Option<String>,
+}
+
+/// Fetch optional display metadata once for each visible batch.
+pub(crate) fn video_display_details(
+    ids: &[String],
+) -> Result<HashMap<String, VideoDisplayDetails>, String> {
+    if ids.len() > 50 || ids.iter().any(|id| !valid_id(id)) {
+        return Err("Invalid YouTube video IDs.".into());
+    }
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let key = api_key().ok_or("Add a YouTube API key in Settings first.")?;
+    let mut url =
+        Url::parse("https://www.googleapis.com/youtube/v3/videos").expect("constant videos URL");
+    url.query_pairs_mut().extend_pairs([
+        ("part", "snippet,statistics"),
+        ("id", &ids.join(",")),
+        ("key", &key),
+    ]);
+    let data = get_json(url)?;
+    let channels: HashMap<String, String> = data["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| {
+            Some((
+                item["id"].as_str()?.to_owned(),
+                item["snippet"]["channelId"].as_str()?.to_owned(),
+            ))
+        })
+        .collect();
+    let mut channel_ids: Vec<String> = channels.values().cloned().collect();
+    channel_ids.sort();
+    channel_ids.dedup();
+    let profiles = channel_profiles(&channel_ids).unwrap_or_default();
+    Ok(display_details(
+        data["items"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default(),
+        &profiles,
+    ))
+}
+
+fn display_details(
+    items: &[Value],
+    profiles: &HashMap<String, String>,
+) -> HashMap<String, VideoDisplayDetails> {
+    items
+        .iter()
+        .filter_map(|item| {
+            let id = item["id"].as_str()?;
+            let snippet = &item["snippet"];
+            Some((
+                id.to_owned(),
+                VideoDisplayDetails {
+                    channel_thumbnail: snippet["channelId"]
+                        .as_str()
+                        .and_then(|id| profiles.get(id))
+                        .cloned(),
+                    view_count: item["statistics"]["viewCount"]
+                        .as_str()
+                        .and_then(|count| count.parse().ok()),
+                    published_at: snippet["publishedAt"]
+                        .as_str()
+                        .filter(|date| !date.is_empty())
+                        .map(str::to_owned),
+                },
+            ))
+        })
+        .collect()
+}
+
+fn profile_urls(items: &[Value]) -> HashMap<String, String> {
+    items
+        .iter()
+        .filter_map(|item| {
+            let id = item["id"].as_str()?;
+            let thumbnails = &item["snippet"]["thumbnails"];
+            let value = thumbnails["medium"]["url"]
+                .as_str()
+                .or_else(|| thumbnails["default"]["url"].as_str())?;
+            let url = Url::parse(value).ok()?;
+            if url.scheme() != "https"
+                || !matches!(
+                    url.host_str(),
+                    Some("yt3.ggpht.com" | "yt3.googleusercontent.com")
+                )
+            {
+                return None;
+            }
+            Some((id.to_owned(), value.to_owned()))
+        })
+        .collect()
+}
+
 pub(crate) fn resolve_channel(input: &str) -> Result<Subscription, String> {
     let input = input.trim();
     if input.is_empty() || input.len() > 250 {
@@ -686,5 +821,50 @@ mod tests {
     #[ignore = "requires a YouTube Data API key and network access"]
     fn live_search() {
         assert!(!search("한국어 대화", "").unwrap().videos.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod channel_profile_tests {
+    #[test]
+    fn parses_statistics_even_when_channel_artwork_is_unavailable() {
+        let items = serde_json::json!([
+            {"id": "abcdefghijk", "snippet": {"channelId": "UCchannel", "publishedAt": "2026-11-29T00:00:00Z"}, "statistics": {"viewCount": "9300"}},
+            {"id": "zeroviews00", "statistics": {"viewCount": "0"}},
+            {"id": "missing0000", "statistics": {"viewCount": "invalid"}}
+        ]);
+        let result =
+            super::display_details(items.as_array().unwrap(), &std::collections::HashMap::new());
+        assert_eq!(result["abcdefghijk"].view_count, Some(9300));
+        assert_eq!(
+            result["abcdefghijk"].published_at.as_deref(),
+            Some("2026-11-29T00:00:00Z")
+        );
+        assert!(result["abcdefghijk"].channel_thumbnail.is_none());
+        assert_eq!(result["zeroviews00"].view_count, Some(0));
+        assert!(result["missing0000"].view_count.is_none());
+        assert!(result["missing0000"].published_at.is_none());
+    }
+
+    #[test]
+    fn validates_video_profile_batches_before_network_access() {
+        assert!(super::video_display_details(&[]).unwrap().is_empty());
+        assert!(super::video_display_details(&["invalid".into()]).is_err());
+        assert!(super::video_display_details(&vec!["abcdefghijk".into(); 51]).is_err());
+    }
+    use super::*;
+    #[test]
+    fn reads_profile_artwork_and_rejects_untrusted_urls() {
+        let data = json!([
+            {"id":"one","snippet":{"thumbnails":{"medium":{"url":"https://yt3.ggpht.com/one"},"default":{"url":"https://yt3.ggpht.com/small"}}}},
+            {"id":"two","snippet":{"thumbnails":{"default":{"url":"https://yt3.googleusercontent.com/two"}}}},
+            {"id":"bad","snippet":{"thumbnails":{"medium":{"url":"https://example.com/image"}}}},
+            {"id":"insecure","snippet":{"thumbnails":{"medium":{"url":"http://yt3.ggpht.com/image"}}}}
+        ]);
+        let urls = profile_urls(data.as_array().unwrap());
+        assert_eq!(urls.len(), 2);
+        assert_eq!(urls["one"], "https://yt3.ggpht.com/one");
+        assert_eq!(urls["two"], "https://yt3.googleusercontent.com/two");
+        assert!(channel_profiles(&["invalid".into()]).is_err());
     }
 }

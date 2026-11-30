@@ -1,11 +1,31 @@
+import type { VocabularyEntry } from "../vocabulary/types";
 import type { Response } from "../../envelope";
 import { platform } from "../../platform";
 
+export type DocumentSummary = { id: number; title: string; pdf: boolean };
+export type VideoSummary = {
+  id: number;
+  title: string;
+  displayTitle: string;
+  seconds: number;
+  duration: number;
+  thumbnailUrl: string | null;
+  watchedAt: number | null;
+};
+export type YouTubeHistoryEntry = {
+  youtubeId: string;
+  title: string;
+  channel: string;
+  seconds: number;
+  duration: number;
+  watchedAt: number;
+  thumbnailUrl: string;
+};
 export type LibraryState = {
-  documents: unknown[];
-  videos: unknown[];
-  vocabulary: unknown[];
-  youtubeHistory: unknown[];
+  documents: DocumentSummary[];
+  videos: VideoSummary[];
+  vocabulary: VocabularyEntry[];
+  youtubeHistory: YouTubeHistoryEntry[];
   error: string;
 };
 
@@ -82,11 +102,21 @@ export function saveVideoProgress(id: number, seconds: number, duration: number)
   return platform.invoke<null>("video:saveProgress", { id, seconds, duration });
 }
 
-export function saveWord(kind: "local" | "document", id: number, draft: VocabularyDraft) {
-  return platform.invoke<unknown>("vocabulary:save", { kind, id, input: draft });
+export function saveWord(
+  kind: "local" | "document" | "youtube",
+  id: number | string,
+  draft: VocabularyDraft,
+  title = "",
+) {
+  return platform.invoke<unknown>("vocabulary:save", { kind, id, input: draft, title });
 }
 
-export function findWord(kind: "local" | "document", id: number, word: string, context: string) {
+export function findWord(
+  kind: "local" | "document" | "youtube",
+  id: number | string,
+  word: string,
+  context: string,
+) {
   return platform.invoke<unknown>("vocabulary:find", { kind, id, word, context });
 }
 

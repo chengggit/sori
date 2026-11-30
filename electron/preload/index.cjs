@@ -4,10 +4,12 @@ const { contextBridge, ipcRenderer } = require("electron");
 // DesktopBridge in src/bridge.ts until the bridge is generated from one source.
 const commands = Object.freeze([
   "app:ping",
+  "dictionary:view",
   "core:invoke",
   "dev:emit",
   "dialog:openDocument",
   "dialog:openVideo",
+  "dialog:openTranscript",
   "video:expose",
   "video:probe",
   "video:track",

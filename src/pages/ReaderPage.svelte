@@ -1,23 +1,31 @@
 <script lang="ts">
-  import { ArrowLeft } from "@lucide/svelte";
-  import { onDestroy, onMount, tick } from "svelte";
-  import AnalysisPanel from "$lib/reader/AnalysisPanel.svelte";
+  import { animateContentShift } from "$lib/analysis/content-motion.svelte";
+  import { onDestroy, onMount, tick, setContext } from "svelte";
+  import { DictionarySessionCache, dictionarySessionKey } from "$lib/dictionary/session-cache";
+  import { platform } from "../platform";
+  import AnalysisSidebar from "$lib/analysis/AnalysisSidebar.svelte";
   import PdfReader from "$lib/reader/PdfReader.svelte";
-  import { Button } from "$lib/components/ui/button";
+  import TokenPassage from "$lib/reader/TokenPassage.svelte";
   import type { Analysis } from "$lib/reader/analysis";
-  import { readingPassages, tokenBlocks } from "$lib/reader/tokens";
+  import { readingPassages } from "$lib/reader/tokens";
   import { trackReadingProgress } from "$lib/reader/progress";
   import { tokenizeText, type KoreanToken } from "$lib/nlp/tokenization";
   import { ui } from "$lib/ui-state.svelte";
   import {
     readDocument,
+    loadLibraryState,
     saveDocumentProgress,
-    saveWord,
     type DocumentView,
-    type VocabularyDraft,
   } from "$lib/library/commands";
 
-  let { documentId, onBack }: { documentId: number; onBack: () => void } = $props();
+  let { documentId, onTitle }: { documentId: number; onTitle: (title: string) => void } = $props();
+
+  const lookupCache = new DictionarySessionCache();
+  setContext(dictionarySessionKey, lookupCache);
+  onDestroy(() => lookupCache.clear());
+  onMount(() => platform.onEvent("settings-changed", () => lookupCache.clear()));
+
+  let workspace: HTMLDivElement | null = $state(null);
 
   type Passage = { text: string; start: number; tokens: KoreanToken[] };
 
@@ -25,16 +33,49 @@
   let passages = $state<Passage[]>([]);
   let selected = $state<Analysis | null>(null);
   let error = $state("");
+  let selectedStart = $state<number>();
+  let selectionRequest = 0;
   let scroller = $state<HTMLElement>();
+  let textZoom = $state(1);
+
+  $effect(() => {
+    if (!scroller) return;
+    const element = scroller;
+    function zoomText(event: WheelEvent) {
+      if ((!event.ctrlKey && !event.metaKey) || !event.deltaY) return;
+      event.preventDefault();
+      textZoom = Math.max(
+        0.5,
+        Math.min(2, Math.round((textZoom - Math.sign(event.deltaY) * 0.1) * 10) / 10),
+      );
+    }
+    element.addEventListener("wheel", zoomText, { passive: false });
+    return () => element.removeEventListener("wheel", zoomText);
+  });
   let stopTracking: (() => void) | undefined;
 
-  onDestroy(() => stopTracking?.());
+  let active = true;
+  onDestroy(() => {
+    active = false;
+    selectionRequest++;
+    stopTracking?.();
+  });
   onMount(() => {
+    onTitle("");
+    void loadLibraryState().then((reply) => {
+      if (active)
+        onTitle(
+          reply.ok
+            ? (reply.data?.documents?.find((item) => item.id === documentId)?.title ?? "Reader")
+            : "Reader",
+        );
+    });
     void open();
   });
 
   async function open() {
     const result = await readDocument(documentId);
+    if (!active) return;
     if (!result.ok || !result.data) {
       error = result.error || "Document not found.";
       return;
@@ -45,15 +86,10 @@
     const parts = readingPassages(result.data.content);
     passages = parts.map((part) => ({ ...part, tokens: [] as KoreanToken[] }));
     await tick();
+    if (!active) return;
 
-    for (const [index, part] of parts.entries()) {
-      try {
-        passages[index].tokens = await tokenizeText(part.text);
-      } catch (cause) {
-        error = cause instanceof Error ? cause.message : String(cause);
-        return;
-      }
-    }
+    await window.document.fonts.ready;
+    if (!active) return;
 
     stopTracking = trackReadingProgress(
       scroller!,
@@ -71,6 +107,7 @@
     const passage = passages.find(
       (item) => block.start >= item.start && block.end <= item.start + item.text.length,
     );
+    selectedStart = block.start;
     selected = {
       word: block.text,
       context: (passage?.text ?? block.text).trim(),
@@ -79,10 +116,14 @@
   }
 
   async function analyzePdfWord(word: string) {
+    const request = ++selectionRequest;
     try {
-      selected = { word, context: word, tokens: await tokenizeText(word) };
+      const tokens = await tokenizeText(word);
+      if (!active || request !== selectionRequest) return;
+      selected = { word, context: word, tokens };
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : String(cause);
+      if (active && request === selectionRequest)
+        error = cause instanceof Error ? cause.message : String(cause);
     }
   }
 
@@ -91,56 +132,84 @@
       if (!saved.ok) error = saved.error;
     });
   }
-
-  async function save(draft: VocabularyDraft) {
-    const saved = await saveWord("document", documentId, draft);
-    if (!saved.ok) error = saved.error;
-  }
+  animateContentShift(
+    () => !!selected,
+    () => workspace?.querySelector<HTMLElement>(".text-column, .pdf-pages") ?? null,
+  );
 </script>
 
-<div class="flex flex-col gap-3">
-  <Button variant="ghost" onclick={onBack} class="self-start">
-    <ArrowLeft /> Back to library
-  </Button>
-
-  {#if error}
-    <p class="text-sm text-destructive" role="alert" data-testid="reader-error">{error}</p>
+<div bind:this={workspace} class="workspace" class:analysis-open={!!selected}>
+  {#if error}<p class="reader-error text-sm text-destructive" role="alert" data-testid="reader-error">
+      {error}
+    </p>{/if}
+  {#if document?.pdfPath}
+    <div class="pdf-reader" data-testid="pdf-reader">
+      <PdfReader
+        {documentId}
+        position={document.position}
+        onProgress={savePdfProgress}
+        onWord={analyzePdfWord}
+        selectionActive={!!selected}
+      />
+    </div>
+  {:else}
+    <div
+      bind:this={scroller}
+      data-testid="reader-text"
+      class="text-scroller"
+      style:font-family={ui.readingFont === "noto" ? "var(--font-korean)" : "var(--font-ui)"}
+      style:font-size={`${ui.readerTextSize * textZoom}px`}
+      style:line-height={`${ui.readerLineHeight * textZoom}px`}
+    >
+      <article class="text-column" lang="ko">
+        {#each passages as passage (passage.start)}<TokenPassage
+            text={passage.text}
+            start={passage.start}
+            root={scroller}
+            selectedStart={selected ? selectedStart : undefined}
+            onToken={analyze}
+          />{/each}
+      </article>
+    </div>
   {/if}
-
-  <div class="flex flex-wrap gap-4">
-    {#if document?.pdfPath}
-      <div class="min-w-0 flex-1" data-testid="pdf-reader">
-        <PdfReader
-          {documentId}
-          position={document.position}
-          onProgress={savePdfProgress}
-          onWord={analyzePdfWord}
-        />
-      </div>
-    {:else}
-      <div
-        bind:this={scroller}
-        data-testid="reader-text"
-        class="h-[60vh] min-w-0 flex-1 overflow-auto rounded-lg border border-border bg-card p-6 whitespace-pre-wrap"
-        style:font-family={ui.readingFont === "noto" ? "var(--font-korean)" : "var(--font-ui)"}
-        style:font-size={`${ui.readerTextSize}px`}
-        style:line-height={`${ui.readerLineHeight}px`}
-      >
-        {#each passages as passage, passageIndex (passageIndex)}{#each tokenBlocks(passage.text, passage.tokens) as block, blockIndex (blockIndex)}{#if block.morphemes.length}<button
-                type="button"
-                data-testid={`token-${block.start}`}
-                class="rounded underline decoration-dotted underline-offset-4 hover:bg-accent-soft"
-                onclick={() => analyze(block)}
-              >
-                {block.text}
-              </button>{:else}<span>{block.text}</span>{/if}{/each}{/each}
-      </div>
-    {/if}
-
-    {#if selected}
-      <aside class="w-full min-w-72 max-w-md" data-testid="reader-analysis">
-        <AnalysisPanel analysis={selected} onSave={save} />
-      </aside>
-    {/if}
-  </div>
 </div>
+
+<AnalysisSidebar
+  analysis={selected}
+  source={{ kind: "document", id: documentId }}
+  onClose={() => (selected = null)}
+  testId="reader-analysis"
+/>
+
+<style>
+  .workspace {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .pdf-reader,
+  .text-scroller {
+    flex: 1;
+    min-height: 0;
+  }
+  .text-scroller {
+    overflow: auto;
+  }
+  .text-column {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 32px 16px 64px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .reader-error {
+    padding: 8px 20px;
+  }
+
+  @media (min-width: 1100px) {
+    .workspace.analysis-open {
+      padding-right: 500px;
+    }
+  }
+</style>

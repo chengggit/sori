@@ -14,6 +14,7 @@ const {
 const run = promisify(execFile);
 
 module.exports = function registerIpc(handle, native) {
+  require("./dictionary-view.cjs")(handle);
   handle("app:ping", () => ({ ok: true, data: "pong", error: "" }));
   handle("dialog:openDocument", async (event) => {
     const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
@@ -33,6 +34,14 @@ module.exports = function registerIpc(handle, native) {
       throw new Error("Choose a .txt or .pdf file.");
     }
     return path;
+  });
+  handle("dialog:openTranscript", async (event) => {
+    const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
+      title: "Choose a text transcript",
+      properties: ["openFile"],
+      filters: [{ name: "Text transcript", extensions: ["txt"] }],
+    });
+    return result.canceled ? null : result.filePaths[0];
   });
   handle("dialog:openVideo", async (event) => {
     const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
@@ -166,6 +175,7 @@ module.exports = function registerIpc(handle, native) {
       throw new Error("Choose a subtitle file under 8 MiB.");
     }
     return {
+      path,
       name: basename(path),
       text: new TextDecoder("utf-8", { fatal: true }).decode(await readFile(path)),
     };
@@ -189,6 +199,18 @@ module.exports = function registerIpc(handle, native) {
     if (!native) return { ok: false, data: null, error: "Native core is unavailable." };
     try {
       const reply = JSON.parse(await native.invoke(command, JSON.stringify(payload ?? {})));
+      if (
+        reply.ok &&
+        /^(dictionary:(saveKey|removeKey|select)|youtube:(saveKey|removeKey))$/.test(command)
+      ) {
+        setTimeout(() => {
+          try {
+            event.sender.send("core:event", { name: "settings-changed" });
+          } catch {
+            // The invoking window may have closed while the command completed.
+          }
+        }, 200);
+      }
       if (
         reply.ok &&
         /^(document:(add|import|update|remove)|video:(import|remove|saveProgress|saveSubtitles)|vocabulary:(save|edit|remove)|progress:saveDocument)$/.test(

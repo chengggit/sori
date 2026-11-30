@@ -1,7 +1,7 @@
 import type { Command, DesktopBridge } from "./bridge";
 import type { Response } from "./envelope";
 
-/** The seam between UI/domain logic and the host. Web can implement this later. */
+/** Keeps Electron integration behind a typed renderer interface. */
 export interface Platform {
   invoke<T>(command: Command, payload?: Record<string, unknown>): Promise<Response<T>>;
   onEvent(event: string, listener: (payload: unknown) => void): () => void;
@@ -29,12 +29,16 @@ const desktopPlatform: Platform = {
     const host = bridge();
     if (!host) return { ok: false, data: null, error: "Desktop bridge unavailable." };
     switch (command) {
+      case "dictionary:view":
+        return host.invoke<Response<T>>("dictionary:view", payload);
       case "app:ping":
         return host.invoke<Response<T>>("app:ping");
       case "dev:emit":
         return host.invoke<Response<T>>("dev:emit", payload);
       case "dialog:openDocument":
         return native(() => host.invoke<T>("dialog:openDocument"));
+      case "dialog:openTranscript":
+        return native(() => host.invoke<T>("dialog:openTranscript"));
       case "dialog:openVideo":
         return native(() => host.invoke<T>("dialog:openVideo"));
       case "video:expose":

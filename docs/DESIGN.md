@@ -19,6 +19,41 @@ layouts and measurements.
   Svelte app; keep the same spacing, typography, colors and control behavior.
 - Use Inter for UI and Noto Sans KR for Korean reading text by default.
 - Design light and dark themes together, with comfortable line height and contrast.
+- Primary actions use dark buttons with light text in light mode and the inverse
+  in dark mode, with a subtle shadow. Secondary controls use the card background.
+  Reserve soft green for selections, progress and contextual highlights.
+- Media titles use weight 500 for Latin and 600 for Korean text. Shared inputs
+  and search buttons use the contrasting card surface.
+
+## Shared shell
+
+The shell reuses the original Svelte sidebar, sheet and tooltip components.
+Desktop navigation supports a persisted icon-only mode and Ctrl/Cmd+B; narrow
+windows use a modal navigation drawer that closes after selecting a page.
+The header keeps the page title and mobile navigation toggle in view. Header and
+sidebar share a background; reader back links align with the Library heading.
+Navigation labels are not text-selectable; search inputs remain selectable.
+
+Settings provides system/light/dark themes and application zoom.
+Ctrl/Cmd+Shift+Plus/Minus changes zoom; Ctrl/Cmd+Shift+0 resets it. Shell height
+accounts for application zoom so footer controls remain reachable. Settings
+opens over the current page in a centered sheet with General, Dictionaries and
+Connections categories. Categories move above the controls in narrow windows;
+each category scrolls independently. The direct Settings route uses the same
+controls. Channel management stays in Explore.
+
+Home, Explore and Library share `MediaHover.svelte` for thumbnail dimming, gentle artwork
+zoom and the scale-in play/read badge. Keyboard focus reveals the same treatment;
+Home and Explore also share their YouTube card/grid and link dialog.
+Library item menus remain above the overlay and hold it open. Reduced-motion
+preferences disable these transitions.
+
+YouTube grids show three columns on wide windows, two below 1000px and one below
+600px. Cards place a circular channel avatar beside the title and channel/metadata
+block. Views and relative posting dates share a spaced row with the channel name,
+wrapping when needed. History and Continue Watching omit channel avatars; Continue
+Watching also omits views/dates and keeps the remaining time below the full-width
+progress bar. Hide that banner for absent or completed latest history.
 
 ## Adaptability
 
@@ -41,8 +76,20 @@ layouts and measurements.
 - Show loading, errors, and empty states where the action occurs.
 - Distinguish no content, no matches, and a failed operation.
 - Give immediate feedback for actions, including clear drag and drop previews.
+  Dictionary tabs use the raised card/shadow treatment from Settings reordering;
+  neighboring tabs slide horizontally into the vacated space.
 - Use subtle motion to explain changes without distracting from the content.
+  Opening/closing analysis updates content layout once, then animates its visual
+  position with a transform. Do not animate layout padding each frame; honor
+  reduced-motion preferences.
 - Avoid confirmation dialogs for reversible actions.
+
+## Focus styles
+
+Text inputs, textareas and selects share one continuous accent focus edge: a
+border color and inset stroke, with no outer outline or ring and no size change.
+Invalid fields keep their destructive color. Buttons and links use a single
+keyboard-focus outline; shared controls do not add a second ring on top.
 
 ## Accessibility
 

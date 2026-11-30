@@ -42,21 +42,48 @@ pub fn validate(data: Value) -> Result<Value, String> {
         }
         previous = start;
     }
-    if !matches!(data["language"].as_str(), Some("ko" | "en")) {
+    if !data["language"].as_str().is_some_and(valid_language) {
         return Err("Unsupported transcript language.".into());
     }
     Ok(data)
 }
 
-pub fn fetch(id: &str, language: &str) -> Result<Value, String> {
-    validate_id(id)?;
-    if !matches!(language, "ko" | "en") {
-        return Err("Choose Korean or English.".into());
+fn valid_language(language: &str) -> bool {
+    !language.is_empty()
+        && language.len() <= 35
+        && language.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+}
+
+pub fn tracks(id: &str) -> Result<Value, String> {
+    let data = helper(id, "--list", None)?;
+    if let Some(error) = data["error"].as_str() {
+        return Err(error.to_owned());
     }
+    let tracks = data["tracks"].as_array().ok_or("Invalid caption track list.")?;
+    if tracks.len() > 500 || tracks.iter().any(|track| {
+        !track["language"].as_str().is_some_and(valid_language)
+            || track["label"].as_str().is_none()
+            || track["id"].as_str().is_none()
+            || track["generated"].as_bool().is_none()
+    }) {
+        return Err("Invalid caption track list.".into());
+    }
+    Ok(data)
+}
+
+pub fn fetch(id: &str, language: &str, generated: Option<bool>) -> Result<Value, String> {
+    if !valid_language(language) {
+        return Err("Invalid caption language.".into());
+    }
+    validate(helper(id, language, generated)?)
+}
+
+fn helper(id: &str, language: &str, generated: Option<bool>) -> Result<Value, String> {
+    validate_id(id)?;
     let development_python = Path::new(env!("CARGO_MANIFEST_DIR")).join(if cfg!(windows) {
-        "../.venv-youtube/Scripts/python.exe"
+        "../../.venv-youtube/Scripts/python.exe"
     } else {
-        "../.venv-youtube/bin/python"
+        "../../.venv-youtube/bin/python"
     });
     let python = std::env::var_os("SORI_PYTHON").unwrap_or_else(|| {
         if development_python.is_file() {
@@ -100,6 +127,9 @@ pub fn fetch(id: &str, language: &str) -> Result<Value, String> {
         ]);
         command
     };
+    if let Some(generated) = generated {
+        command.arg(if generated { "auto" } else { "manual" });
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -108,7 +138,7 @@ pub fn fetch(id: &str, language: &str) -> Result<Value, String> {
     let bytes = crate::process::output(&mut command, "YouTube transcript helper", 2 * 1024 * 1024,
         Duration::from_secs(40))
         .map_err(|error| format!("{error} See README.md for transcript helper setup."))?;
-    validate(serde_json::from_slice(&bytes).map_err(|_| "Invalid transcript helper output.")?)
+    serde_json::from_slice(&bytes).map_err(|_| "Invalid transcript helper output.".into())
 }
 
 pub fn read(connection: &Connection, id: &str) -> Result<Value, String> {

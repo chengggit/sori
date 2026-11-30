@@ -26,17 +26,27 @@ vocabulary with its original context.
 ## Dictionaries
 
 - Wiktionary provides online Korean-to-English definitions without an API key.
-- KRDict is an alternative API provider requiring a key. Empty results fall back
-  to Wiktionary; provider errors remain visible.
+- KRDict is an alternative API provider requiring a key. Empty results and errors fall back
+  to Wiktionary; if the fallback also fails, its error remains visible.
 - Saved meanings and attribution remain available offline.
 - Full entries open in the browser. Embedded tabs support Naver, KRDict, Papago,
   and custom lookup URLs, with a saved, user-controlled order.
-- Embedded KRDict uses its mobile website without an API key.
+- The KRDict tab loads its mobile website in an isolated Electron browser view
+  without an API key. Other dictionary tabs use iframes. The Analysis provider
+  remains a separate API-backed lookup requiring a key when KRDict is selected.
 
-Online definitions are separate from local morphological analysis.
+Online definitions are separate from local morphological analysis. Breakdown
+segments come from Kiwi, while meanings for stems/endings/particles come from the
+selected dictionary and its fallback; there are no handwritten grammar notes.
+Recent lookup results are cached only for the open document session.
 
 ## YouTube
 
 - Play pasted embeddable links online without a developer API key.
 - Search and channel discovery use a configured YouTube Data API key.
-- Fetch existing captions through the optional transcript helper.
+- Fetch available Korean captions first, select a second language on demand, and
+  reuse saved transcripts through the optional Python helper.
+- Show subscribed uploads on Home; search and browse topics in Explore.
+- Show channel avatars, views and posting dates on discovery cards when available.
+  Continue Watching omits completed latest history and excludes its current video
+  from Home discovery; History keeps channel names and metadata without avatars.
