@@ -134,7 +134,9 @@ CI caches npm downloads, Cargo dependencies and build outputs, and prepared Kiwi
 resources. Rust caches account for the toolchain and dependency lockfile; both
 Rust and Kiwi caches are separated by runner image and architecture. Changes to
 the Kiwi setup script invalidate its resource cache. Setup and all validation
-still run after restoring caches, and cache misses rebuild normally.
+still run after restoring caches, and cache misses rebuild normally. Dependency
+installation retries a few times because `ffmpeg-static` fetches short-lived
+signed GitHub release assets during postinstall.
 
 ## Additional options
 
