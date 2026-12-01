@@ -22,6 +22,9 @@ layouts and measurements.
 - Primary actions use dark buttons with light text in light mode and the inverse
   in dark mode, with a subtle shadow. Secondary controls use the card background.
   Reserve soft green for selections, progress and contextual highlights.
+  Continue Watching is one clickable row with a muted Resume arrow beside the
+  title. Hover and keyboard focus highlight the row and reveal the thumbnail's
+  play overlay.
 - Media titles use weight 500 for Latin and 600 for Korean text. Shared inputs
   and search buttons use the contrasting card surface.
 
