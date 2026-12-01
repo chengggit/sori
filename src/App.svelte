@@ -75,6 +75,7 @@
 {:else}
   <AppShell
     {page}
+    discovery={homeDiscovery}
     pageScale={ui.pageScale}
     onScale={(value) => (ui.pageScale = value)}
     titleOverride={page === "reader"

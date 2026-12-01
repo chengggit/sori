@@ -1,5 +1,19 @@
 # Using Sori
 
+## Welcome
+
+On first launch, a welcome dialog offers document and local video imports.
+Imports stay in the dialog and add items to Library. Document import offers
+a TXT/PDF file picker or pasted text; video import opens a native picker. **Next**
+opens optional YouTube setup, with a short Google Cloud API-key guide and a masked
+key field. **Save and continue** saves the key and opens channel subscriptions;
+an already configured environment key can also be used. Add channel links or
+@handles, then choose **Finish** to load the Home feed.
+
+**Back** revisits a step. **Skip setup**, Escape or closing the dialog dismisses
+welcome for future launches. Local reading, playback and vocabulary need no API
+key. Replay the dialog with **Show welcome** in Settings → General.
+
 ## Home
 
 Home shows your most recently watched local or YouTube video with saved progress

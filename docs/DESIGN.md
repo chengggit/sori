@@ -40,7 +40,12 @@ accounts for application zoom so footer controls remain reachable. Settings
 opens over the current page in a centered sheet with General, Dictionaries and
 Connections categories. Categories move above the controls in narrow windows;
 each category scrolls independently. The direct Settings route uses the same
-controls. Channel management stays in Explore.
+controls. Home and Explore share channel management in a dialog.
+
+First-launch welcome uses a centered dialog with three steps: local imports,
+optional YouTube API-key setup, and subscriptions. Imports keep welcome open; skipping or finishing dismisses
+welcome; General settings offers replay. Keep local use prominent and online
+setup skippable, with Back and a visible step indicator.
 
 Home, Explore and Library share `MediaHover.svelte` for thumbnail dimming, gentle artwork
 zoom and the scale-in play/read badge. Keyboard focus reveals the same treatment;
