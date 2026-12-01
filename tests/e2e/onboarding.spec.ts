@@ -252,3 +252,26 @@ test("welcome changes steps immediately with reduced motion", async ({ page }) =
   expect(animations).toBe(0);
   await expect(page.getByRole("heading", { name: "Connect YouTube", exact: true })).toBeFocused();
 });
+
+test("welcome and its backdrop remain mounted during their closing fade", async ({ page }) => {
+  await seed(page);
+  await page.getByRole("dialog", { name: "Welcome to Sori" }).waitFor();
+  await page.waitForTimeout(220);
+  const closing = await page
+    .getByRole("button", { name: "Skip setup", exact: true })
+    .evaluate(async (button) => {
+      (button as HTMLButtonElement).click();
+      await new Promise(requestAnimationFrame);
+      return ["sheet-content", "sheet-overlay"].map((slot) => {
+        const element = document.querySelector(`[data-slot="${slot}"]`)!;
+        return {
+          state: element.getAttribute("data-state"),
+          animation: getComputedStyle(element).animationName,
+        };
+      });
+    });
+  expect(closing.map((item) => item.state)).toEqual(["closed", "closed"]);
+  expect(closing.every((item) => item.animation !== "none")).toBe(true);
+  await expect(page.getByTestId("welcome-dialog")).toHaveCount(0);
+  await expect(page.locator('[data-slot="sheet-overlay"]')).toHaveCount(0);
+});

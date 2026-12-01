@@ -49,6 +49,9 @@ setup skippable, with Back and a visible step indicator.
 Next and Back slide and fade the step content in the direction of navigation,
 with a gentle height adjustment. Controls remain outside the sliding content;
 reduced-motion preferences switch steps instantly.
+Shared dialogs and their backdrops fade over 180 ms on opening and closing.
+Centered dialogs also grow slightly on open and shrink on close. Keep closing content mounted
+until the exit animation finishes; reduced-motion preferences disable these effects.
 
 Home, Explore and Library share `MediaHover.svelte` for thumbnail dimming, gentle artwork
 zoom and the scale-in play/read badge. Keyboard focus reveals the same treatment;

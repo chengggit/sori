@@ -10,9 +10,18 @@
     initialCategory?: SettingsCategory;
   } = $props();
   let busy = $state(false);
+  let contentMounted = $state(false);
+  $effect(() => {
+    if (open) contentMounted = true;
+  });
 </script>
 
-<Sheet.Root bind:open>
+<Sheet.Root
+  bind:open
+  onOpenChangeComplete={(value) => {
+    if (!value) contentMounted = false;
+  }}
+>
   <Sheet.Content
     class="max-w-[720px] h-[560px] max-h-[calc(var(--app-height)-2rem)] rounded-2xl border-0 gap-0 p-0 overflow-hidden"
     overlayProps={{ style: "backdrop-filter:none;" }}
@@ -29,6 +38,6 @@
         Appearance, reading, dictionaries and connections.
       </Sheet.Description>
     </Sheet.Header>
-    {#if open}<SettingsContent {initialCategory} onBusy={(value) => (busy = value)} />{/if}
+    {#if contentMounted}<SettingsContent {initialCategory} onBusy={(value) => (busy = value)} />{/if}
   </Sheet.Content>
 </Sheet.Root>

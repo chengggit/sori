@@ -30,6 +30,10 @@
 
   let open = $state(localStorage.getItem("sori-sidebar-collapsed") !== "true");
   let settingsOpen = $state(false);
+  let welcomeMounted = $state(welcome.open);
+  $effect(() => {
+    if (welcome.open) welcomeMounted = true;
+  });
   let settingsCategory = $state<SettingsCategory>("general");
   function openSettings(category: SettingsCategory = "general") {
     settingsCategory = category;
@@ -134,7 +138,12 @@
 </Sidebar.Provider>
 
 <SettingsDialog bind:open={settingsOpen} initialCategory={settingsCategory} />
-{#if welcome.open}<WelcomeDialog {discovery} />{/if}
+{#if welcomeMounted}<WelcomeDialog
+    {discovery}
+    onClosed={() => {
+      if (!welcome.open) welcomeMounted = false;
+    }}
+  />{/if}
 
 <style>
   .watch-workspace {

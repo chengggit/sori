@@ -7,9 +7,9 @@
   import SubscriptionsContent from "$lib/youtube/SubscriptionsContent.svelte";
   import type { Discovery } from "$lib/home/discovery.svelte";
   import { platform } from "../../platform";
-  import { finishWelcome, WelcomeModel } from "./state.svelte";
+  import { finishWelcome, welcome, WelcomeModel } from "./state.svelte";
 
-  let { discovery }: { discovery: Discovery } = $props();
+  let { discovery, onClosed }: { discovery: Discovery; onClosed: () => void } = $props();
   const model = new WelcomeModel(untrack(() => discovery));
   let externalError = $state("");
   let viewport: HTMLDivElement | null = $state(null);
@@ -101,7 +101,10 @@
 </script>
 
 <Sheet.Root
-  open
+  open={welcome.open}
+  onOpenChangeComplete={(open) => {
+    if (!open) onClosed();
+  }}
   onOpenChange={(open) => {
     if (!open) finish();
   }}
