@@ -10,6 +10,8 @@ files:
   - tests/smoke/**
   - package.json
   - native/**
+  # Main-process modules are loaded from app.asar at runtime, not bundled by Vite.
+  - node_modules/youtube-transcript-plus/**
 asar: true
 # Native addons cannot be loaded from inside app.asar.
 asarUnpack:
@@ -20,6 +22,21 @@ artifactName: Sori-${version}-${arch}.${ext}
 extraResources:
   - from: resources/kiwi
     to: kiwi
+  # License texts for bundled fonts, icons and runtime components.
+  - from: assets/OFL-Inter.txt
+    to: licenses/OFL-Inter.txt
+  - from: assets/OFL-NotoSansKR.txt
+    to: licenses/OFL-NotoSansKR.txt
+  - from: assets/LUCIDE-LICENSE.txt
+    to: licenses/LUCIDE-LICENSE.txt
+  - from: node_modules/ffmpeg-static/ffmpeg.LICENSE
+    to: licenses/FFmpeg-LICENSE.txt
+  - from: node_modules/ffprobe-static/LICENSE
+    to: licenses/ffprobe-LICENSE.txt
+  - from: node_modules/pdfjs-dist/LICENSE
+    to: licenses/PDF.js-LICENSE.txt
+  - from: node_modules/youtube-transcript-plus/LICENSE
+    to: licenses/youtube-transcript-plus-LICENSE.txt
 # FFmpeg is only used for probing/extracting subtitle tracks, not playback.
 # Signing/notarization is intentionally not configured; release builds stay unsigned.
 linux:
