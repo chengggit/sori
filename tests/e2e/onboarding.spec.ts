@@ -52,7 +52,7 @@ async function seed(page: Page, environment = false) {
   await page.goto("/#/home");
 }
 
-test("first launch can be skipped, stays dismissed after reload and can be replayed", async ({
+test("first launch can be skipped and stays dismissed without a settings replay control", async ({
   page,
 }) => {
   await seed(page);
@@ -61,11 +61,7 @@ test("first launch can be skipped, stays dismissed after reload and can be repla
   await page.reload();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByTestId("nav-settings").click();
-  await page.getByRole("button", { name: "Show welcome", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Welcome to Sori" })).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Show welcome", exact: true })).toHaveCount(0);
 });
 
 test("imports stay in welcome and allow continuing setup", async ({ page }) => {
@@ -182,8 +178,8 @@ test("optional YouTube setup can be skipped and an environment key needs no repl
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Skip setup", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByTestId("nav-settings").click();
-  await page.getByRole("button", { name: "Show welcome", exact: true }).click();
+  await page.evaluate(() => localStorage.removeItem("sori-welcome-seen"));
+  await page.reload();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Build your video feed", exact: true })).toBeVisible();
@@ -274,4 +270,23 @@ test("welcome and its backdrop remain mounted during their closing fade", async 
   expect(closing.every((item) => item.animation !== "none")).toBe(true);
   await expect(page.getByTestId("welcome-dialog")).toHaveCount(0);
   await expect(page.locator('[data-slot="sheet-overlay"]')).toHaveCount(0);
+});
+
+test("welcome requires Skip or Finish instead of Escape or outside clicks", async ({ page }) => {
+  await seed(page);
+  const dialog = page.getByRole("dialog", { name: "Welcome to Sori" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("sori-welcome-seen"))).toBe(null);
+  await dialog.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Connect YouTube", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.mouse.click(5, 5);
+  await expect(page.getByRole("dialog", { name: "Connect YouTube", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Skip setup", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

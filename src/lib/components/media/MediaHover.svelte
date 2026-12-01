@@ -66,7 +66,7 @@
     width: 46px;
     height: 46px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--card);
     color: var(--dashboard-accent);
     box-shadow: 0 2px 10px rgb(0 0 0 / 25%);
     transform: scale(0.82);
