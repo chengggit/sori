@@ -65,6 +65,10 @@ progress bar. Hide that banner for absent or completed latest history.
 - Support window resizing, application zoom, and independent reader typography
   without overlap or clipped controls.
 - Reflow related controls together when space is tight.
+- Reveal scrollbars while scrolling or moving the pointer over scrollable content;
+  fade them in over 120 ms and out over 280 ms after 700 ms of inactivity.
+  Reduced-motion preferences disable the fade. Nested scrollable areas reveal their own
+  scrollbars and those of their scrollable ancestors.
 - Text areas grow with their contents up to a bounded height, then scroll.
   The Library text editor fills its dialog's available space. Neither uses a
   manual resize handle.
