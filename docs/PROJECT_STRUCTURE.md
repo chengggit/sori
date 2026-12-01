@@ -23,6 +23,7 @@ electron/
     index.cjs       # application lifecycle, schemes, window creation
     runtime.cjs     # library location, native addon, bundled tool paths
     ipc.cjs         # native dialogs and command handlers
+    captions.cjs    # YouTube caption listing/fetching via youtube-transcript-plus
     media.cjs       # local media/PDF protocols and exposed video records
     security.cjs    # CSP and IPC sender validation
     dictionary-view.cjs # isolated KRDict mobile website

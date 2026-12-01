@@ -144,17 +144,17 @@ async function seed(page: Page, youtube = false) {
             youtubeHistory: [{ youtubeId: "dQw4w9WgXcQ", seconds: 2, title: "YouTube sample" }],
           };
         if (name === "youtube:metadata") data = { title: "YouTube sample", channel: "Korean" };
-        if (name === "youtube:captionTracks" && (window as any).captionListFails)
-          return { ok: false, data: null, error: "Caption list unavailable" };
-        if (name === "youtube:captionTracks")
+        if (name === "captions:tracks" && (window as any).captionListFails)
+          throw new Error("Caption list unavailable");
+        if (name === "captions:tracks")
           data = {
             tracks: [
               { id: "ko:manual", language: "ko", label: "Korean", generated: false },
               { id: "en:manual", language: "en", label: "English", generated: false },
-              { id: "ja:auto", language: "ja", label: "Japanese (automatic)", generated: true },
+              { id: "ja:auto", language: "ja", label: "Japanese (auto generated)", generated: true },
             ],
           };
-        if (name === "youtube:transcript" || name === "youtube:fetchTranscript")
+        if (name === "youtube:transcript" || name === "captions:fetch")
           data = {
             cues:
               dataIn?.language === "en"
@@ -373,7 +373,7 @@ test("YouTube lists captions, defaults to Korean and lazily fetches selected lan
   await expect(page.getByTestId("secondary-caption")).toHaveCount(0);
   const requests = () =>
     page.evaluate(() =>
-      (window as any).watchCalls.filter((c: any) => c.name === "youtube:fetchTranscript"),
+      (window as any).watchCalls.filter((c: any) => c.name === "captions:fetch"),
     );
   expect(await requests()).toHaveLength(0);
   await page.getByRole("button", { name: "Subtitle settings", exact: true }).click();
@@ -388,7 +388,7 @@ test("YouTube lists captions, defaults to Korean and lazily fetches selected lan
   await chooseTrack(page, "Secondary subtitle track", "English");
   await expect(page.getByTestId("secondary-caption")).toBeVisible();
   expect(await requests()).toHaveLength(1);
-  await chooseTrack(page, "Secondary subtitle track", "Japanese (automatic)");
+  await chooseTrack(page, "Secondary subtitle track", "Japanese (auto generated)");
   expect(await requests()).toHaveLength(2);
 });
 
@@ -418,7 +418,7 @@ test("another primary caption language preserves saved Korean captions when reop
   ).toContainText("Korean (saved)");
   expect(
     await page.evaluate(() =>
-      (window as any).watchCalls.filter((call: any) => call.name === "youtube:fetchTranscript"),
+      (window as any).watchCalls.filter((call: any) => call.name === "captions:fetch"),
     ),
   ).toHaveLength(0);
 });
@@ -430,7 +430,7 @@ test("YouTube fetches Korean by default when there is no saved transcript", asyn
   await seed(page, true);
   await expect(page.getByTestId("primary-caption")).toContainText("학교에");
   const calls = await page.evaluate(() => (window as any).watchCalls);
-  expect(calls.filter((c: any) => c.name === "youtube:fetchTranscript")).toMatchObject([
+  expect(calls.filter((c: any) => c.name === "captions:fetch")).toMatchObject([
     { payload: { language: "ko", generated: false } },
   ]);
   expect(calls.find((c: any) => c.name === "youtube:cacheTranscript").payload.input.language).toBe(

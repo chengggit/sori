@@ -215,15 +215,13 @@ its last results and scroll position in memory for up to 15 minutes; restarting
 the app clears this view state.
 
 YouTube Watch has a captions icon over the bottom-right area of the embed. Its
-primary and secondary selectors list available manual and automatic captions
+primary and secondary selectors list available manual and auto-generated captions
 without downloading every
 track. Korean is selected first when available; secondary starts Off. Other tracks
 are fetched when selected and reused during the watch session. Saved Korean
 captions remain available offline. Selecting another primary language keeps the
-saved Korean captions; other languages are cached for the current Watch session. Listing and fetching captions use the optional
-YouTube transcript helper; a failed request shows an error and the list can be retried.
-Python and the helper dependency are not bundled. Source setup and `SORI_PYTHON`
-configuration are described in [DEVELOPING.md](../DEVELOPING.md#optional-youtube-caption-helper).
+saved Korean captions; other languages are cached for the current Watch session. Listing and fetching captions need an internet
+connection but no local runtime, API key or account. A failed request shows an error and the list can be retried.
 The captions and fullscreen icons fade after about 2.5 seconds of inactivity during
 playback and reappear on pointer movement. Use Sori's fullscreen icon beside captions
 to keep subtitle controls and lookup available in fullscreen.

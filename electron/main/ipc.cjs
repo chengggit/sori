@@ -17,7 +17,12 @@ const run = promisify(execFile);
 
 module.exports = function registerIpc(handle, native) {
   require("./dictionary-view.cjs")(handle);
+  const captions = require("./captions.cjs");
   handle("app:ping", () => ({ ok: true, data: "pong", error: "" }));
+  handle("captions:tracks", (_event, payload) => captions.tracks(payload?.id));
+  handle("captions:fetch", (_event, payload) =>
+    captions.fetch(payload?.id, payload?.language, payload?.generated),
+  );
   handle("dialog:openDocument", async (event) => {
     const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
       title: "Import a text or PDF file",

@@ -55,6 +55,10 @@ const desktopPlatform: Platform = {
         return native(() => host.invoke<T>("shell:openExternal", payload.url));
       case "analyzeText":
         return host.invoke<Response<T>>("core:invoke", command, payload);
+      case "youtube:captionTracks":
+        return native(() => host.invoke<T>("captions:tracks", payload));
+      case "youtube:fetchTranscript":
+        return native(() => host.invoke<T>("captions:fetch", payload));
       default:
         return host.invoke<Response<T>>("core:invoke", command, payload);
     }

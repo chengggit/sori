@@ -2,6 +2,8 @@ export type Command =
   | "app:ping"
   | "dictionary:view"
   | "core:invoke"
+  | "captions:tracks"
+  | "captions:fetch"
   | "dev:emit"
   | "dialog:openDocument"
   | "dialog:openVideo"

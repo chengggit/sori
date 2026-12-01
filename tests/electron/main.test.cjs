@@ -135,7 +135,12 @@ test("successful mutations notify the invoking renderer; failures do not", async
   const sent = [];
   const registerIpc = loadMainModule(
     "ipc.cjs",
-    { electron: {}, "./runtime.cjs": {}, "./media.cjs": {} },
+    {
+      electron: {},
+      "./runtime.cjs": {},
+      "./media.cjs": {},
+      "./captions.cjs": { tracks: async () => ({}), fetch: async () => ({}) },
+    },
     { setTimeout: (callback) => timers.push(callback) },
   );
   let reply = { ok: true, data: null, error: "" };
@@ -344,6 +349,7 @@ test("renderer closure and crashes revoke owned videos, including late exposure 
     const register = loadMainModule("ipc.cjs", {
       electron: {},
       "./runtime.cjs": {},
+      "./captions.cjs": { tracks: async () => ({}), fetch: async () => ({}) },
       "./media.cjs": {
         exposeVideo: async () => {
           if (defer)

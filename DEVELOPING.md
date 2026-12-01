@@ -12,14 +12,12 @@ PR guidance is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - [Library data](#library-data)
 - [Windows development](#windows-development)
 - [Testing](#testing)
-- [Optional YouTube caption helper](#optional-youtube-caption-helper)
 - [Additional options](#additional-options)
 
 ## Dependencies
 
 - Node.js 24+ and npm
 - Rust stable and Cargo ([rustup](https://rustup.rs/))
-- Python 3.11+ with venv/pip if you use the optional caption helper
 - Git and Bash (PowerShell works on Windows)
 
 Packages bundle static FFmpeg and FFprobe binaries. Development builds use
@@ -73,6 +71,11 @@ helpers and components in `lib/`, and diagnostics in `dev/`. Electron main and
 preload live in `electron/`. Keep renderer desktop calls behind
 `src/platform.ts`. The [desktop layout guide](docs/PROJECT_STRUCTURE.md) maps each
 module to its owner.
+
+YouTube caption listing and fetching run in Electron main through
+`electron/main/captions.cjs` and the `youtube-transcript-plus` dependency; no
+local Python runtime or API key is needed. Rust keeps caption validation and the
+persistent Korean transcript cache in SQLite.
 
 ## Library data
 
@@ -133,31 +136,12 @@ Rust and Kiwi caches are separated by runner image and architecture. Changes to
 the Kiwi setup script invalidate its resource cache. Setup and all validation
 still run after restoring caches, and cache misses rebuild normally.
 
-## Optional YouTube caption helper
-
-Caption listing/fetching requires Python and the pinned helper dependency. In a
-Linux/macOS source checkout:
-
-```sh
-python3 -m venv .venv-youtube
-.venv-youtube/bin/python -m pip install -r scripts/requirements-youtube.txt
-.venv-youtube/bin/python -m unittest discover -s tests/python
-```
-
-On Windows, use `python -m venv .venv-youtube`, then the interpreter at
-`.venv-youtube/Scripts/python.exe` for the pip and unittest commands. The native
-core detects this development environment; `SORI_PYTHON` can select a different
-interpreter with the same dependency installed. Standalone Python is not bundled
-in Electron packages. Missing helper dependencies do not block local playback or
-saved transcripts.
-
 ## Additional options
 
 - `SORI_DATA_DIR=/path/to/dir` — use a different library directory.
 - `SORI_ENV_FILE=/path/to/.env.local` — point the YouTube key fallback at a
   specific file.
 - `SORI_YOUTUBE_API_KEY=...` — environment fallback when no key is saved.
-- `SORI_PYTHON=/path/to/python` — interpreter for the optional caption helper.
 - `SORI_SMOKE_HASH=<route>` — internal harness for packaged smoke checks.
 - `KIWI_DESTINATION=/path/to/kiwi` — override the setup resource directory.
 - `SORI_ALLOW_DOWNLOADS=OFF` — require already prepared Kiwi resources; setup
