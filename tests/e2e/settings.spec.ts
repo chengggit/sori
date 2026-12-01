@@ -365,3 +365,39 @@ test("YouTube key changes refresh the page beneath Settings without navigation",
   await expect(search).toBeEnabled();
   await expect(page).toHaveURL(/#\/explore$/);
 });
+
+test("dictionary rows drag from text or whitespace while only checkbox clicks toggle", async ({
+  page,
+}) => {
+  await seed(page);
+  await category(page, "Dictionaries").click();
+  const rows = page.locator('[data-testid="embed-settings"] .embed-list li:not(.drag-placeholder)');
+  const naver = page.getByRole("checkbox", { name: "Naver", exact: true });
+  await page.getByText("Naver", { exact: true }).click();
+  await expect(naver).toBeChecked();
+  await expect(rows.first()).toHaveCSS("user-select", "none");
+  const first = (await rows.nth(0).boundingBox())!;
+  const second = (await rows.nth(1).boundingBox())!;
+  await page.mouse.move(first.x + first.width * 0.6, first.y + first.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(first.x + first.width * 0.6, second.y + second.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("sori-embeds")!).order))
+    .toEqual(["krdict", "naver-ko", "papago"]);
+  await expect(naver).toBeChecked();
+  await naver.uncheck();
+  const name = page.getByText("Naver", { exact: true });
+  await name.hover();
+  const text = (await name.boundingBox())!;
+  const top = (await rows.first().boundingBox())!;
+  await page.mouse.move(text.x + 8, text.y + text.height / 2);
+  await page.mouse.down();
+  await expect(page.locator('[data-testid="embed-settings"] .is-dragging')).toHaveCount(1);
+  await page.mouse.move(text.x + 8, top.y + top.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("sori-embeds")!).order))
+    .toEqual(["naver-ko", "krdict", "papago"]);
+  await expect(naver).not.toBeChecked();
+});

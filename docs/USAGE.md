@@ -247,8 +247,10 @@ to Wiktionary, and removing the YouTube key restores the environment fallback,
 if configured. Failed saves keep the entered text for retry.
 
 Embedded tabs can be disabled and re-enabled. Turning a tab off keeps its place
-in the list. Drag enabled tabs, or focus the grip and press Up/Down, to change
-their order. Custom dictionaries need a name and an HTTPS URL without a
+in the list. Drag anywhere on a dictionary row except its checkbox or remove
+button, or focus the grip and press Up/Down, to change its order. Only the checkbox
+toggles a tab; clicking its name does not. Row text cannot be selected.
+Custom dictionaries need a name and an HTTPS URL without a
 username or password; use `{word}` for the selected word.
 
 ## Offline behavior
