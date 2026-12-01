@@ -130,11 +130,6 @@ fn helper(id: &str, language: &str, generated: Option<bool>) -> Result<Value, St
     if let Some(generated) = generated {
         command.arg(if generated { "auto" } else { "manual" });
     }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x08000000); // CREATE_NO_WINDOW
-    }
     let bytes = crate::process::output(&mut command, "YouTube transcript helper", 2 * 1024 * 1024,
         Duration::from_secs(40))
         .map_err(|error| format!("{error} See README.md for transcript helper setup."))?;

@@ -101,7 +101,7 @@ module.exports = function registerIpc(handle, native) {
           "-i",
           selected.local,
         ],
-        { maxBuffer: 1024 * 1024, timeout: 30000 },
+        { maxBuffer: 1024 * 1024, timeout: 30000, windowsHide: true },
       );
       const { format, streams = [] } = JSON.parse(stdout);
       return {
@@ -145,7 +145,7 @@ module.exports = function registerIpc(handle, native) {
         "-i",
         selected.local,
       ],
-      { maxBuffer: 1024 * 1024, timeout: 30000 },
+      { maxBuffer: 1024 * 1024, timeout: 30000, windowsHide: true },
     )
       .then(({ stdout }) => JSON.parse(stdout))
       .catch(() => ({ streams: [] }));
@@ -174,7 +174,7 @@ module.exports = function registerIpc(handle, native) {
           "webvtt",
           "pipe:1",
         ],
-        { maxBuffer: subtitleLimit, timeout: 45000 },
+        { maxBuffer: subtitleLimit, timeout: 45000, windowsHide: true },
       );
       return stdout;
     } catch (error) {

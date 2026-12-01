@@ -13,6 +13,11 @@ pub fn output(
     limit: usize,
     timeout: Duration,
 ) -> Result<Vec<u8>, String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+    }
     let started = Instant::now();
     let mut child = command
         .stdin(Stdio::null())
@@ -54,6 +59,24 @@ pub fn output(
         let _ = child.wait();
     }
     result
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+
+    #[test]
+    fn background_process_has_no_console() {
+        let script = r#"Add-Type 'using System; using System.Runtime.InteropServices; public class ConsoleWindow { [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow(); }'; [ConsoleWindow]::GetConsoleWindow().ToInt64()"#;
+        let bytes = output(
+            Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script]),
+            "console check",
+            1024,
+            Duration::from_secs(30),
+        )
+        .unwrap();
+        assert_eq!(String::from_utf8(bytes).unwrap().trim(), "0");
+    }
 }
 
 #[cfg(all(test, unix))]
