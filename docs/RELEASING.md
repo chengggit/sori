@@ -105,16 +105,17 @@ Release creation, notes, asset attachment and publication are manual steps.
   PDF, analyzes Korean text and saves vocabulary. Use a copy or temporary library
   for any smoke check that writes data; never reset a user's library.
 - Check checksums against the actual attached package files.
-- Confirm bundled dependency notices for Kiwi, FFmpeg, fonts and icons.
+- Confirm bundled dependency notices for Kiwi, FFmpeg, fonts, icons and
+  `youtube-transcript-plus`.
 - Record any platform behavior or live online responses not exercised.
 - Arrange Windows signing and macOS Developer ID signing/notarization if the
   release needs them; neither is configured by default.
 
 ## Known release limitations
 
-- Standalone Python and the optional caption helper dependency are not bundled.
-  Caption fetching needs a suitable local Python environment; see
-  [the helper setup](../DEVELOPING.md#optional-youtube-caption-helper).
+- YouTube caption listing and fetching need an internet connection and use
+  unofficial endpoints; verify a live Korean caption fetch while testing a
+  packaged app. No local Python runtime or API key is required.
 - macOS packaging targets arm64 only.
 - Local playback depends on Chromium's supported codecs; alternate audio-track
   selection is not exposed in the current UI.

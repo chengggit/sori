@@ -59,7 +59,7 @@ See the [desktop layout guide](PROJECT_STRUCTURE.md) for individual modules.
 | `video_library.rs`                              | Canonical video paths, ffprobe/FFmpeg helpers, checkpoints |
 | `youtube.rs` + `youtube/*`                      | HTTP orchestration, parsing, settings and local store      |
 | `dictionary.rs`, `krdict.rs`                    | Wiktionary and KRDict lookup                               |
-| `youtube_transcript.rs`                         | Optional caption helper orchestration and cache            |
+| `youtube_transcript.rs`                         | Caption validation, attached text and persistent cache     |
 
 ## Persistence
 
@@ -227,8 +227,10 @@ skips the visual movement.
   while local playback keeps the managed Range protocol. Online metadata loads
   independently of locally stored resume state and cached captions.
 - Playback and reading checkpoints are debounced and flushed on leave.
-- YouTube uses the embedded IFrame API; Data API calls and caption fetching run
-  in Rust. Online features are optional and never required for core workflows.
+- YouTube uses the embedded IFrame API. Data API calls run in Rust; caption
+  listing and fetching run in Electron main through `youtube-transcript-plus`,
+  while Rust keeps validation and the persistent Korean cache. Online features
+  are optional and never required for core workflows.
 
 ## Build, packaging, and validation
 

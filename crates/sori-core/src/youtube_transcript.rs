@@ -1,8 +1,6 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 use std::path::Path;
-use std::process::Command;
-use std::time::Duration;
 
 pub fn validate_id(id: &str) -> Result<(), String> {
     if id.len() == 11
@@ -52,88 +50,6 @@ fn valid_language(language: &str) -> bool {
     !language.is_empty()
         && language.len() <= 35
         && language.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
-}
-
-pub fn tracks(id: &str) -> Result<Value, String> {
-    let data = helper(id, "--list", None)?;
-    if let Some(error) = data["error"].as_str() {
-        return Err(error.to_owned());
-    }
-    let tracks = data["tracks"].as_array().ok_or("Invalid caption track list.")?;
-    if tracks.len() > 500 || tracks.iter().any(|track| {
-        !track["language"].as_str().is_some_and(valid_language)
-            || track["label"].as_str().is_none()
-            || track["id"].as_str().is_none()
-            || track["generated"].as_bool().is_none()
-    }) {
-        return Err("Invalid caption track list.".into());
-    }
-    Ok(data)
-}
-
-pub fn fetch(id: &str, language: &str, generated: Option<bool>) -> Result<Value, String> {
-    if !valid_language(language) {
-        return Err("Invalid caption language.".into());
-    }
-    validate(helper(id, language, generated)?)
-}
-
-fn helper(id: &str, language: &str, generated: Option<bool>) -> Result<Value, String> {
-    validate_id(id)?;
-    let development_python = Path::new(env!("CARGO_MANIFEST_DIR")).join(if cfg!(windows) {
-        "../../.venv-youtube/Scripts/python.exe"
-    } else {
-        "../../.venv-youtube/bin/python"
-    });
-    let python = std::env::var_os("SORI_PYTHON").unwrap_or_else(|| {
-        if development_python.is_file() {
-            development_python.into_os_string()
-        } else {
-            if cfg!(windows) {
-                "python".into()
-            } else {
-                "python3".into()
-            }
-        }
-    });
-    let app_directory = std::env::current_exe()
-        .ok()
-        .and_then(|path| path.parent().map(Path::to_path_buf));
-    let bundled = app_directory
-        .map(|directory| {
-            directory
-                .join("helpers/sori-youtube-transcript")
-                .join(if cfg!(windows) {
-                    "sori-youtube-transcript.exe"
-                } else {
-                    "sori-youtube-transcript"
-                })
-        })
-        .filter(|path| path.is_file());
-    let mut command = if let Some(helper) = &bundled {
-        let mut command = Command::new(helper);
-        command.args([id, language]);
-        command
-    } else {
-        let mut command = Command::new(python);
-        command.args([
-            "-c",
-            include_str!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../scripts/youtube_transcript.py"
-            )),
-            id,
-            language,
-        ]);
-        command
-    };
-    if let Some(generated) = generated {
-        command.arg(if generated { "auto" } else { "manual" });
-    }
-    let bytes = crate::process::output(&mut command, "YouTube transcript helper", 2 * 1024 * 1024,
-        Duration::from_secs(40))
-        .map_err(|error| format!("{error} See README.md for transcript helper setup."))?;
-    serde_json::from_slice(&bytes).map_err(|_| "Invalid transcript helper output.".into())
 }
 
 pub fn read(connection: &Connection, id: &str) -> Result<Value, String> {

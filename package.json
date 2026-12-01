@@ -32,6 +32,9 @@
     "test:thumbnail": "node scripts/smoke-thumbnail.mjs",
     "lint:rust": "cargo clippy --manifest-path crates/Cargo.toml --workspace --all-targets -- -D warnings"
   },
+  "dependencies": {
+    "youtube-transcript-plus": "^2.0.5"
+  },
   "devDependencies": {
     "@lucide/svelte": "^1.82.0",
     "@playwright/test": "^1.65.1",

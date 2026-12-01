@@ -6,6 +6,8 @@ const commands = Object.freeze([
   "app:ping",
   "dictionary:view",
   "core:invoke",
+  "captions:tracks",
+  "captions:fetch",
   "dev:emit",
   "dialog:openDocument",
   "dialog:openVideo",

@@ -366,18 +366,6 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let duration = fraction(payload, "duration")?;
             library()?.save_youtube_progress(id, title, channel, seconds, duration)
         })()),
-        "youtube:captionTracks" => bridge::reply((|| {
-            youtube_transcript::tracks(&text(payload, "id")?)
-        })()),
-        "youtube:fetchTranscript" => bridge::reply((|| {
-            let id = text(payload, "id")?;
-            let language = payload
-                .get("language")
-                .and_then(Value::as_str)
-                .unwrap_or("ko")
-                .to_string();
-            youtube_transcript::fetch(&id, &language, payload.get("generated").and_then(Value::as_bool))
-        })()),
         "youtube:transcript" => bridge::reply((|| {
             let id = text(payload, "id")?;
             youtube_transcript::read(&library()?.connection()?, &id)
