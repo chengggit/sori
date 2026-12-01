@@ -78,6 +78,13 @@ See the [desktop layout guide](PROJECT_STRUCTURE.md) for individual modules.
 
 ## Settings presentation
 
+`lib/onboarding` owns the welcome steps and a local UI dismissal flag. Welcome imports through the existing typed document/video commands and native
+pickers while retaining its current step.
+Welcome reuses SettingsModel for YouTube keys and the shared Subscriptions model
+and content for channel management. Keys and subscriptions remain Rust-owned;
+only welcome dismissal is persisted in renderer preferences. AppShell owns the
+dialog and replay from General settings.
+
 `src/lib/settings/SettingsContent.svelte` is shared by the sidebar-opened dialog
 and direct Settings route. Its model isolates dictionary/YouTube request errors,
 busy states and success feedback, discards results after disposal, and rereads
@@ -115,6 +122,13 @@ are preserved. Sites can refuse embedding, so Open in browser remains available.
 Other resource origins, sandboxing and top-level IPC sender checks stay restricted.
 
 ## Explore and discovery
+
+The shared Subscriptions model debounces channel suggestions for 500 ms, ignores
+superseded/disposed responses and bounds its five-minute search cache to 40 queries.
+`youtube:searchChannels` runs in Rust, searches for up to six channels and enriches
+results with handles and trusted profile pictures. Selecting a result adds its
+channel ID through the existing subscription command; search results never write
+to SQLite. The same input serves onboarding, Home and Explore.
 
 Home and Explore share YouTube VideoCard/VideoGrid and MediaHover. The paste-link
 dialog is opened from Home; Explore manages topics, search and subscriptions.

@@ -182,7 +182,7 @@ test("home shows stored progress, subscription videos, and deduplicated paginati
   await expect(page.locator(".video-card")).toHaveCount(9);
   await expect(page.locator(".video-card img").first()).toHaveAttribute(
     "src",
-    "https://i.ytimg.com/vi/abcdefghij0/mqdefault.jpg",
+    "https://i.ytimg.com/vi/abcdefghij0/maxresdefault.jpg",
   );
   await expect
     .poll(() =>
@@ -208,7 +208,7 @@ test("Home retains its feed across page switches and refreshes only on request",
       () => (window as any).homeRequests.filter((r: any) => r.command === "youtube:feed").length,
     );
   const count = await feedCount();
-  await page.getByRole("link", { name: "My Library", exact: true }).click();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
   await expect(page.getByLabel("Search your library")).toBeVisible();
   await page.getByRole("link", { name: "Home", exact: true }).click();
   await expect(page.locator(".video-card")).toHaveCount(9);
@@ -551,11 +551,23 @@ test("Continue Watching is excluded before row buffering and returns when comple
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.locator(".video-card")).toHaveCount(6);
   await expect(duplicate).toHaveCount(0);
-  await page.getByRole("link", { name: "My Library", exact: true }).click();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
   await page.evaluate(() => {
     (window as any).homeHistoryOverride.youtubeHistory[0].seconds = 100;
   });
   await page.getByRole("link", { name: "Home", exact: true }).click();
   await expect(page.getByTestId("resume-card")).toHaveCount(0);
   await expect(duplicate).toHaveCount(1);
+});
+
+test("video cards prefer sharp thumbnails and fall back when unavailable", async ({ page }) => {
+  await seed(page);
+  await page.route("https://i.ytimg.com/vi/abcdefghij0/maxresdefault.jpg", (route) =>
+    route.fulfill({ status: 404, body: "missing" }),
+  );
+  await page.goto("/#/home");
+  const image = page.locator('.video-card[href*="abcdefghij0"] .video-thumbnail img');
+  await expect(image).toHaveAttribute("src", "https://i.ytimg.com/vi/abcdefghij0/hqdefault.jpg");
+  const other = page.locator('.video-card[href*="abcdefghij1"] .video-thumbnail img');
+  await expect(other).toHaveAttribute("src", "https://i.ytimg.com/vi/abcdefghij1/maxresdefault.jpg");
 });

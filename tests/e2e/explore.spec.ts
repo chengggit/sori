@@ -231,10 +231,10 @@ test("subscriptions use profile pictures, omit IDs and retain entries on add/rem
   await page.evaluate(() => {
     (window as any).failAdd = true;
   });
-  await dialog.getByRole("textbox", { name: "YouTube channel" }).fill("@new");
+  await dialog.getByRole("combobox", { name: "YouTube channel" }).fill("@new");
   await dialog.getByRole("button", { name: "Add channel", exact: true }).click();
   await expect(dialog.getByRole("alert")).toHaveText("Channel could not be resolved.");
-  await expect(dialog.getByRole("textbox", { name: "YouTube channel" })).toHaveValue("@new");
+  await expect(dialog.getByRole("combobox", { name: "YouTube channel" })).toHaveValue("@new");
   await dialog.getByRole("button", { name: "Add channel", exact: true }).click();
   await expect(dialog.getByText("New channel", { exact: true })).toBeVisible();
   await page.evaluate(() => {
@@ -272,7 +272,7 @@ test("Home opens subscriptions without navigating away", async ({ page }) => {
   await page.getByRole("button", { name: "Subscriptions", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("No subscriptions yet.");
   await expect(page).toHaveURL(/#\/home$/);
-  await page.getByRole("textbox", { name: "YouTube channel", exact: true }).fill("@newchannel");
+  await page.getByRole("combobox", { name: "YouTube channel", exact: true }).fill("@newchannel");
   await page.getByRole("button", { name: "Add channel", exact: true }).click();
   await expect(page.getByRole("dialog").getByText("New channel", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();

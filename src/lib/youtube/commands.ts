@@ -36,7 +36,7 @@ type VideoResult = Omit<YouTubeVideo, "thumbnail">;
 function withThumbnail(video: VideoResult): YouTubeVideo {
   return {
     ...video,
-    thumbnail: `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/mqdefault.jpg`,
+    thumbnail: `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/maxresdefault.jpg`,
   };
 }
 
@@ -58,6 +58,17 @@ export async function searchYouTube(query: string, page = "") {
 
 export function resolveChannel(input: string) {
   return platform.invoke<Subscription>("youtube:resolve", { input });
+}
+
+export type ChannelSuggestion = {
+  channelId: string;
+  title: string;
+  handle: string | null;
+  thumbnail: string | null;
+};
+
+export function searchChannels(query: string) {
+  return platform.invoke<ChannelSuggestion[]>("youtube:searchChannels", { query });
 }
 
 export async function subscriptionFeed(tokens: Record<string, string> = {}) {

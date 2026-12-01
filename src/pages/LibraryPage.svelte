@@ -261,7 +261,7 @@
         <span>Text</span>
         <textarea
           aria-label="Text"
-          class="min-h-16 flex-1 resize-none rounded-xl border border-input bg-transparent p-3 font-[family-name:var(--font-mixed)] text-[15px] font-normal outline-none placeholder:text-muted-foreground"
+          class="min-h-16 max-h-none flex-1 [field-sizing:fixed] rounded-xl border border-input bg-transparent p-3 font-[family-name:var(--font-mixed)] text-[15px] font-normal outline-none placeholder:text-muted-foreground"
           placeholder="Paste or type Korean text"
           bind:value={draftText}
           disabled={library.busy}></textarea>
@@ -281,7 +281,7 @@
         </Button>
         <Button
           type="submit"
-          variant="ghost"
+          variant="default"
           class="h-[38px] px-4 text-[13px]"
           disabled={library.busy || !draftText.trim() || (!!editing && !draftTitle.trim())}
           data-testid="save-document"
@@ -301,6 +301,8 @@
 >
   <Sheet.Content
     onCloseAutoFocus={restoreFocus}
+    class="max-w-[500px] rounded-2xl border-0 gap-0 pb-0"
+    overlayProps={{ style: "backdrop-filter:none;" }}
     data-testid={removal?.video ? "delete-video-confirm" : "delete-confirm"}
   >
     <Sheet.Header>

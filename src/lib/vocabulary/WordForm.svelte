@@ -77,7 +77,7 @@
       maxlength={8000}
       rows="3"
       placeholder="Add a meaning (optional)"
-      class={`resize-y rounded-xl border border-input p-3 text-sm ${mode === "edit" ? "bg-card" : "bg-background"}`}
+      class={`rounded-xl border border-input p-3 text-sm ${mode === "edit" ? "bg-card" : "bg-background"}`}
     ></textarea>
   </label>
   <label class="grid gap-2 text-sm">

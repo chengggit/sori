@@ -9,6 +9,22 @@
   import type { YouTubeVideo } from "./commands";
   let { video, from }: { video: YouTubeVideo; from?: "explore" } = $props();
   let failed = $state(false);
+  let artwork = $state(0);
+  const thumbnails = $derived([
+    video.thumbnail,
+    `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`,
+    `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/mqdefault.jpg`,
+  ]);
+  $effect(() => {
+    video.thumbnail;
+    video.id;
+    artwork = 0;
+    failed = false;
+  });
+  function fallback() {
+    if (artwork < thumbnails.length - 1) artwork++;
+    else failed = true;
+  }
 </script>
 
 <a
@@ -19,11 +35,19 @@
   <div class="video-thumbnail">
     <MediaHover>
       {#if !failed}<img
-          src={video.thumbnail}
+          src={thumbnails[artwork]}
           alt=""
           loading="lazy"
           referrerpolicy="no-referrer"
-          onerror={() => (failed = true)}
+          onerror={fallback}
+          onload={(event) => {
+            if (
+              event.currentTarget instanceof HTMLImageElement &&
+              event.currentTarget.naturalWidth <= 120 &&
+              artwork < thumbnails.length - 1
+            )
+              fallback();
+          }}
         />{:else}<Film size={30} aria-hidden="true" />{/if}
     </MediaHover>
   </div>

@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { onMount, type Snippet } from "svelte";
+  import { onMount, tick, type Snippet } from "svelte";
+  import WelcomeDialog from "$lib/onboarding/WelcomeDialog.svelte";
+  import { welcome, setShowWelcome } from "$lib/onboarding/state.svelte";
+  import type { Discovery } from "$lib/home/discovery.svelte";
   import AppSidebar from "./AppSidebar.svelte";
   import SettingsDialog from "$lib/settings/SettingsDialog.svelte";
   import { setOpenSettings, type SettingsCategory } from "$lib/settings/dialog-context";
@@ -14,6 +17,7 @@
     titleOverride,
     children,
     header,
+    discovery,
   }: {
     page: string;
     pageScale: number;
@@ -21,20 +25,29 @@
     titleOverride?: string;
     children?: Snippet;
     header?: Snippet;
+    discovery: Discovery;
   } = $props();
 
   let open = $state(localStorage.getItem("sori-sidebar-collapsed") !== "true");
   let settingsOpen = $state(false);
+  let welcomeMounted = $state(welcome.open);
+  $effect(() => {
+    if (welcome.open) welcomeMounted = true;
+  });
   let settingsCategory = $state<SettingsCategory>("general");
   function openSettings(category: SettingsCategory = "general") {
     settingsCategory = category;
     settingsOpen = true;
   }
   setOpenSettings(openSettings);
+  setShowWelcome(() => {
+    settingsOpen = false;
+    void tick().then(() => (welcome.open = true));
+  });
   const titles: Record<string, string> = {
     home: "Home",
     explore: "Explore",
-    library: "My Library",
+    library: "Library",
     history: "History",
     vocabulary: "Vocabulary",
     settings: "Settings",
@@ -125,6 +138,12 @@
 </Sidebar.Provider>
 
 <SettingsDialog bind:open={settingsOpen} initialCategory={settingsCategory} />
+{#if welcomeMounted}<WelcomeDialog
+    {discovery}
+    onClosed={() => {
+      if (!welcome.open) welcomeMounted = false;
+    }}
+  />{/if}
 
 <style>
   .watch-workspace {

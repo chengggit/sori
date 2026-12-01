@@ -40,7 +40,18 @@ accounts for application zoom so footer controls remain reachable. Settings
 opens over the current page in a centered sheet with General, Dictionaries and
 Connections categories. Categories move above the controls in narrow windows;
 each category scrolls independently. The direct Settings route uses the same
-controls. Channel management stays in Explore.
+controls. Home and Explore share channel management in a dialog.
+
+First-launch welcome uses a centered dialog with three steps: local imports,
+optional YouTube API-key setup, and subscriptions. Imports keep welcome open; skipping or finishing dismisses
+welcome; General settings offers replay. Keep local use prominent and online
+setup skippable, with Back and a visible step indicator.
+Next and Back slide and fade the step content in the direction of navigation,
+with a gentle height adjustment. Controls remain outside the sliding content;
+reduced-motion preferences switch steps instantly.
+Shared dialogs and their backdrops fade over 180 ms on opening and closing.
+Centered dialogs also grow slightly on open and shrink on close. Keep closing content mounted
+until the exit animation finishes; reduced-motion preferences disable these effects.
 
 Home, Explore and Library share `MediaHover.svelte` for thumbnail dimming, gentle artwork
 zoom and the scale-in play/read badge. Keyboard focus reveals the same treatment;
@@ -60,6 +71,13 @@ progress bar. Hide that banner for absent or completed latest history.
 - Support window resizing, application zoom, and independent reader typography
   without overlap or clipped controls.
 - Reflow related controls together when space is tight.
+- Reveal scrollbars while scrolling or moving the pointer over scrollable content;
+  fade them in over 120 ms and out over 280 ms after 700 ms of inactivity.
+  Reduced-motion preferences disable the fade. Nested scrollable areas reveal their own
+  scrollbars and those of their scrollable ancestors.
+- Text areas grow with their contents up to a bounded height, then scroll.
+  The Library text editor fills its dialog's available space. Neither uses a
+  manual resize handle.
 - Let users adjust supporting panels while keeping the main content usable.
 - Keep media zoom independent of the surrounding interface.
 

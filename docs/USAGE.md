@@ -1,5 +1,19 @@
 # Using Sori
 
+## Welcome
+
+On first launch, a welcome dialog offers document and local video imports.
+Imports stay in the dialog and add items to Library. Document import offers
+a TXT/PDF file picker or pasted text; video import opens a native picker. **Next**
+opens optional YouTube setup, with a short Google Cloud API-key guide and a masked
+key field. **Save and continue** saves the key and opens channel subscriptions;
+an already configured environment key can also be used. Add channel links or
+@handles, then choose **Finish** to load the Home feed.
+
+**Back** revisits a step. **Skip setup**, Escape or closing the dialog dismisses
+welcome for future launches. Local reading, playback and vocabulary need no API
+key. Replay the dialog with **Show welcome** in Settings → General.
+
 ## Home
 
 Home shows your most recently watched local or YouTube video with saved progress
@@ -39,7 +53,7 @@ updates from local playback progress when you return.
 
 ## Library
 
-My Library separates text/PDF covers and local video cards. Search matches titles;
+Library separates text/PDF covers and local video cards. Search matches titles;
 video cards show stored playback progress. Open a cover to read or watch. Hover
 or keyboard-focus a card to reveal its item menu; touch layouts keep menus visible.
 
@@ -50,7 +64,7 @@ only removes its library entry and leaves the original media file on disk.
 
 ## Reading and vocabulary
 
-Import TXT files or PDFs, or paste text in My Library. Click Korean words to
+Import TXT files or PDFs, or paste text in Library. Click Korean words to
 analyze them and save vocabulary with context. Meanings, notes, and tags can be
 edited later; saving words with your own meaning works offline. The Analysis tab
 shows Kiwi word breakdowns and parts of speech alongside dictionary definitions.
@@ -75,7 +89,7 @@ the divider and use Left/Right. Escape closes the details. The three-dot menu
 offers **Edit** and **Remove**; removal asks for confirmation. Editing the
 dictionary form, meaning, tags or note keeps the original word and source context.
 A note needs a meaning. Saved context and meanings remain after removing their
-source document or video from My Library.
+source document or video from Library.
 
 PDFs offer **Book** and **Scroll** views. In Book view, turn pages with the
 toolbar arrows, Left/Right keys, or blank areas near the left/right page edges.
@@ -132,7 +146,7 @@ available.
 ## History
 
 History combines local and YouTube watch records, newest first by their saved
-watch timestamps. Local imports without a watch record stay in My Library until
+watch timestamps. Local imports without a watch record stay in Library until
 playback progress is recorded. Duration badges and progress bars use stored
 values; videos with an unknown duration show the time watched instead.
 
@@ -182,8 +196,14 @@ topics require a YouTube Data API key in Settings. Home’s **Paste YouTube link
 opens an embeddable video in Watch without a developer key. A saved key takes priority
 over `SORI_YOUTUBE_API_KEY` or `.env.local`; removing it restores that fallback.
 
-**Subscriptions** opens channel management. Add a channel link, @handle or channel
-ID, or remove a saved channel. The popup shows circular channel pictures and names;
+**Subscriptions** opens channel management. Type one complete Korean syllable or
+at least two other characters to see
+channel suggestions after a short pause. Suggestions show channel pictures, names
+and handles; click **Add**, or use Up/Down and Enter to add the highlighted channel.
+Escape dismisses suggestions. Suggestions require a YouTube API key and a
+connection. Handles, channel IDs and pasted links can also be added directly.
+Recent searches are reused for five minutes while the page remains open.
+The popup shows circular channel pictures and names;
 profile pictures are loaded in batches and reused during the app session, with
 initials if unavailable. The subscribed feed appears on Home.
 Scroll near the end or use
