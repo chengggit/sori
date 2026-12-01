@@ -63,18 +63,22 @@ jobs:
         with:
           components: clippy
       # ffmpeg-static downloads signed GitHub release assets in its postinstall.
-      # Those URLs are short-lived and can return 618 (jwt:expired); a fresh npm
-      # ci requests fresh URLs. npm ci clears node_modules, so retries are clean.
+      # Those URLs are short-lived and can return 618 (jwt:expired). Re-running
+      # that one script is much cheaper than reinstalling every dependency.
       - name: Install dependencies
         shell: bash
         if: needs.changes.outputs.native == 'true' || (matrix.os == 'ubuntu-24.04' && needs.changes.outputs.run_ci == 'true')
         run: |
+          if npm ci; then exit 0; fi
           for attempt in 1 2 3; do
-            if npm ci; then exit 0; fi
-            echo "npm ci failed on attempt $attempt; retrying in 10s"
+            if npm rebuild ffmpeg-static && node -e "const fs=require('fs');const p=require('ffmpeg-static');if(!p||!fs.existsSync(p))process.exit(1)"; then
+              exit 0
+            fi
+            echo "ffmpeg-static install failed on attempt $attempt; retrying in 10s"
             sleep 10
           done
-          exit 1
+          echo "Falling back to a fresh npm ci"
+          npm ci
       - run: npm run format:check
         if: matrix.os == 'ubuntu-24.04' && needs.changes.outputs.run_ci == 'true'
       - name: Cache Rust dependencies and build outputs
