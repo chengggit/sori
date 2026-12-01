@@ -281,7 +281,7 @@
         </Button>
         <Button
           type="submit"
-          variant="ghost"
+          variant="default"
           class="h-[38px] px-4 text-[13px]"
           disabled={library.busy || !draftText.trim() || (!!editing && !draftTitle.trim())}
           data-testid="save-document"
