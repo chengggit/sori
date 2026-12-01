@@ -301,6 +301,8 @@
 >
   <Sheet.Content
     onCloseAutoFocus={restoreFocus}
+    class="max-w-[500px] rounded-2xl border-0 gap-0 pb-0"
+    overlayProps={{ style: "backdrop-filter:none;" }}
     data-testid={removal?.video ? "delete-video-confirm" : "delete-confirm"}
   >
     <Sheet.Header>

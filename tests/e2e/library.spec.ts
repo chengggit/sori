@@ -164,6 +164,10 @@ test("PDF and video imports remain available and PDFs cannot enter the text edit
   await actions(page, "Imported video");
   await page.getByRole("menuitem", { name: "Remove", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("video file stays on disk");
+  await page.screenshot({
+    path: "test-results/library-baseline/remove-video.png",
+    animations: "disabled",
+  });
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByTestId("open-video-12")).toHaveCount(0);
   await expect(page.getByTestId("open-document-1")).toHaveAttribute("href", "#/reader?id=1");
