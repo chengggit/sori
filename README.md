@@ -1,57 +1,54 @@
 # Sori
 
 Sori (소리) means **"sound"** in Korean. It's a free, open-source desktop app
-for learning Korean by reading and watching videos. You can use your own
-content, look up words, and save them with the context you found them in.
+for learning Korean by reading and watching videos. You bring your own content,
+look up words as you go, and save them with the context you found them in.
 
 ## What you can do
 
-- **Read** text files and PDFs, with book and scrolling views.
+- **Read** text files and PDFs, in book or scrolling view.
 - **Watch** local videos with interactive subtitles, or play embeddable YouTube videos.
-- **Explore words** through local Korean morphological analysis, definitions, and dictionaries.
+- **Explore words** with local Korean morphological analysis, definitions, and dictionaries.
 - **Collect vocabulary** with meanings, notes, tags, and the context you found it in.
 - **Pick up where you left off** with saved reading and playback progress.
 
-Your library, vocabulary, and progress are stored locally. Core reading,
-playback, and Korean analysis work offline without an account. Online
-dictionary lookups and YouTube features need an internet connection.
+Your library, vocabulary, and progress are stored locally. Reading, playback,
+and Korean analysis work offline, with no account. Online dictionary lookups
+and YouTube features need an internet connection.
 
 ## Getting started
 
-See [DEVELOPING.md](DEVELOPING.md) to build and run from source. The app uses
-Electron, Svelte and Rust; package targets are Linux x86_64, Windows x86_64 and
-macOS arm64.
+### Installation
 
-The [project structure guide](docs/PROJECT_STRUCTURE.md) maps the Electron,
-Svelte, and Rust code.
+Download the latest version from the [releases page](https://github.com/chengggit/sori/releases/latest).
 
-The [usage guide](docs/USAGE.md) covers reading, playback controls, and
-dictionaries. The [architecture guide](docs/ARCHITECTURE.md) documents ownership
-and data flow.
+To build and run it from source, see [DEVELOPING.md](DEVELOPING.md#build-from-source).
 
-[CI validates](docs/RELEASING.md) pull requests, pushes to `main`, and manual runs.
-Only `v*` tag pushes create packages, checksums, and package artifacts. Creating
-and publishing a GitHub release is manual.
+### Usage
+
+Sori opens with a short welcome screen that walks you through the basics. For more details, check out the [usage guide](docs/USAGE.md).
 
 ## Contributing
 
-Contributions are welcome. Start with
-[CONTRIBUTING.md](CONTRIBUTING.md), and open an issue for larger changes.
+Contributions are welcome! Feel free to open issues, share ideas, report a problem, or submit PRs. A small fix, a clearer explanation, or a bug report all help.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) is a good place to start.
 
 ## AI usage disclosure
 
-I use Codex to help with coding, debugging, and documentation. I decide what
-goes into Sori and how it should feel, and test and iterate on the app as I build it.
+This project was built with the help of AI. Codex and Opencode helped with coding, debugging, and documentation. I decide what goes into Sori and how it should feel, and I test and iterate on the app as I build it.
 
 ## Acknowledgements
 
-- [Lute](https://github.com/LuteOrg/lute-v3).
-- [Kiwi](https://github.com/bab2min/Kiwi), the Korean morphological analyzer.
-- [pdf.js](https://mozilla.github.io/pdf.js/), [Electron](https://www.electronjs.org/)
-  and [Svelte](https://svelte.dev/).
+Huge thanks to these projects and the people behind them:
 
-Font and icon notices: [Inter](assets/OFL-Inter.txt),
-[Noto Sans KR](assets/OFL-NotoSansKR.txt), and [Lucide](assets/LUCIDE-LICENSE.txt).
+- [Kiwi](https://github.com/bab2min/Kiwi) & [Kiwi-rs](https://github.com/JAICHANGPARK/kiwi-rs): Korean morphological analyzer and its Rust bindings.
+- [Electron](https://www.electronjs.org/) & [Svelte](https://svelte.dev/): cross-platform desktop runtime and frontend UI framework.
+- [FFmpeg](https://ffmpeg.org) (ffmpeg & ffprobe): reads video metadata, extracts embedded subtitle tracks, and generates thumbnails for local videos.
+- [YouTube Transcript Plus](https://github.com/ericmmartin/youtube-transcript-plus): YouTube caption and transcript extraction.
+- [Lute](https://github.com/LuteOrg/lute-v3): the inspiration behind Sori.
+
+The following typefaces and icons are used in Sori: [Inter](https://rsms.me/inter/), [Noto Sans KR](https://fonts.google.com/noto/specimen/Noto+Sans+KR), [Lucide](https://lucide.dev/).
 
 ## License
 
