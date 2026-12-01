@@ -58,6 +58,21 @@ a:not([data-slot="button"]) {
   color: inherit;
 }
 
+@layer base {
+  textarea {
+    resize: none;
+    field-sizing: content;
+    width: 100%;
+    min-width: 0;
+    min-height: calc(3lh + 1.5rem);
+    max-height: min(40dvh, 20rem);
+    overflow-y: auto;
+  }
+  textarea[rows="2"] {
+    min-height: calc(2lh + 1.5rem);
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

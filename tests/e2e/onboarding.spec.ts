@@ -199,3 +199,17 @@ test("optional YouTube setup can be skipped and an environment key needs no repl
     .toBe(0);
   await page.getByRole("button", { name: "Finish", exact: true }).click();
 });
+
+test("text fields grow with content, scroll when capped and shrink when cleared", async ({ page }) => {
+  await seed(page);
+  await page.getByRole("button", { name: /Import a document/ }).click();
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toHaveCSS("resize", "none");
+  const initial = (await text.boundingBox())!.height;
+  await text.fill(Array.from({ length: 40 }, () => "한국어를 공부해요.").join("\n"));
+  await expect.poll(async () => (await text.boundingBox())!.height).toBeGreaterThan(initial);
+  expect((await text.boundingBox())!.height).toBeLessThanOrEqual(320);
+  expect(await text.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  await text.fill("");
+  await expect.poll(async () => (await text.boundingBox())!.height).toBe(initial);
+});

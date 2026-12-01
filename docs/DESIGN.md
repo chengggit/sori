@@ -65,6 +65,9 @@ progress bar. Hide that banner for absent or completed latest history.
 - Support window resizing, application zoom, and independent reader typography
   without overlap or clipped controls.
 - Reflow related controls together when space is tight.
+- Text areas grow with their contents up to a bounded height, then scroll.
+  The Library text editor fills its dialog's available space. Neither uses a
+  manual resize handle.
 - Let users adjust supporting panels while keeping the main content usable.
 - Keep media zoom independent of the surrounding interface.
 
