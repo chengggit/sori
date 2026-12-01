@@ -27,10 +27,13 @@
   {title}
   allow="accelerometer; autoplay; encrypted-media; picture-in-picture"
   data-testid="youtube-player"
+  draggable="false"
 ></iframe>
 
 <style>
   iframe {
+    user-select: none;
+    -webkit-user-select: none;
     width: 100%;
     height: 100%;
     border: 0;
