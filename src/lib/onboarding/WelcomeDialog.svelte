@@ -112,12 +112,12 @@
   <Sheet.Content
     class="max-w-[600px] rounded-2xl border-0 gap-0 pb-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
-    showCloseButton={!model.busy && !moving}
+    showCloseButton={false}
     onEscapeKeydown={(event) => {
-      if (model.busy) event.preventDefault();
+      event.preventDefault();
     }}
     onInteractOutside={(event) => {
-      if (model.busy) event.preventDefault();
+      event.preventDefault();
     }}
     data-testid="welcome-dialog"
   >

@@ -83,7 +83,7 @@ pickers while retaining its current step.
 Welcome reuses SettingsModel for YouTube keys and the shared Subscriptions model
 and content for channel management. Keys and subscriptions remain Rust-owned;
 only welcome dismissal is persisted in renderer preferences. AppShell owns the
-dialog and replay from General settings.
+dialog lifecycle.
 
 `src/lib/settings/SettingsContent.svelte` is shared by the sidebar-opened dialog
 and direct Settings route. Its model isolates dictionary/YouTube request errors,

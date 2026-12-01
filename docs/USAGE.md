@@ -10,9 +10,9 @@ key field. **Save and continue** saves the key and opens channel subscriptions;
 an already configured environment key can also be used. Add channel links or
 @handles, then choose **Finish** to load the Home feed.
 
-**Back** revisits a step. **Skip setup**, Escape or closing the dialog dismisses
-welcome for future launches. Local reading, playback and vocabulary need no API
-key. Replay the dialog with **Show welcome** in Settings → General.
+**Back** revisits a step. **Skip setup** or **Finish** dismisses welcome for future
+launches. Escape and outside clicks do not close welcome. Local reading, playback
+and vocabulary need no API key.
 
 ## Home
 

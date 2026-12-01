@@ -1,12 +1,9 @@
 import { SettingsModel } from "$lib/settings/state.svelte";
 import { Subscriptions } from "$lib/youtube/subscriptions.svelte";
 import type { Discovery } from "$lib/home/discovery.svelte";
-import { createContext } from "svelte";
 import { platform } from "../../platform";
 import { addDocument, importDocument, importVideo } from "$lib/library/commands";
 import { openVideoPicker } from "$lib/video/commands";
-
-export const [getShowWelcome, setShowWelcome] = createContext<() => void>();
 
 /** Only welcome visibility is persisted here; service settings stay in Rust. */
 export const welcome = $state({

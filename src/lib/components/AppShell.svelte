@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount, tick, type Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import WelcomeDialog from "$lib/onboarding/WelcomeDialog.svelte";
-  import { welcome, setShowWelcome } from "$lib/onboarding/state.svelte";
+  import { welcome } from "$lib/onboarding/state.svelte";
   import type { Discovery } from "$lib/home/discovery.svelte";
   import AppSidebar from "./AppSidebar.svelte";
   import SettingsDialog from "$lib/settings/SettingsDialog.svelte";
@@ -40,10 +40,6 @@
     settingsOpen = true;
   }
   setOpenSettings(openSettings);
-  setShowWelcome(() => {
-    settingsOpen = false;
-    void tick().then(() => (welcome.open = true));
-  });
   const titles: Record<string, string> = {
     home: "Home",
     explore: "Explore",
