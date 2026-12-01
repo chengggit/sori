@@ -36,7 +36,7 @@ type VideoResult = Omit<YouTubeVideo, "thumbnail">;
 function withThumbnail(video: VideoResult): YouTubeVideo {
   return {
     ...video,
-    thumbnail: `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/mqdefault.jpg`,
+    thumbnail: `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/maxresdefault.jpg`,
   };
 }
 

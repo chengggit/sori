@@ -182,7 +182,7 @@ test("home shows stored progress, subscription videos, and deduplicated paginati
   await expect(page.locator(".video-card")).toHaveCount(9);
   await expect(page.locator(".video-card img").first()).toHaveAttribute(
     "src",
-    "https://i.ytimg.com/vi/abcdefghij0/mqdefault.jpg",
+    "https://i.ytimg.com/vi/abcdefghij0/maxresdefault.jpg",
   );
   await expect
     .poll(() =>
@@ -558,4 +558,16 @@ test("Continue Watching is excluded before row buffering and returns when comple
   await page.getByRole("link", { name: "Home", exact: true }).click();
   await expect(page.getByTestId("resume-card")).toHaveCount(0);
   await expect(duplicate).toHaveCount(1);
+});
+
+test("video cards prefer sharp thumbnails and fall back when unavailable", async ({ page }) => {
+  await seed(page);
+  await page.route("https://i.ytimg.com/vi/abcdefghij0/maxresdefault.jpg", (route) =>
+    route.fulfill({ status: 404, body: "missing" }),
+  );
+  await page.goto("/#/home");
+  const image = page.locator('.video-card[href*="abcdefghij0"] .video-thumbnail img');
+  await expect(image).toHaveAttribute("src", "https://i.ytimg.com/vi/abcdefghij0/hqdefault.jpg");
+  const other = page.locator('.video-card[href*="abcdefghij1"] .video-thumbnail img');
+  await expect(other).toHaveAttribute("src", "https://i.ytimg.com/vi/abcdefghij1/maxresdefault.jpg");
 });
