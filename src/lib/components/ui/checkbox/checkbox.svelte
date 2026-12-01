@@ -4,18 +4,20 @@
   let {
     checked = $bindable(false),
     label,
+    showLabel = true,
     class: className = "",
     onchange,
   }: {
     checked?: boolean;
     label: string;
+    showLabel?: boolean;
     class?: string;
     onchange?: () => void;
   } = $props();
 </script>
 
 <label class={cn("sori-checkbox", className)}>
-  <input type="checkbox" bind:checked aria-label={label} {onchange} />{label}
+  <input type="checkbox" bind:checked aria-label={label} {onchange} />{#if showLabel}{label}{/if}
 </label>
 
 <style>

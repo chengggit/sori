@@ -50,6 +50,12 @@
   };
   let drag = $state<Drag | null>(null);
   function startDrag(event: PointerEvent, id: string, index: number) {
+    if (
+      event.button !== 0 ||
+      !event.isPrimary ||
+      (event.target instanceof Element && event.target.closest("input, label, button"))
+    )
+      return;
     const handle = event.currentTarget as HTMLElement,
       row = handle.closest("li");
     if (!row) return;
@@ -133,13 +139,17 @@
     {#each rows as id (id)}
       {@const index = $embedSettings.order.indexOf(id)}
       {@const enabled = $embedSettings.enabled.includes(id)}
-      <li class:is-dragging={drag?.id === id} style:transform={rowTransform(id)}>
-        <Checkbox
-          label={label(id)}
-          checked={enabled}
-          class="flex-1 break-words"
-          onchange={() => toggle(id)}
-        />
+      <li
+        class:is-dragging={drag?.id === id}
+        style:transform={rowTransform(id)}
+        onpointerdown={(event) => startDrag(event, id, index)}
+        onpointermove={moveDrag}
+        onpointerup={endDrag}
+        onpointercancel={() => (drag = null)}
+        onlostpointercapture={() => (drag = null)}
+      >
+        <Checkbox label={label(id)} checked={enabled} showLabel={false} onchange={() => toggle(id)} />
+        <span class="min-w-0 flex-1 break-words text-[13px]">{label(id)}</span>
         {#if id.startsWith("custom-")}
           <Button
             variant="ghost"
@@ -156,29 +166,21 @@
             <X size={14} />
           </Button>
         {/if}
-        {#if enabled}
-          <span
-            class="drag-handle"
-            role="button"
-            tabindex="0"
-            aria-label={`Reorder ${label(id)}`}
-            title="Drag or use the Up and Down arrow keys to reorder"
-            onpointerdown={(event) => startDrag(event, id, index)}
-            onpointermove={moveDrag}
-            onpointerup={endDrag}
-            onpointercancel={() => (drag = null)}
-            onkeydown={(event) => {
-              if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-                event.preventDefault();
-                move(id, index + (event.key === "ArrowUp" ? -1 : 1));
-              }
-            }}
-          >
-            <GripVertical size={15} />
-          </span>
-        {:else}
-          <span class="drag-handle" aria-hidden="true"><GripVertical size={15} /></span>
-        {/if}
+        <span
+          class="drag-handle"
+          role="button"
+          tabindex="0"
+          aria-label={`Reorder ${label(id)}`}
+          title="Drag or use the Up and Down arrow keys to reorder"
+          onkeydown={(event) => {
+            if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+              event.preventDefault();
+              move(id, index + (event.key === "ArrowUp" ? -1 : 1));
+            }
+          }}
+        >
+          <GripVertical size={15} />
+        </span>
       </li>
     {/each}
   </ul>
@@ -219,6 +221,9 @@
     position: relative;
   }
   .embed-settings .embed-list li {
+    user-select: none;
+    touch-action: none;
+    cursor: grab;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -228,6 +233,7 @@
     transition: transform 140ms ease-out;
   }
   .embed-list li.is-dragging {
+    cursor: grabbing;
     z-index: 2;
     border-radius: 8px;
     background: var(--card);
@@ -252,6 +258,9 @@
     flex-shrink: 0;
     color: var(--muted-foreground);
     cursor: grab;
+  }
+  .embed-list :global(button) {
+    cursor: pointer;
   }
   .drag-handle:active {
     cursor: grabbing;

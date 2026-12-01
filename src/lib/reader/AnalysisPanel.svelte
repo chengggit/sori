@@ -456,41 +456,41 @@
   {:else if activeTab === "analysis"}
     <details class="sources">
       <summary>Sources</summary>
-      <div class="grid gap-2 pt-2">
-        {#each sources as source (`${source.sourceUrl}\0${source.term}`)}
-          <p>
-            <a
-              href={source.sourceUrl}
-              class="underline"
-              lang="ko"
-              onclick={(event) => {
-                event.preventDefault();
-                void openExternal(source.sourceUrl);
-              }}
-            >
-              {normalizeDisplayText(source.term)}
-            </a>
-            <span>
-              · {source.sourceUrl.includes("wiktionary.org") ? "Wiktionary" : "KRDict"}
-            </span>
-          </p>
-        {/each}
-        {#if sources.some((source) => source.sourceUrl.includes("wiktionary.org"))}
-          <p>
-            Wiktionary definitions are licensed under
-            <a
-              href="https://creativecommons.org/licenses/by-sa/4.0/"
-              class="underline"
-              onclick={(event) => {
-                event.preventDefault();
-                void openExternal("https://creativecommons.org/licenses/by-sa/4.0/");
-              }}
-            >
-              CC BY-SA 4.0
-            </a>.
-          </p>
-        {/if}
-      </div>
+      {#if sources.length}<div class="grid gap-2 pt-2">
+          {#each sources as source (`${source.sourceUrl}\0${source.term}`)}
+            <p>
+              <a
+                href={source.sourceUrl}
+                class="underline"
+                lang="ko"
+                onclick={(event) => {
+                  event.preventDefault();
+                  void openExternal(source.sourceUrl);
+                }}
+              >
+                {normalizeDisplayText(source.term)}
+              </a>
+              <span>
+                · {source.sourceUrl.includes("wiktionary.org") ? "Wiktionary" : "KRDict"}
+              </span>
+            </p>
+          {/each}
+          {#if sources.some((source) => source.sourceUrl.includes("wiktionary.org"))}
+            <p>
+              Wiktionary definitions are licensed under
+              <a
+                href="https://creativecommons.org/licenses/by-sa/4.0/"
+                class="underline"
+                onclick={(event) => {
+                  event.preventDefault();
+                  void openExternal("https://creativecommons.org/licenses/by-sa/4.0/");
+                }}
+              >
+                CC BY-SA 4.0
+              </a>.
+            </p>
+          {/if}
+        </div>{/if}
     </details>
   {/if}
 </section>
@@ -635,6 +635,7 @@
     min-height: 300px;
   }
   .sources {
+    font-family: var(--font-mixed);
     padding: 10px 20px;
     border-top: 1px solid var(--border);
     font-size: 12px;
