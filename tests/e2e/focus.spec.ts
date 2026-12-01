@@ -1,7 +1,7 @@
-import { expect, test, type Locator } from "./fixtures";
+import { expect, test, waitForLayoutAnimations, type Locator } from "./fixtures";
 
 async function singleFieldEdge(field: Locator) {
-  await field.evaluate((node) => node.ownerDocument.fonts.ready);
+  await waitForLayoutAnimations(field);
   const before = await field.boundingBox();
   await field.focus();
   await expect(field).toBeFocused();
@@ -9,6 +9,7 @@ async function singleFieldEdge(field: Locator) {
   await expect
     .poll(() => field.evaluate((node) => getComputedStyle(node).boxShadow))
     .toContain("inset");
+  await waitForLayoutAnimations(field);
   const after = await field.boundingBox();
   expect(after?.width).toBe(before?.width);
   expect(after?.height).toBe(before?.height);
@@ -26,6 +27,10 @@ for (const theme of ["light", "dark"] as const) {
     await singleFieldEdge(page.getByRole("textbox", { name: "Search YouTube", exact: true }));
     await page.getByTestId("nav-library").click();
     await singleFieldEdge(page.getByRole("textbox", { name: "Search your library" }));
+    await page.addStyleTag({
+      content:
+        '[data-slot="sheet-content"][data-state="open"] { animation-duration: 800ms !important; }',
+    });
     await page.getByTestId("import-text").click();
     await singleFieldEdge(page.getByRole("textbox", { name: "Title", exact: true }));
     await page.screenshot({ path: `test-results/focus-baseline/${theme}.png`, animations: "disabled" });

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, waitForLayoutAnimations, type Page } from "./fixtures";
 
 async function seed(page: Page, route = "explore") {
   await page.addInitScript(() => {
@@ -66,8 +66,14 @@ for (const route of ["home", "explore"]) {
     page,
   }) => {
     await seed(page, route);
+    // Keep the opening animation slow enough to catch measurements taken mid-grow.
+    await page.addStyleTag({
+      content:
+        '[data-slot="sheet-content"][data-state="open"] { animation-duration: 800ms !important; }',
+    });
     await page.getByRole("button", { name: "Subscriptions", exact: true }).click();
     const input = page.getByRole("combobox", { name: "YouTube channel" });
+    await waitForLayoutAnimations(page.getByRole("dialog"));
     const initialDialog = (await page.getByRole("dialog").boundingBox())!;
     await input.fill("Talk");
     await expect(page.getByRole("option", { name: "Add Talk channel", exact: true })).toBeVisible();

@@ -24,4 +24,22 @@ export const test = base.extend<{ uncaughtBrowserErrors: void; showWelcome: bool
   ],
 });
 export { expect };
+/** Measure geometry after fonts and finite animations on the element/its ancestors settle. */
+export async function waitForLayoutAnimations(locator: import("@playwright/test").Locator) {
+  await locator.evaluate(async (element) => {
+    await element.ownerDocument.fonts.ready;
+    const animations = new Set<Animation>();
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      for (const animation of node.getAnimations()) {
+        if (
+          animation.playState === "running" &&
+          animation.effect?.getComputedTiming().iterations !== Infinity
+        ) {
+          animations.add(animation);
+        }
+      }
+    }
+    await Promise.all([...animations].map((animation) => animation.finished.catch(() => {})));
+  });
+}
 export type { Page, Locator } from "@playwright/test";
