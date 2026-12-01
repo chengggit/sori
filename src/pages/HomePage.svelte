@@ -3,7 +3,7 @@
   import { onMount, untrack } from "svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
-  import { Film, Link, Play, RefreshCw, Search, Settings, Users } from "@lucide/svelte";
+  import { ArrowRight, Film, Link, RefreshCw, Search, Settings, Users } from "@lucide/svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import OpenSettingsButton from "$lib/settings/OpenSettingsButton.svelte";
   import { Button } from "$lib/components/ui/button";
@@ -64,13 +64,15 @@
 {#if recent}
   <section class="resume-hero" aria-labelledby="continue-heading">
     <h2 id="continue-heading" class="mb-4 text-xs font-semibold tracking-widest">CONTINUE WATCHING</h2>
-    <div class="resume-card" data-testid="resume-card">
-      <a
-        data-media-focus
-        class="resume-thumbnail"
-        href={watchLink(recent)}
-        aria-label={`Resume ${recent.displayTitle || recent.title}`}
-      >
+    <a
+      class="resume-card"
+      data-testid="resume-card"
+      data-media-focus
+      href={watchLink(recent)}
+      aria-label={recent.seconds > 0 ? "Resume" : "Watch again"}
+      aria-describedby="resume-title"
+    >
+      <div class="resume-thumbnail">
         <MediaHover>
           {#if thumbnail && !thumbnailFailed}<img
               src={thumbnail}
@@ -78,12 +80,17 @@
               onerror={() => (thumbnailFailed = true)}
             />{:else}<Film size={32} aria-hidden="true" />{/if}
         </MediaHover>
-      </a>
+      </div>
       <div class="min-w-0 flex-1 py-3">
         <div class="min-w-0">
-          <h3 class="truncate font-medium">
-            <MediaTitle text={recent.displayTitle || recent.title} />
-          </h3>
+          <div class="resume-title-row">
+            <h3 id="resume-title" class="min-w-0 truncate font-medium">
+              <MediaTitle text={recent.displayTitle || recent.title} />
+            </h3>
+            <span class="resume-cue" aria-hidden="true">
+              {recent.seconds > 0 ? "Resume" : "Watch again"}<ArrowRight size={14} />
+            </span>
+          </div>
           <div class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
             <span>{recent.youtubeId ? recent.channel || "YouTube" : "Local video"}</span>
           </div>
@@ -110,10 +117,7 @@
             </span>{/if}
         </div>
       </div>
-      <a class="resume-button shadow-xs" href={watchLink(recent)}>
-        <Play size={16} />{recent.seconds > 0 ? "Resume" : "Watch again"}
-      </a>
-    </div>
+    </a>
   </section>
 {/if}
 
@@ -201,6 +205,7 @@
 <style>
   .resume-hero {
     padding: 20px;
+    padding-bottom: 32px;
     border: 1px solid var(--chip);
     border-radius: 20px;
     background: var(--hero);
@@ -212,6 +217,24 @@
     padding-right: 20px;
     background: color-mix(in oklch, var(--card) 75%, transparent);
     border-radius: 12px;
+  }
+  .resume-card:hover,
+  .resume-card:focus-visible {
+    background: color-mix(in oklch, var(--card) 90%, transparent);
+  }
+  .resume-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .resume-cue {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    color: var(--muted-foreground);
+    font-size: 13px;
   }
   .resume-thumbnail {
     width: 224px;
@@ -256,27 +279,10 @@
     background: var(--dashboard-progress);
     border-radius: 8px;
   }
-  .resume-button {
-    border: 1px solid transparent;
-    display: inline-flex;
-    gap: 8px;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    min-width: 116px;
-    padding: 8px 16px;
-    background: var(--primary);
-    color: var(--primary-foreground);
-    border-radius: 9px;
-    font-size: 13px;
-    font-weight: 600;
-  }
-  .resume-button:hover {
-    background: color-mix(in oklch, var(--primary) 80%, transparent);
-  }
   @media (max-width: 600px) {
     .resume-hero {
       padding: 16px;
+      padding-bottom: 28px;
     }
     .resume-card {
       flex-wrap: wrap;
@@ -285,9 +291,6 @@
     }
     .resume-thumbnail {
       width: 100%;
-    }
-    .resume-button {
-      margin-left: auto;
     }
   }
 </style>

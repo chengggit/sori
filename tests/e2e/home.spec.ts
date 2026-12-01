@@ -179,6 +179,15 @@ test("home shows stored progress, subscription videos, and deduplicated paginati
     "href",
     "#/watch?id=3",
   );
+  const resume = page.getByTestId("resume-card");
+  await expect(resume).toHaveRole("link");
+  await expect(resume.locator("a, button")).toHaveCount(0);
+  await resume.hover();
+  await expect(resume.locator(".thumbnail-overlay")).toHaveCSS("opacity", "1");
+  await page.mouse.move(0, 0);
+  await resume.focus();
+  await expect(resume).toBeFocused();
+  await expect(resume.locator(".thumbnail-overlay")).toHaveCSS("opacity", "1");
   await expect(page.locator(".video-card")).toHaveCount(9);
   await expect(page.locator(".video-card img").first()).toHaveAttribute(
     "src",
