@@ -42,7 +42,7 @@ export class Explore extends Subscriptions {
         at: Date.now(),
       };
     }
-    this.alive = false;
+    this.dispose();
     this.discovery.destroy();
   }
   browse(query: string, label = query) {

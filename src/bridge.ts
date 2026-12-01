@@ -42,6 +42,7 @@ export type Command =
   | "youtube:metadata"
   | "youtube:duration"
   | "youtube:search"
+  | "youtube:searchChannels"
   | "youtube:resolve"
   | "youtube:feed"
   | "youtube:addSubscription"

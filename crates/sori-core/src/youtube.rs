@@ -6,7 +6,9 @@ use std::sync::OnceLock;
 use std::time::Duration;
 use url::Url;
 
+mod channel_search;
 mod parsing;
+pub(crate) use channel_search::search_channels;
 mod settings;
 mod store;
 pub(crate) use parsing::*;

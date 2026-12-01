@@ -315,6 +315,10 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
                 .to_string();
             youtube::search(&query, &page)
         })()),
+        "youtube:searchChannels" => bridge::reply((|| {
+            let query = text(payload, "query")?;
+            youtube::search_channels(&query)
+        })()),
         "youtube:resolve" => bridge::reply((|| {
             let input = text(payload, "input")?;
             youtube::resolve_channel(&input)

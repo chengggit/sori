@@ -60,6 +60,17 @@ export function resolveChannel(input: string) {
   return platform.invoke<Subscription>("youtube:resolve", { input });
 }
 
+export type ChannelSuggestion = {
+  channelId: string;
+  title: string;
+  handle: string | null;
+  thumbnail: string | null;
+};
+
+export function searchChannels(query: string) {
+  return platform.invoke<ChannelSuggestion[]>("youtube:searchChannels", { query });
+}
+
 export async function subscriptionFeed(tokens: Record<string, string> = {}) {
   const reply = await platform.invoke<{
     videos: VideoResult[];

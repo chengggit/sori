@@ -123,6 +123,13 @@ Other resource origins, sandboxing and top-level IPC sender checks stay restrict
 
 ## Explore and discovery
 
+The shared Subscriptions model debounces channel suggestions for 500 ms, ignores
+superseded/disposed responses and bounds its five-minute search cache to 40 queries.
+`youtube:searchChannels` runs in Rust, searches for up to six channels and enriches
+results with handles and trusted profile pictures. Selecting a result adds its
+channel ID through the existing subscription command; search results never write
+to SQLite. The same input serves onboarding, Home and Explore.
+
 Home and Explore share YouTube VideoCard/VideoGrid and MediaHover. The paste-link
 dialog is opened from Home; Explore manages topics, search and subscriptions.
 Explore's page only handles presentation and scroll events;

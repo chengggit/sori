@@ -196,8 +196,14 @@ topics require a YouTube Data API key in Settings. Home’s **Paste YouTube link
 opens an embeddable video in Watch without a developer key. A saved key takes priority
 over `SORI_YOUTUBE_API_KEY` or `.env.local`; removing it restores that fallback.
 
-**Subscriptions** opens channel management. Add a channel link, @handle or channel
-ID, or remove a saved channel. The popup shows circular channel pictures and names;
+**Subscriptions** opens channel management. Type one complete Korean syllable or
+at least two other characters to see
+channel suggestions after a short pause. Suggestions show channel pictures, names
+and handles; click **Add**, or use Up/Down and Enter to add the highlighted channel.
+Escape dismisses suggestions. Suggestions require a YouTube API key and a
+connection. Handles, channel IDs and pasted links can also be added directly.
+Recent searches are reused for five minutes while the page remains open.
+The popup shows circular channel pictures and names;
 profile pictures are loaded in batches and reused during the app session, with
 initials if unavailable. The subscribed feed appears on Home.
 Scroll near the end or use

@@ -1,5 +1,6 @@
 import type { Discovery } from "$lib/home/discovery.svelte";
 import { channelProfiles, addSubscription, removeSubscription, type Subscription } from "./commands";
+import { searchChannels, type ChannelSuggestion } from "./commands";
 
 const profileCache = new Map<string, string>();
 
@@ -8,6 +9,53 @@ export class Subscriptions {
   protected alive = true;
   dispose() {
     this.alive = false;
+    this.cancelSuggestions();
+  }
+  suggestions = $state<ChannelSuggestion[]>([]);
+  searching = $state(false);
+  searchError = $state("");
+  searched = $state(false);
+  private searchGeneration = 0;
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  private searchCache = new Map<string, { at: number; results: ChannelSuggestion[] }>();
+  cancelSuggestions() {
+    clearTimeout(this.searchTimer);
+    this.searchGeneration++;
+    this.searching = false;
+    this.suggestions = [];
+    this.searchError = "";
+    this.searched = false;
+  }
+  suggest(input: string, enabled: boolean) {
+    this.cancelSuggestions();
+    const query = input.trim();
+    if (
+      !enabled ||
+      (Array.from(query).length < 2 && !/[\uac00-\ud7a3]/u.test(query)) ||
+      query.length > 250 ||
+      /^(?:https?:\/\/|(?:www\.)?youtube\.com\/|UC[\w-]{22}$)/i.test(query)
+    )
+      return;
+    const generation = this.searchGeneration;
+    const cached = this.searchCache.get(query);
+    if (cached && Date.now() - cached.at < 5 * 60_000) {
+      this.suggestions = cached.results;
+      this.searched = true;
+      return;
+    }
+    this.searching = true;
+    this.searchTimer = setTimeout(async () => {
+      const reply = await searchChannels(query);
+      if (!this.alive || generation !== this.searchGeneration) return;
+      this.searching = false;
+      this.searched = true;
+      if (!reply.ok) this.searchError = reply.error;
+      else {
+        this.suggestions = reply.data ?? [];
+        this.searchCache.set(query, { at: Date.now(), results: this.suggestions });
+        if (this.searchCache.size > 40) this.searchCache.delete(this.searchCache.keys().next().value!);
+      }
+    }, 500);
   }
   channelInput = $state("");
   profileUrls = $state<Record<string, string>>({});
@@ -47,11 +95,11 @@ export class Subscriptions {
   async reloadConfiguration() {
     await this.discovery.refreshConfiguration();
   }
-  async addChannel() {
-    if (this.changingSubscriptions || !this.discovery.hasKey || !this.channelInput.trim()) return;
+  async addChannel(input = this.channelInput) {
+    if (this.changingSubscriptions || !this.discovery.hasKey || !input.trim()) return;
     this.changingSubscriptions = true;
     this.subscriptionError = "";
-    const reply = await addSubscription(this.channelInput.trim());
+    const reply = await addSubscription(input.trim());
     if (!this.alive) return;
     if (!reply.ok) this.subscriptionError = reply.error;
     else {
