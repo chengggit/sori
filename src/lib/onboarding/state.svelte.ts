@@ -83,7 +83,7 @@ export class WelcomeModel {
       await this.settings.commitYoutube();
       if (!this.active || this.settings.youtube.error || !this.settings.hasYoutubeKey) return;
       await this.discovery.refreshConfiguration();
-      if (this.active && this.discovery.hasKey) this.step = 3;
+      return this.active && this.discovery.hasKey;
     } finally {
       this.connecting = false;
     }

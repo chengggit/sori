@@ -46,6 +46,9 @@ First-launch welcome uses a centered dialog with three steps: local imports,
 optional YouTube API-key setup, and subscriptions. Imports keep welcome open; skipping or finishing dismisses
 welcome; General settings offers replay. Keep local use prominent and online
 setup skippable, with Back and a visible step indicator.
+Next and Back slide and fade the step content in the direction of navigation,
+with a gentle height adjustment. Controls remain outside the sliding content;
+reduced-motion preferences switch steps instantly.
 
 Home, Explore and Library share `MediaHover.svelte` for thumbnail dimming, gentle artwork
 zoom and the scale-in play/read badge. Keyboard focus reveals the same treatment;

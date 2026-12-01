@@ -213,3 +213,42 @@ test("text fields grow with content, scroll when capped and shrink when cleared"
   await text.fill("");
   await expect.poll(async () => (await text.boundingBox())!.height).toBe(initial);
 });
+
+test("Next and Back slide in opposite directions while preserving the key draft", async ({ page }) => {
+  await seed(page, true);
+  const exitTransform = await page
+    .getByRole("button", { name: "Next", exact: true })
+    .evaluate((button) => {
+      (button as HTMLButtonElement).click();
+      const animation = document.querySelector('[data-testid="welcome-step"]')!.getAnimations()[0];
+      return (animation.effect as KeyframeEffect).getKeyframes().at(-1)!.transform;
+    });
+  expect(exitTransform).toBe("translateX(-20px)");
+  const key = page.getByLabel("YouTube API key", { exact: true });
+  await expect(key).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connect YouTube", exact: true })).toBeFocused();
+  await key.fill("my-draft-key");
+  const backTransform = await page
+    .getByRole("button", { name: "Back", exact: true })
+    .evaluate((button) => {
+      (button as HTMLButtonElement).click();
+      const animation = document.querySelector('[data-testid="welcome-step"]')!.getAnimations()[0];
+      return (animation.effect as KeyframeEffect).getKeyframes().at(-1)!.transform;
+    });
+  expect(backTransform).toBe("translateX(20px)");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(key).toHaveValue("my-draft-key");
+});
+
+test("welcome changes steps immediately with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seed(page, true);
+  const animations = await page
+    .getByRole("button", { name: "Next", exact: true })
+    .evaluate((button) => {
+      (button as HTMLButtonElement).click();
+      return document.querySelector('[data-testid="welcome-step"]')!.getAnimations().length;
+    });
+  expect(animations).toBe(0);
+  await expect(page.getByRole("heading", { name: "Connect YouTube", exact: true })).toBeFocused();
+});
