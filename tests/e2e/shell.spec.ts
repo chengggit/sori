@@ -55,7 +55,7 @@ test("mobile navigation opens as a dialog and closes after navigation", async ({
   await expect(page.getByRole("dialog", { name: "Sidebar" })).toBeVisible();
   await page.getByTestId("nav-library").click();
   await expect(page.getByRole("dialog", { name: "Sidebar" })).not.toBeVisible();
-  await expect(page.getByTestId("page-title")).toHaveText("My Library");
+  await expect(page.getByTestId("page-title")).toHaveText("Library");
   await trigger.click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Sidebar" })).not.toBeVisible();

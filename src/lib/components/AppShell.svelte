@@ -34,7 +34,7 @@
   const titles: Record<string, string> = {
     home: "Home",
     explore: "Explore",
-    library: "My Library",
+    library: "Library",
     history: "History",
     vocabulary: "Vocabulary",
     settings: "Settings",

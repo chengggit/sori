@@ -39,7 +39,7 @@ updates from local playback progress when you return.
 
 ## Library
 
-My Library separates text/PDF covers and local video cards. Search matches titles;
+Library separates text/PDF covers and local video cards. Search matches titles;
 video cards show stored playback progress. Open a cover to read or watch. Hover
 or keyboard-focus a card to reveal its item menu; touch layouts keep menus visible.
 
@@ -50,7 +50,7 @@ only removes its library entry and leaves the original media file on disk.
 
 ## Reading and vocabulary
 
-Import TXT files or PDFs, or paste text in My Library. Click Korean words to
+Import TXT files or PDFs, or paste text in Library. Click Korean words to
 analyze them and save vocabulary with context. Meanings, notes, and tags can be
 edited later; saving words with your own meaning works offline. The Analysis tab
 shows Kiwi word breakdowns and parts of speech alongside dictionary definitions.
@@ -75,7 +75,7 @@ the divider and use Left/Right. Escape closes the details. The three-dot menu
 offers **Edit** and **Remove**; removal asks for confirmation. Editing the
 dictionary form, meaning, tags or note keeps the original word and source context.
 A note needs a meaning. Saved context and meanings remain after removing their
-source document or video from My Library.
+source document or video from Library.
 
 PDFs offer **Book** and **Scroll** views. In Book view, turn pages with the
 toolbar arrows, Left/Right keys, or blank areas near the left/right page edges.
@@ -132,7 +132,7 @@ available.
 ## History
 
 History combines local and YouTube watch records, newest first by their saved
-watch timestamps. Local imports without a watch record stay in My Library until
+watch timestamps. Local imports without a watch record stay in Library until
 playback progress is recorded. Duration badges and progress bars use stored
 values; videos with an unknown duration show the time watched instead.
 

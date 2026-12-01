@@ -7,13 +7,13 @@
   const links = [
     { label: "Home", icon: House, href: "#/home" },
     { label: "Explore", icon: Compass, href: "#/explore" },
-    { label: "My Library", icon: Library, href: "#/library" },
+    { label: "Library", icon: Library, href: "#/library" },
     { label: "Vocabulary", icon: Bookmark, href: "#/vocabulary" },
     { label: "History", icon: History, href: "#/history" },
   ];
   const current = $derived(
     page === "reader" || page === "watch"
-      ? "My Library"
+      ? "Library"
       : (links.find(({ href }) => href === `#/${page}`)?.label ??
           (page === "settings" ? "Settings" : "Home")),
   );
