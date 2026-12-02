@@ -3,7 +3,7 @@ const { join } = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { libraryDirectory, loadNative } = require("./runtime.cjs");
 const { servePdf, serveMedia, serveThumbnail } = require("./media.cjs");
-const { applyCsp, handle } = require("./security.cjs");
+const { applyCsp, applyYouTubeReferrer, handle } = require("./security.cjs");
 const registerIpc = require("./ipc.cjs");
 
 app.setPath("userData", libraryDirectory());
@@ -107,6 +107,7 @@ app.whenReady().then(() => {
   protocol.handle("sori-pdf", servePdf);
   protocol.handle("sori-media", serveMedia);
   applyCsp(isDev);
+  applyYouTubeReferrer();
   registerIpc((channel, listener) => handle(pageUrl, channel, listener), native);
   createWindow();
 });

@@ -22,6 +22,33 @@ function applyCsp(isDev) {
   });
 }
 
+// Packaged renderer pages load from file://, which gives YouTube embeds no
+// usable Referer. YouTube rejects those embeds with error 153. Supply a valid
+// HTTPS referrer for YouTube requests only; other traffic is untouched.
+function applyYouTubeReferrer() {
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    {
+      urls: [
+        "https://youtube.com/*",
+        "https://www.youtube.com/*",
+        "https://*.youtube.com/*",
+        "https://*.youtube-nocookie.com/*",
+        "https://*.ytimg.com/*",
+        "https://*.ggpht.com/*",
+        "https://*.googlevideo.com/*",
+      ],
+    },
+    (details, callback) => {
+      callback({
+        requestHeaders: {
+          ...details.requestHeaders,
+          Referer: "https://github.com/chengggit/sori/",
+        },
+      });
+    },
+  );
+}
+
 function isOwnFrame(frame, pageUrl) {
   if (!frame || frame.parent) return false;
   const url = frame.url.split("#")[0];
@@ -35,4 +62,4 @@ function handle(pageUrl, channel, listener) {
   });
 }
 
-module.exports = { applyCsp, handle };
+module.exports = { applyCsp, applyYouTubeReferrer, handle };
