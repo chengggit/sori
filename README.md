@@ -16,6 +16,8 @@ Your library, vocabulary, and progress are stored locally. Reading, playback,
 and Korean analysis work offline, with no account. Online dictionary lookups
 and YouTube features need an internet connection.
 
+![](images/pdf_view.png)
+
 ## Getting started
 
 ### Installation
