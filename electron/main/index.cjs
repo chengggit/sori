@@ -1,12 +1,12 @@
 const { app, BrowserWindow, protocol } = require("electron");
 const { join } = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { legacyDataDirectory, loadNative } = require("./runtime.cjs");
+const { libraryDirectory, loadNative } = require("./runtime.cjs");
 const { servePdf, serveMedia, serveThumbnail } = require("./media.cjs");
 const { applyCsp, handle } = require("./security.cjs");
 const registerIpc = require("./ipc.cjs");
 
-app.setPath("userData", legacyDataDirectory());
+app.setPath("userData", libraryDirectory());
 protocol.registerSchemesAsPrivileged([
   {
     scheme: "sori-thumbnail",
