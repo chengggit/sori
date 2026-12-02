@@ -46,7 +46,7 @@ test("development and packaged windows remove the native menu bar", () => {
           BrowserWindow: Window,
           protocol: { registerSchemesAsPrivileged() {}, handle() {} },
         },
-        "./runtime.cjs": { legacyDataDirectory: () => "/tmp/sori-menu-test", loadNative: () => null },
+        "./runtime.cjs": { libraryDirectory: () => "/tmp/sori-menu-test", loadNative: () => null },
         "./media.cjs": {},
         "./security.cjs": { applyCsp() {} },
         "./ipc.cjs": () => {},
@@ -94,7 +94,7 @@ test("Ctrl/Cmd+Shift+I toggles DevTools on keydown without restoring a menu bar"
           protocol: { registerSchemesAsPrivileged() {}, handle() {} },
         },
         "./runtime.cjs": {
-          legacyDataDirectory: () => "/tmp/sori-devtools-test",
+          libraryDirectory: () => "/tmp/sori-devtools-test",
           loadNative: () => null,
         },
         "./media.cjs": {},

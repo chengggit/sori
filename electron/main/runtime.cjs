@@ -5,14 +5,14 @@ const { homedir } = require("node:os");
 // Avoid a userData directory derived from the package name.
 app.setName("Sori");
 
-// Qt used QStandardPaths::GenericDataLocation + "/com.sori.app" for the library.
-// Match it so existing users keep their data without an export/import step.
-function legacyDataDirectory() {
+// Library data lives in a plain "Sori" directory under the platform data root.
+// SORI_DATA_DIR overrides it for development and smoke checks.
+function libraryDirectory() {
   if (process.env.SORI_DATA_DIR) return process.env.SORI_DATA_DIR;
   if (process.platform === "linux") {
-    return join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "com.sori.app");
+    return join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "Sori");
   }
-  return join(app.getPath("appData"), "com.sori.app");
+  return join(app.getPath("appData"), "Sori");
 }
 
 function loadNative() {
@@ -46,4 +46,4 @@ function toolPath(name) {
   return join(directory, process.platform === "win32" ? `${name}.exe` : name);
 }
 
-module.exports = { legacyDataDirectory, loadNative, toolPath };
+module.exports = { libraryDirectory, loadNative, toolPath };

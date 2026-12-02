@@ -63,11 +63,11 @@ renderer desktop calls behind `src/platform.ts`. See
 
 Sori stores `library.sqlite3`, managed PDFs and thumbnails in its library directory:
 
-| Platform | Default directory                                                          |
-| -------- | -------------------------------------------------------------------------- |
-| Linux    | `$XDG_DATA_HOME/com.sori.app`, or `~/.local/share/com.sori.app` when unset |
-| Windows  | `%APPDATA%/com.sori.app`                                                   |
-| macOS    | `~/Library/Application Support/com.sori.app`                               |
+| Platform | Default directory                                          |
+| -------- | ---------------------------------------------------------- |
+| Linux    | `$XDG_DATA_HOME/Sori`, or `~/.local/share/Sori` when unset |
+| Windows  | `%APPDATA%/Sori`                                           |
+| macOS    | `~/Library/Application Support/Sori`                       |
 
 Set `SORI_DATA_DIR` to use a different directory. Smoke checks use temporary
 libraries; run any manual smoke check with a temporary `SORI_DATA_DIR`.
