@@ -48,7 +48,7 @@ test("development and packaged windows remove the native menu bar", () => {
         },
         "./runtime.cjs": { libraryDirectory: () => "/tmp/sori-menu-test", loadNative: () => null },
         "./media.cjs": {},
-        "./security.cjs": { applyCsp() {} },
+        "./security.cjs": { applyCsp() {}, applyYouTubeReferrer() {} },
         "./ipc.cjs": () => {},
       },
       { process: { argv: [], env: {} } },
@@ -98,7 +98,7 @@ test("Ctrl/Cmd+Shift+I toggles DevTools on keydown without restoring a menu bar"
           loadNative: () => null,
         },
         "./media.cjs": {},
-        "./security.cjs": { applyCsp() {} },
+        "./security.cjs": { applyCsp() {}, applyYouTubeReferrer() {} },
         "./ipc.cjs": () => {},
       },
       { process: { argv: [], env: {}, platform } },
@@ -303,6 +303,36 @@ test("CSP allows HTTPS dictionary frames without overwriting their response poli
   assert.match(policy, /frame-src https:;/);
   assert.match(policy, /default-src 'self'/);
   assert.match(policy, /script-src 'self' https:\/\/www.youtube.com;/);
+});
+
+test("YouTube embeds receive a valid Referer from packaged pages", () => {
+  let filter;
+  let onBeforeSend;
+  const { applyYouTubeReferrer } = loadMainModule("security.cjs", {
+    electron: {
+      session: {
+        defaultSession: {
+          webRequest: {
+            onBeforeSendHeaders: (detailsFilter, handler) => {
+              filter = detailsFilter;
+              onBeforeSend = handler;
+            },
+          },
+        },
+      },
+    },
+  });
+  applyYouTubeReferrer();
+  assert.equal(
+    Array.from(filter.urls).join(","),
+    "https://youtube.com/*,https://www.youtube.com/*,https://*.youtube.com/*,https://*.youtube-nocookie.com/*,https://*.ytimg.com/*,https://*.ggpht.com/*,https://*.googlevideo.com/*",
+  );
+  let result;
+  onBeforeSend({ requestHeaders: { "User-Agent": ["Sori"] } }, (value) => {
+    result = value;
+  });
+  assert.equal(result.requestHeaders.Referer, "https://github.com/chengggit/sori/");
+  assert.equal(result.requestHeaders["User-Agent"][0], "Sori");
 });
 
 test("released video URLs reject new requests while existing streams can finish", async (t) => {

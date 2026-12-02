@@ -64,6 +64,7 @@
   let controls: PlaybackControls | undefined;
   let hideTimer: ReturnType<typeof setTimeout>;
   const showControls = $derived(awake || !playing || menuOpen || !!selected);
+  const controlOffset = $derived(showControls ? (youtubeId ? 104 : 82) : 32);
   const activePrimary = $derived(
     captionsVisible && session.primary !== "off"
       ? activeSubtitleCues(session.primaryCues, seconds)
@@ -78,7 +79,8 @@
   function wake() {
     awake = true;
     clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => (awake = false), 2500);
+    // YouTube keeps its controls visible a bit longer than our local player.
+    hideTimer = setTimeout(() => (awake = false), youtubeId ? 4000 : 2500);
   }
   function play() {
     if (youtubeId) controls?.play();
@@ -94,7 +96,7 @@
   function togglePlay() {
     if (playing) pause();
     else play();
-    wake();
+    if (!youtubeId) wake();
   }
   function checkpoint() {
     if (video && ready) seconds = video.currentTime;
@@ -115,7 +117,7 @@
     if (youtubeId) controls?.seek(next);
     else if (video && ready) video.currentTime = next;
     checkpoint();
-    wake();
+    if (!youtubeId) wake();
   }
   async function toggleFullscreen() {
     closeLookup(false);
@@ -126,7 +128,7 @@
     } catch (error) {
       session.error = `Could not enter fullscreen. ${String(error)}`;
     }
-    wake();
+    if (!youtubeId) wake();
   }
   function closeLookup(resume = true) {
     selected = null;
@@ -188,7 +190,7 @@
     } else if (event.key.toLowerCase() === "c") {
       captionsVisible = !captionsVisible;
       closeLookup();
-      wake();
+      if (!youtubeId) wake();
     }
   }
   function audio() {
@@ -213,6 +215,7 @@
       )
         wake();
     });
+    wake();
     void session.load();
     window.addEventListener("pagehide", checkpoint);
   });
@@ -310,7 +313,7 @@
   onfullscreenchange={() => {
     fullscreen = document.fullscreenElement === stage;
     closeLookup(false);
-    wake();
+    if (!youtubeId) wake();
   }}
 />
 <div bind:this={workspace} class="watch-workspace" class:analysis-open={!!selected && !compact}>
@@ -322,6 +325,7 @@
     <div
       bind:this={stage}
       class="stage"
+      class:cursor-hidden={fullscreen && !showControls}
       data-testid="watch-stage"
       onpointermove={wake}
       onfocusin={wake}
@@ -358,8 +362,9 @@
           events={{
             onTime: (time, total) => onTime(time, total),
             onState: (value) => {
+              const wasPlaying = playing;
               playing = value;
-              wake();
+              if (value && !wasPlaying) wake();
             },
             onError: (message) => (session.error = message),
             onSave: (time, total) => void session.save(time, total ?? duration),
@@ -419,6 +424,7 @@
       <div
         class="captions"
         class:raised={showControls && !youtubeId}
+        class:youtube-raised={showControls && !!youtubeId}
         bind:clientHeight={captionHeight}
         data-testid="subtitle-overlay"
       >
@@ -451,7 +457,7 @@
       </div>
       {#if selected && compact}<div
           class="caption-popup"
-          style:bottom={`${captionHeight + (showControls ? 92 : 32) + 12}px`}
+          style:bottom={`${captionHeight + controlOffset + 12}px`}
         >
           <CaptionDefinition
             analysis={selected}
@@ -723,6 +729,10 @@
     border-radius: 0;
     aspect-ratio: auto;
   }
+  .stage.cursor-hidden,
+  .stage.cursor-hidden video {
+    cursor: none;
+  }
   .stage:fullscreen .caption {
     font-size: 28px;
   }
@@ -831,6 +841,9 @@
   }
   .captions.raised {
     bottom: 82px;
+  }
+  .captions.youtube-raised {
+    bottom: 104px;
   }
   .caption-group {
     display: flex;
