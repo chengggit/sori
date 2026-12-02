@@ -14,7 +14,7 @@
     "typecheck": "svelte-check --tsconfig ./tsconfig.json",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "package": "npm run native:release && npm run build && electron-builder",
+    "package": "npm run native:release && npm run build && electron-builder --publish never",
     "test:electron": "node --test tests/electron/*.test.cjs",
     "native": "node scripts/build-native.mjs",
     "native:release": "node scripts/build-native.mjs --release",
