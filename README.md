@@ -28,6 +28,20 @@ To build and run it from source, see [DEVELOPING.md](DEVELOPING.md#build-from-so
 
 Sori opens with a short welcome screen that walks you through the basics. For more details, check out the [usage guide](docs/USAGE.md).
 
+## Privacy notice
+
+Sori is local-first. Your library, vocabulary, progress and settings stay on your
+device. There is no account, no analytics and no data collection by the project.
+
+Optional online features contact third parties from your device when you use
+them: dictionary lookups (Wiktionary, KRDict), embedded dictionary websites,
+YouTube playback and captions, and YouTube search/discovery when you supply your
+own API key. These requests send only what the feature needs — words, video IDs,
+search queries and your key where applicable — directly to those providers. Sori
+does not upload your library or saved words. Keys you enter are stored locally.
+Third-party services have their own terms and privacy policies, and Sori is not
+affiliated with them.
+
 ## Contributing
 
 Contributions are welcome! Feel free to open issues, share ideas, report a problem, or submit PRs. A small fix, a clearer explanation, or a bug report all help.
