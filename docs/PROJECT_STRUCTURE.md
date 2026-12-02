@@ -58,7 +58,6 @@ release/            # generated installers and checksums (ignored)
 tests/
   electron/         # main-process regression tests without a display
   e2e/              # Playwright renderer tests
-  python/           # optional transcript-helper unit tests
   smoke/            # real Electron checks, loaded only with --smoke
 ```
 
@@ -73,10 +72,10 @@ step is needed. Vite builds only the renderer. Runtime paths use
 `app.getAppPath()` or `process.resourcesPath` so module moves do not change
 resource resolution. The preload stays self-contained for Electron's sandbox.
 
-`electron-builder.yml` includes `electron/`, the renderer, the generated addon
-and the smoke harness. The addon is unpacked from ASAR; Kiwi and FFmpeg/FFprobe
-are bundled as extra resources. Smoke checks stay available in packages to
-validate the actual installed resource paths.
+`electron-builder.yml` packages the renderer, main process, smoke harness,
+generated addon and `youtube-transcript-plus` into ASAR. The addon is unpacked;
+Kiwi, FFmpeg/FFprobe and license texts are extra resources. Smoke checks stay in
+packages to validate installed resource paths.
 
 ## CI and package output
 

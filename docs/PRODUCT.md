@@ -45,7 +45,7 @@ Recent lookup results are cached only for the open document session.
 - Play pasted embeddable links online without a developer API key.
 - Search and channel discovery use a configured YouTube Data API key.
 - Fetch available Korean captions first, select a second language on demand, and
-  reuse saved transcripts through the optional Python helper.
+  reuse saved Korean transcripts offline.
 - Show subscribed uploads on Home; search and browse topics in Explore.
 - Show channel avatars, views and posting dates on discovery cards when available.
   Continue Watching omits completed latest history and excludes its current video

@@ -9,7 +9,6 @@ the whole codebase to get started.
 Check existing issues and open PRs first. For larger changes, open an issue so
 we can confirm the direction. Keep PRs small and focused.
 
-- [AGENTS.md](AGENTS.md) covers project conventions.
 - [docs/](docs/) explains the product, architecture, and UI principles.
 - [DEVELOPING.md](DEVELOPING.md) covers setup and checks.
 
@@ -43,16 +42,11 @@ use `type/description`, such as `fix/reader-zoom`.
 
 ## CI and release builds
 
-Pull requests and pushes to `main` select checks for the affected files. Native
-checks run on Linux, Windows and macOS; portable checks run on Linux.
-Documentation-only changes skip builds and tests. Manual workflow runs validate
-the full suite on all platforms without packaging. Only
-`v*` tag pushes create installer artifacts and checksums; see
-[RELEASING.md](docs/RELEASING.md).
-
-Keep the platform check names ending in `(check)`: repository rules require
-those names before merging. Follow the repository's squash-merge policy and
-resolve required checks without bypassing them.
+CI selects checks by affected files; documentation-only changes skip builds and
+tests. Manual runs validate all platforms, and only `v*` tag pushes package
+artifacts. See [RELEASING.md](docs/RELEASING.md) for the matrix and publication
+process. Keep the platform check names ending in `(check)`: repository rules
+require them before merging.
 
 ## Pull requests
 
