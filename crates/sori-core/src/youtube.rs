@@ -57,36 +57,6 @@ pub fn fetch_metadata(id: &str) -> Result<Metadata, String> {
     parse_metadata(&body)
 }
 
-pub fn fetch_duration(id: &str) -> Result<f64, String> {
-    if !valid_id(id) {
-        return Err("Invalid YouTube video ID.".into());
-    }
-    let key = api_key().ok_or("Add a YouTube API key in Settings to load video durations.")?;
-    let mut url =
-        Url::parse("https://www.googleapis.com/youtube/v3/videos").expect("constant videos URL");
-    url.query_pairs_mut().extend_pairs([
-        ("part", "contentDetails".to_owned()),
-        ("id", id.to_owned()),
-        ("key", key),
-    ]);
-
-    let response = client()?
-        .get(url)
-        .send()
-        .map_err(|_| "Could not reach YouTube.".to_string())?;
-    let status = response.status();
-    const MAX_DURATION_BYTES: usize = 64 * 1024;
-    let mut body = Vec::new();
-    response
-        .take(MAX_DURATION_BYTES as u64 + 1)
-        .read_to_end(&mut body)
-        .map_err(|_| "Could not read the YouTube response.".to_string())?;
-    if !status.is_success() || body.len() > MAX_DURATION_BYTES {
-        return Err("YouTube did not return the video duration.".into());
-    }
-    parse_duration_response(&body)
-}
-
 fn get_json(url: Url) -> Result<Value, String> {
     let response = client()?
         .get(url)
@@ -678,19 +648,6 @@ mod tests {
         assert_eq!(metadata.title, "One & Two");
         assert_eq!(metadata.channel, "Channel");
         assert!(parse_metadata(br#"{"title":"","author_name":"Channel"}"#).is_err());
-    }
-
-    #[test]
-    fn parses_durations() {
-        assert_eq!(parse_iso_duration("PT14M5S"), Some(845.0));
-        assert_eq!(parse_iso_duration("PT1H2M3S"), Some(3723.0));
-        assert_eq!(parse_iso_duration("P1DT1S"), Some(86_401.0));
-        assert_eq!(parse_iso_duration("PT0S"), None);
-        assert_eq!(parse_iso_duration("14:05"), None);
-
-        let body = br#"{"items":[{"contentDetails":{"duration":"PT14M5S"}}]}"#;
-        assert_eq!(parse_duration_response(body).unwrap(), 845.0);
-        assert!(parse_duration_response(br#"{"items":[]}"#).is_err());
     }
 
     #[test]

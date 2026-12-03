@@ -1,10 +1,7 @@
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::sync::OnceLock;
 use url::Url;
-
-pub(crate) static DURATION_PATTERN: OnceLock<Regex> = OnceLock::new();
 
 #[derive(Deserialize)]
 pub(crate) struct OEmbedResponse {
@@ -31,52 +28,6 @@ pub(crate) fn parse_metadata(body: &[u8]) -> Result<Metadata, String> {
         title,
         channel: decode_title(response.author_name.trim()),
     })
-}
-
-#[derive(Deserialize)]
-pub(crate) struct VideosResponse {
-    #[serde(default)]
-    pub(crate) items: Vec<VideoResource>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct VideoResource {
-    #[serde(default)]
-    pub(crate) content_details: Option<ContentDetails>,
-}
-
-#[derive(Deserialize)]
-pub(crate) struct ContentDetails {
-    #[serde(default)]
-    pub(crate) duration: String,
-}
-
-pub(crate) fn parse_duration_response(body: &[u8]) -> Result<f64, String> {
-    let response: VideosResponse = serde_json::from_slice(body)
-        .map_err(|_| "Could not read the YouTube video details.".to_string())?;
-    response
-        .items
-        .first()
-        .and_then(|item| item.content_details.as_ref())
-        .and_then(|details| parse_iso_duration(&details.duration))
-        .ok_or_else(|| "YouTube did not return the video duration.".to_string())
-}
-
-pub(crate) fn parse_iso_duration(text: &str) -> Option<f64> {
-    let pattern = DURATION_PATTERN.get_or_init(|| {
-        Regex::new(r"^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$")
-            .expect("constant duration pattern")
-    });
-    let captures = pattern.captures(text.trim())?;
-    let part = |index: usize| {
-        captures
-            .get(index)
-            .and_then(|value| value.as_str().parse::<f64>().ok())
-            .unwrap_or(0.0)
-    };
-    let seconds = part(1) * 86_400.0 + part(2) * 3_600.0 + part(3) * 60.0 + part(4);
-    (seconds.is_finite() && seconds > 0.0).then_some(seconds)
 }
 
 pub(crate) fn valid_id(id: &str) -> bool {

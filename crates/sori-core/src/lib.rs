@@ -302,10 +302,6 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let id = text(payload, "id")?;
             youtube::fetch_metadata(&id)
         })()),
-        "youtube:duration" => bridge::reply((|| {
-            let id = text(payload, "id")?;
-            youtube::fetch_duration(&id)
-        })()),
         "youtube:search" => bridge::reply((|| {
             let query = text(payload, "query")?;
             let page = payload
@@ -318,10 +314,6 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
         "youtube:searchChannels" => bridge::reply((|| {
             let query = text(payload, "query")?;
             youtube::search_channels(&query)
-        })()),
-        "youtube:resolve" => bridge::reply((|| {
-            let input = text(payload, "input")?;
-            youtube::resolve_channel(&input)
         })()),
         "youtube:feed" => bridge::reply((|| {
             let database = library()?
