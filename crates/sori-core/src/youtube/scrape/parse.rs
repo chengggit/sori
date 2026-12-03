@@ -240,6 +240,7 @@ pub fn parse_videos(data: &Value) -> Vec<Video> {
                 )?,
                 published_at: renderer.get("publishedTimeText").and_then(renderer_text),
                 channel_thumbnail: None,
+                duration_seconds: None,
             })
         })
         .collect()
@@ -383,6 +384,7 @@ pub fn playlist_videos(data: &Value, channel: &str) -> Vec<Video> {
                 published_at,
                 channel_thumbnail,
                 view_count,
+                duration_seconds: seconds,
             })
         })
         .collect()
@@ -594,6 +596,7 @@ mod tests {
         assert_eq!(videos[0].channel, "Channel");
         assert_eq!(videos[0].published_at.as_deref(), Some("5d ago"));
         assert_eq!(videos[0].view_count, Some(9300));
+        assert_eq!(videos[0].duration_seconds, Some(2058));
         assert_eq!(
             videos[0].channel_thumbnail.as_deref(),
             Some("https://yt3.ggpht.com/channel-avatar")

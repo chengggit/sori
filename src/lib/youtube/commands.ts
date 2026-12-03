@@ -8,6 +8,7 @@ export type YouTubeVideo = {
   publishedAt?: string;
   channelThumbnail?: string;
   viewCount?: number | null;
+  durationSeconds?: number | null;
 };
 
 export type YouTubeSearchPage = {

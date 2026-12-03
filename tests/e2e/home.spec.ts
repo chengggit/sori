@@ -66,9 +66,13 @@ async function seed(page: Page) {
               return { ok: false, data: null, error: "Could not load more videos." };
             await new Promise((resolve) => setTimeout(resolve, (window as any).homeDelay ?? 0));
             const updated = (window as any).homeUpdated;
-            const feedVideos = (window as any).homeFeedAvatars
-              ? videos.map((video) => ({ ...video, channelThumbnail: "https://yt3.ggpht.com/feed-avatar" }))
-              : videos;
+            const feedVideos = videos.map((video) => ({
+              ...video,
+              ...((window as any).homeFeedAvatars
+                ? { channelThumbnail: "https://yt3.ggpht.com/feed-avatar" }
+                : {}),
+              ...((window as any).homeFeedDurations ? { durationSeconds: 2058 } : {}),
+            }));
             data = {
               videos: updated
                 ? feedVideos.map((video) => ({ ...video, title: `Refreshed ${video.title}` }))
@@ -279,6 +283,15 @@ test("feed avatar survives a details reply without artwork", async ({ page }) =>
   const avatar = page.locator('[data-testid="media-channel"] img').first();
   await expect(avatar).toBeVisible();
   await expect(avatar).toHaveAttribute("src", "https://yt3.ggpht.com/feed-avatar");
+});
+
+test("feed duration badge renders from the playlist payload", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).homeFeedDurations = true;
+  });
+  await seed(page);
+  await page.goto("/#/home");
+  await expect(page.getByTestId("video-duration").first()).toHaveText("34:18");
 });
 
 test("home visual baselines fit desktop, dark mode and narrow windows", async ({ page }) => {

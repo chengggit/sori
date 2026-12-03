@@ -5,6 +5,7 @@
   import MediaTitle from "$lib/components/media/MediaTitle.svelte";
   import { Film } from "@lucide/svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
+  import { formatTime } from "$lib/video/time";
   import type { YouTubeVideo } from "./commands";
   let { video, from }: { video: YouTubeVideo; from?: "explore" } = $props();
   let displayDetails = $state<VideoDisplayDetails | null>(null);
@@ -15,6 +16,11 @@
   });
   const stats = $derived(
     displayDetails?.viewCount != null || displayDetails?.publishedAt ? displayDetails : feedDetails,
+  );
+  const duration = $derived(
+    video.durationSeconds != null && Number.isFinite(video.durationSeconds)
+      ? formatTime(video.durationSeconds)
+      : "",
   );
   let failed = $state(false);
   let artwork = $state(0);
@@ -58,6 +64,7 @@
           }}
         />{:else}<Film size={30} aria-hidden="true" />{/if}
     </MediaHover>
+    {#if duration}<span class="duration-badge" data-testid="video-duration">{duration}</span>{/if}
   </div>
   <div class="mt-3 flex items-start gap-2.5">
     <MediaChannel
@@ -91,5 +98,18 @@
     overflow: hidden;
     background: var(--chip);
     border-radius: 12px;
+  }
+  .duration-badge {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #000b;
+    color: #fff;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    pointer-events: none;
   }
 </style>
