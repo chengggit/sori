@@ -25,11 +25,41 @@ const MAX_BATCH: usize = 50;
 pub(super) fn search_page(
     query: &str,
 ) -> Result<(Value, Option<String>, Option<String>), ScrapeError> {
+    search_page_with(query, None)
+}
+
+/// YouTube's channel-only filter. A plain results page often contains no
+/// channelRenderer objects at all, even when matching channels exist.
+const CHANNEL_FILTER: &str = "EgIQAg%3D%3D";
+
+pub(super) fn channels_page(
+    query: &str,
+) -> Result<(Value, Option<String>, Option<String>), ScrapeError> {
+    search_page_with(query, Some(CHANNEL_FILTER))
+}
+
+fn search_url(query: &str, filter: Option<&str>) -> String {
     let mut url = Url::parse("https://www.youtube.com/results").expect("constant search URL");
-    url.query_pairs_mut().append_pair("search_query", query);
-    let body = http::cached(&format!("search:{query}"), CACHE_TTL, || {
-        http::get(url.as_str())
-    })?;
+    {
+        let mut pairs = url.query_pairs_mut();
+        pairs.append_pair("search_query", query);
+        if let Some(filter) = filter {
+            pairs.append_pair("sp", filter);
+        }
+    }
+    url.to_string()
+}
+
+fn search_page_with(
+    query: &str,
+    filter: Option<&str>,
+) -> Result<(Value, Option<String>, Option<String>), ScrapeError> {
+    let url = search_url(query, filter);
+    let cache_key = match filter {
+        Some(_) => format!("channel-search:{query}"),
+        None => format!("search:{query}"),
+    };
+    let body = http::cached(&cache_key, CACHE_TTL, || http::get(&url))?;
     let html = String::from_utf8_lossy(&body);
     let data = parse::initial_data(&html).ok_or(ScrapeError::Malformed)?;
     let (key, version) = parse::client_config(&html);
@@ -74,7 +104,7 @@ pub fn search(query: &str, page: &str) -> Result<SearchPage, ScrapeError> {
     })
 }
 
-/// Channel suggestions from the same search page, preserving ranking.
+/// Channel suggestions from YouTube's channel-filtered results, preserving ranking.
 pub fn search_channels(query: &str) -> Result<Vec<ChannelSuggestion>, ScrapeError> {
     let query = query.trim();
     if query.is_empty() || !channel::searchable(query) {
@@ -85,7 +115,7 @@ pub fn search_channels(query: &str) -> Result<Vec<ChannelSuggestion>, ScrapeErro
             "Channel search is too long.".into(),
         ));
     }
-    let (data, _, _) = search_page(query)?;
+    let (data, _, _) = channels_page(query)?;
     Ok(channel::parse_suggestions(&data))
 }
 
@@ -173,6 +203,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn channel_search_uses_youtube_channel_filter() {
+        let plain = search_url("didi", None);
+        let channels = search_url("didi", Some(CHANNEL_FILTER));
+        assert!(plain.contains("search_query=didi"));
+        assert!(!plain.contains("sp="));
+        assert!(channels.contains("sp=EgIQAg%253D%253D"));
+    }
+
+    #[test]
     fn facade_validates_batches_before_network() {
         assert!(video_details(&["bad".into()]).is_err());
         assert!(video_details(&vec!["dQw4w9WgXcQ".into(); MAX_BATCH + 1]).is_err());
@@ -206,3 +245,4 @@ mod tests {
         assert!(value["dQw4w9WgXcQ"].get("publishedAt").is_some());
     }
 }
+

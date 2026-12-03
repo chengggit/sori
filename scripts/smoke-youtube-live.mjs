@@ -23,6 +23,20 @@ try {
   const search = await call("youtube:search", { query, page: "" });
   assert.ok(search.videos.length > 0, "search returned no videos");
 
+  // Channel suggestions use YouTube's channel-only filter. An English query
+  // must find an English-named Korean channel and carry trusted HTTPS icons.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const channelSearch = await call("youtube:searchChannels", { query: "didi" });
+  assert.ok(channelSearch.length >= 10, "channel search returned too few results");
+  assert.ok(
+    channelSearch.some((channel) => channel.handle === "@DidiKoreanPodcast"),
+    "channel search missed @DidiKoreanPodcast",
+  );
+  assert.ok(
+    channelSearch.filter((channel) => channel.thumbnail?.startsWith("https://")).length >= 10,
+    "channel suggestions are missing trusted icons",
+  );
+
   const added = await call("youtube:addSubscription", {
     input: "UC5r3WHrX4Z7peSYpDlgktGw",
   });
@@ -45,6 +59,10 @@ try {
           count: search.videos.length,
           first: search.videos[0].title,
           nextPage: !!search.nextPage,
+        },
+        channelSearch: {
+          count: channelSearch.length,
+          withArtwork: channelSearch.filter((channel) => !!channel.thumbnail).length,
         },
         subscriptions: channels.length,
         feed: { count: feed.videos.length, first: feed.videos[0]?.title ?? null },
