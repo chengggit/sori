@@ -392,6 +392,23 @@ test("YouTube lists captions, defaults to Korean and lazily fetches selected lan
   expect(await requests()).toHaveLength(2);
 });
 
+test("YouTube captions clear the embedded settings panel while controls are visible", async ({
+  page,
+}) => {
+  await seed(page, true);
+  await page.goto("/#/watch?v=dQw4w9WgXcQ");
+  await expect(page.getByTestId("primary-caption")).toBeVisible();
+  const position = await page.evaluate(() => {
+    const overlay = document.querySelector('[data-testid="subtitle-overlay"]')!;
+    const stage = document.querySelector('[data-testid="watch-stage"]')!;
+    return {
+      bottom: parseFloat(getComputedStyle(overlay).bottom),
+      height: stage.getBoundingClientRect().height,
+    };
+  });
+  expect(position.bottom).toBeGreaterThanOrEqual(position.height * 0.44);
+});
+
 test("another primary caption language preserves saved Korean captions when reopened offline", async ({
   page,
 }) => {
