@@ -78,7 +78,7 @@ async function seed(page: Page, youtube = false) {
         const native = channel !== "core:invoke";
         const name = native ? channel : command;
         const dataIn = native ? command : payload;
-        (window as any).watchCalls.push({ name, payload: dataIn });
+        (window as any).watchCalls.push({ name, channel, payload: dataIn });
         let data: any = null;
         if (name === "youtube:embedSettings")
           data = (window as any).watchEmbedSettings ?? false;
@@ -402,6 +402,12 @@ test("YouTube captions hide while the embedded settings sheet is open", async ({
   await page.goto("/#/watch?v=dQw4w9WgXcQ");
   await expect(page.getByTestId("primary-caption")).toBeAttached();
   await expect(page.getByTestId("subtitle-overlay")).toHaveCSS("opacity", "0");
+  // Detection must use its own IPC channel; the core bridge has no such command.
+  const routed = await page.evaluate(() =>
+    (window as any).watchCalls.filter((call: any) => call.name === "youtube:embedSettings"),
+  );
+  expect(routed.length).toBeGreaterThan(0);
+  expect(routed.every((call: any) => call.channel === "youtube:embedSettings")).toBe(true);
 });
 
 test("another primary caption language preserves saved Korean captions when reopened offline", async ({

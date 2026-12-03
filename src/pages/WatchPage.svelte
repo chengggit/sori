@@ -69,7 +69,9 @@
   // inspect that frame for the sheet's class; poll only while it can be open.
   let youtubeSettingsOpen = $state(false);
   $effect(() => {
-    if (!youtubeId || !showControls) {
+    // YouTube's controls and our own can auto-hide independently; keep
+    // checking for as long as the embed is mounted.
+    if (!youtubeId) {
       youtubeSettingsOpen = false;
       return;
     }

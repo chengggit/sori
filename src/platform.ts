@@ -59,6 +59,8 @@ const desktopPlatform: Platform = {
         return native(() => host.invoke<T>("captions:tracks", payload));
       case "youtube:fetchTranscript":
         return native(() => host.invoke<T>("captions:fetch", payload));
+      case "youtube:embedSettings":
+        return native(() => host.invoke<T>("youtube:embedSettings"));
       default:
         return host.invoke<Response<T>>("core:invoke", command, payload);
     }
