@@ -23,6 +23,23 @@ module.exports = function registerIpc(handle, native) {
   handle("captions:fetch", (_event, payload) =>
     captions.fetch(payload?.id, payload?.language, payload?.generated),
   );
+  // YouTube's settings sheet is inside a cross-origin iframe. Main can inspect
+  // that frame directly; the renderer cannot.
+  handle("youtube:embedSettings", async (event) => {
+    const frames = event.sender.mainFrame?.framesInSubtree ?? [];
+    const frame = frames.find((candidate) =>
+      candidate.url.startsWith("https://www.youtube.com/embed/"),
+    );
+    if (!frame || frame.isDestroyed()) return false;
+    try {
+      const open = await frame.executeJavaScript(
+        "Boolean(document.querySelector('.ytSpecBottomSheetLayoutContentWrapper'))",
+      );
+      return open === true;
+    } catch {
+      return false;
+    }
+  });
   handle("dialog:openDocument", async (event) => {
     const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
       title: "Import a text or PDF file",

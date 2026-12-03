@@ -4,6 +4,7 @@ export type Command =
   | "core:invoke"
   | "captions:tracks"
   | "captions:fetch"
+  | "youtube:embedSettings"
   | "dev:emit"
   | "dialog:openDocument"
   | "dialog:openVideo"

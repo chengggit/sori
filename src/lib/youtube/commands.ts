@@ -103,6 +103,10 @@ export type CaptionData = { language: string; cues: import("$lib/video/subtitles
 export function captionTracks(id: string) {
   return platform.invoke<{ tracks: CaptionTrack[] }>("youtube:captionTracks", { id });
 }
+export function youtubeEmbedSettings() {
+  return platform.invoke<boolean>("youtube:embedSettings");
+}
+
 export function fetchTranscript(id: string, language = "ko", generated?: boolean) {
   return platform.invoke<CaptionData>("youtube:fetchTranscript", { id, language, generated });
 }
