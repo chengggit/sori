@@ -323,6 +323,21 @@ pub fn durations(data: &Value) -> std::collections::HashMap<String, u64> {
         .collect()
 }
 
+/// Video IDs from a channel's Shorts tab. Entries use
+/// `entityId: shorts-shelf-item-<videoId>`.
+pub fn shorts(data: &Value) -> std::collections::HashSet<String> {
+    let mut found = Vec::new();
+    collect_by_key(data, "shortsLockupViewModel", &mut found);
+    found
+        .into_iter()
+        .filter_map(|lock| {
+            let id = lock.get("entityId")?.as_str()?;
+            let id = id.strip_prefix("shorts-shelf-item-")?;
+            valid_video_id(id).then(|| id.to_owned())
+        })
+        .collect()
+}
+
 /// Optional display metadata from a watch page's player response and page data.
 pub fn player_details(player: &Value, page: Option<&Value>) -> Option<VideoDetails> {
     let details = player.get("videoDetails")?;
@@ -438,6 +453,19 @@ mod tests {
             avatar_url(&data).as_deref(),
             Some("https://yt3.googleusercontent.com/channel-avatar=s68")
         );
+    }
+
+    #[test]
+    fn reads_short_ids_from_a_channel_shorts_tab() {
+        let data = json!({"contents": {"items": [
+            {"shortsLockupViewModel": {"entityId": "shorts-shelf-item-dQw4w9WgXcQ"}},
+            {"shortsLockupViewModel": {"entityId": "shorts-shelf-item-abcdefghijk"}},
+            {"shortsLockupViewModel": {"entityId": "not-a-short-id"}}
+        ]}});
+        let found = shorts(&data);
+        assert!(found.contains("dQw4w9WgXcQ"));
+        assert!(found.contains("abcdefghijk"));
+        assert_eq!(found.len(), 2);
     }
 
     #[test]
