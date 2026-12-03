@@ -48,10 +48,11 @@ Recent lookup results are cached only for the open document session.
   affordance instead of placeholder results.
 - Fetch available Korean captions first, select a second language on demand, and
   reuse saved Korean transcripts offline.
-- Show subscribed uploads on Home from public RSS feeds (about 15 recent videos
-  per channel, no pagination); search and browse topics in Explore. Channel
-  uploads playlist IDs are stored for a possible future history view but are not
-  used by the feed.
+- Show subscribed uploads on Home from each channel's public `UU...` uploads
+  playlist, with Shorts and live streams filtered out by duration and title;
+  search and browse topics in Explore. The stored uploads playlist ID drives the
+  feed. Public RSS is a fallback when a playlist page is unavailable. There is
+  no older-history pagination.
 - Show channel avatars, views and posting dates on discovery cards when available.
   Continue Watching omits completed latest history and excludes its current video
   from Home discovery; History keeps channel names and metadata without avatars.

@@ -8,6 +8,7 @@
 mod channel;
 mod http;
 mod parse;
+mod playlist;
 mod rss;
 mod types;
 
@@ -124,59 +125,44 @@ pub fn resolve_channel(input: &str) -> Result<Channel, ScrapeError> {
     channel::resolve(input)
 }
 
-/// Drop Shorts, live broadcasts, and uploads of three minutes or less.
-/// Unknown durations stay visible rather than being hidden by a failed page.
-fn keep_upload(
-    video: &Video,
-    durations: &std::collections::HashMap<String, u64>,
-    shorts: &HashSet<String>,
-) -> bool {
-    !shorts.contains(&video.id)
-        && !parse::short_by_title(&video.title)
-        && !parse::live_by_title(&video.title)
-        && durations
-            .get(&video.id)
-            .is_none_or(|seconds| *seconds > 180)
-}
-
-/// Recent uploads for each subscribed channel, from public RSS feeds.
-/// A failed channel is skipped; if all feeds fail, the first error is returned.
-pub fn feed(channel_ids: &[String]) -> Result<Vec<Video>, ScrapeError> {
-    if channel_ids.is_empty() {
+/// Recent uploads for each subscription, from its `UU...` uploads playlist.
+/// The playlist page carries duration badges, so Shorts are removed while
+/// leaving many more long-form rows than the 15-entry RSS feed. RSS is a
+/// fallback when a playlist is unavailable. One page per channel; no pagination.
+pub fn feed(channels: &[Channel]) -> Result<Vec<Video>, ScrapeError> {
+    if channels.is_empty() {
         return Ok(Vec::new());
     }
     let mut videos = Vec::new();
     let mut seen = HashSet::new();
     let mut first_error = None;
-    let mut durations = std::collections::HashMap::new();
-    let mut shorts = HashSet::new();
-    for id in channel_ids {
-        match rss::fetch(id) {
-            Ok(items) => {
-                for video in items {
-                    if seen.insert(video.id.clone()) {
-                        videos.push(video);
-                    }
+    for channel in channels {
+        let playlist = if channel.uploads_playlist_id.is_empty() {
+            format!("UU{}", &channel.channel_id[2..])
+        } else {
+            channel.uploads_playlist_id.clone()
+        };
+        let items = match playlist::fetch(&playlist, &channel.title) {
+            Ok(items) => items,
+            Err(_) => match rss::fetch(&channel.channel_id) {
+                Ok(items) => items
+                    .into_iter()
+                    .filter(|video| {
+                        !parse::short_by_title(&video.title) && !parse::live_by_title(&video.title)
+                    })
+                    .collect(),
+                Err(error) => {
+                    first_error.get_or_insert(error);
+                    continue;
                 }
-                // Duration badges come from the same channel page used for
-                // avatars; one request covers the whole RSS batch.
-                if let Ok(page) = channel::page_for_id(id) {
-                    durations.extend(parse::durations(&page));
-                }
-                // Shorts live on a separate tab and often have no title hint.
-                if let Ok(page) = channel::shorts_page(id) {
-                    shorts.extend(parse::shorts(&page));
-                }
-            }
-            Err(error) => {
-                first_error.get_or_insert(error);
+            },
+        };
+        for video in items {
+            if seen.insert(video.id.clone()) {
+                videos.push(video);
             }
         }
     }
-    let videos: Vec<Video> = videos
-        .into_iter()
-        .filter(|video| keep_upload(video, &durations, &shorts))
-        .collect();
     if videos.is_empty() {
         if let Some(error) = first_error {
             return Err(error);
@@ -229,51 +215,6 @@ pub fn channel_profiles(ids: &[String]) -> Result<Profiles, ScrapeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn feed_drops_shorts_and_keeps_unknown_durations() {
-        let durations = std::collections::HashMap::from([
-            ("abcdefghijk".to_owned(), 200),
-            ("short00000".to_owned(), 45),
-        ]);
-        let shorts = HashSet::from(["tab-short0".to_owned()]);
-        let video = |id: &str, title: &str| Video {
-            id: id.to_owned(),
-            title: title.to_owned(),
-            channel: "Channel".into(),
-            published_at: None,
-        };
-        assert!(keep_upload(
-            &video("abcdefghijk", "A long lesson"),
-            &durations,
-            &shorts
-        ));
-        assert!(!keep_upload(
-            &video("short00000", "A short lesson"),
-            &durations,
-            &shorts
-        ));
-        assert!(!keep_upload(
-            &video("tab-short0", "A short from the tab"),
-            &durations,
-            &shorts
-        ));
-        assert!(!keep_upload(
-            &video("abcdefghijk", "Quick tip #shorts"),
-            &durations,
-            &shorts
-        ));
-        assert!(!keep_upload(
-            &video("abcdefghijk", "라이브 방송"),
-            &durations,
-            &shorts
-        ));
-        assert!(keep_upload(
-            &video("unknown000", "Unknown length"),
-            &durations,
-            &shorts
-        ));
-    }
 
     #[test]
     fn channel_search_uses_youtube_channel_filter() {
