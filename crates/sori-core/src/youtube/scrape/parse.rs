@@ -228,10 +228,22 @@ pub fn parse_videos(data: &Value) -> Vec<Video> {
             if !valid_video_id(id) {
                 return None;
             }
+            let views = views_from_text(
+                renderer
+                    .get("viewCountText")
+                    .or_else(|| renderer.get("shortViewCountText")),
+            );
+            let duration = renderer
+                .get("lengthText")
+                .and_then(renderer_text)
+                .and_then(|text| badge_seconds(&text));
+            let thumbnail = renderer
+                .get("channelThumbnailSupportedRenderers")
+                .and_then(avatar_url);
             Some(Video {
                 id: id.to_owned(),
                 title: renderer_text(renderer.get("title")?)?,
-                view_count: None,
+                view_count: views,
                 channel: renderer_text(
                     renderer
                         .get("ownerText")
@@ -239,8 +251,8 @@ pub fn parse_videos(data: &Value) -> Vec<Video> {
                         .or_else(|| renderer.get("shortBylineText"))?,
                 )?,
                 published_at: renderer.get("publishedTimeText").and_then(renderer_text),
-                channel_thumbnail: None,
-                duration_seconds: None,
+                channel_thumbnail: thumbnail,
+                duration_seconds: duration,
             })
         })
         .collect()
@@ -284,6 +296,11 @@ pub fn avatar_url(value: &Value) -> Option<String> {
         Value::Array(items) => items.iter().find_map(avatar_url),
         _ => None,
     }
+}
+
+fn views_from_text(value: Option<&Value>) -> Option<u64> {
+    let text = renderer_text(value?)?;
+    parse_views(text.split_whitespace().next()?)
 }
 
 /// Parse compact view counts such as `254`, `3.1K` or `2.6M`.
@@ -457,7 +474,12 @@ mod tests {
                     "videoId": "dQw4w9WgXcQ",
                     "title": {"runs": [{"text": "One &amp; Two"}]},
                     "ownerText": {"runs": [{"text": "Channel"}]},
-                    "publishedTimeText": {"simpleText": "2 days ago"}
+                    "publishedTimeText": {"simpleText": "2 days ago"},
+                    "viewCountText": {"simpleText": "511,576 views"},
+                    "lengthText": {"simpleText": "17:17"},
+                    "channelThumbnailSupportedRenderers": {"channelThumbnailWithLinkRenderer": {
+                        "thumbnail": {"thumbnails": [{"url": "https://yt3.ggpht.com/channel"}]}
+                    }}
                 }},
                 {"videoRenderer": {"videoId": "invalid", "title": {"simpleText": "bad"}}},
                 {"continuationItemRenderer": {"continuationEndpoint": {"continuationCommand": {"token": "next-page"}}}}
@@ -468,6 +490,12 @@ mod tests {
         assert_eq!(videos[0].title, "One & Two");
         assert_eq!(videos[0].channel, "Channel");
         assert_eq!(videos[0].published_at.as_deref(), Some("2 days ago"));
+        assert_eq!(videos[0].view_count, Some(511_576));
+        assert_eq!(videos[0].duration_seconds, Some(1037));
+        assert_eq!(
+            videos[0].channel_thumbnail.as_deref(),
+            Some("https://yt3.ggpht.com/channel")
+        );
         assert_eq!(continuation_token(&data).as_deref(), Some("next-page"));
     }
 

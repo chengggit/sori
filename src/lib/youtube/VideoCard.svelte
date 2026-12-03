@@ -71,6 +71,7 @@
       title={video.channel}
       videoId={video.id}
       avatarUrl={video.channelThumbnail}
+      hasMetadata={!!video.channelThumbnail && video.viewCount != null && !!video.publishedAt}
       size={38}
       avatarOnly
       onDetails={(value) => (displayDetails = value)}

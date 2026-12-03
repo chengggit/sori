@@ -72,6 +72,9 @@ async function seed(page: Page) {
                 ? { channelThumbnail: "https://yt3.ggpht.com/feed-avatar" }
                 : {}),
               ...((window as any).homeFeedDurations ? { durationSeconds: 2058 } : {}),
+              ...((window as any).homeFeedStats
+                ? { viewCount: 9300, publishedAt: "2026-11-29T00:00:00Z" }
+                : {}),
             }));
             data = {
               videos: updated
@@ -283,6 +286,24 @@ test("feed avatar survives a details reply without artwork", async ({ page }) =>
   const avatar = page.locator('[data-testid="media-channel"] img').first();
   await expect(avatar).toBeVisible();
   await expect(avatar).toHaveAttribute("src", "https://yt3.ggpht.com/feed-avatar");
+});
+
+test("complete discovery metadata skips per-video watch page requests", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).homeFeedAvatars = true;
+    (window as any).homeFeedStats = true;
+  });
+  await seed(page);
+  await page.goto("/#/home");
+  await expect(page.locator(".video-card")).toHaveCount(9);
+  await page.waitForTimeout(300);
+  const calls = await page.evaluate(
+    () =>
+      (window as any).homeRequests.filter(
+        (request: any) => request.command === "youtube:videoDetails",
+      ).length,
+  );
+  expect(calls).toBe(0);
 });
 
 test("feed duration badge renders from the playlist payload", async ({ page }) => {
