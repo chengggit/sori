@@ -48,7 +48,9 @@ async function seed(page: Page) {
               (payload.ids ?? []).map((id: string) => [
                 id,
                 {
-                  channelThumbnail: `https://yt3.ggpht.com/${id}`,
+                  channelThumbnail: (window as any).homeDetailsNoAvatar
+                    ? null
+                    : `https://yt3.ggpht.com/${id}`,
                   viewCount: 9300,
                   publishedAt: "2026-11-29T00:00:00Z",
                 },
@@ -64,10 +66,13 @@ async function seed(page: Page) {
               return { ok: false, data: null, error: "Could not load more videos." };
             await new Promise((resolve) => setTimeout(resolve, (window as any).homeDelay ?? 0));
             const updated = (window as any).homeUpdated;
+            const feedVideos = (window as any).homeFeedAvatars
+              ? videos.map((video) => ({ ...video, channelThumbnail: "https://yt3.ggpht.com/feed-avatar" }))
+              : videos;
             data = {
               videos: updated
-                ? videos.map((video) => ({ ...video, title: `Refreshed ${video.title}` }))
-                : videos,
+                ? feedVideos.map((video) => ({ ...video, title: `Refreshed ${video.title}` }))
+                : feedVideos,
               nextPageTokens: payload.tokens?.channel ? {} : { channel: "next" },
             };
             if (payload.tokens?.channel && (window as any).homeOlderPage)
@@ -262,6 +267,18 @@ test("local resume and valid pasted links remain available without a key gate", 
   await page.getByRole("button", { name: "Open video", exact: true }).click();
   await expect(page).toHaveURL(/#\/watch\?v=abcdefghij0$/);
   await expect(page.getByTestId("youtube-player")).toBeVisible();
+});
+
+test("feed avatar survives a details reply without artwork", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).homeFeedAvatars = true;
+    (window as any).homeDetailsNoAvatar = true;
+  });
+  await seed(page);
+  await page.goto("/#/home");
+  const avatar = page.locator('[data-testid="media-channel"] img').first();
+  await expect(avatar).toBeVisible();
+  await expect(avatar).toHaveAttribute("src", "https://yt3.ggpht.com/feed-avatar");
 });
 
 test("home visual baselines fit desktop, dark mode and narrow windows", async ({ page }) => {

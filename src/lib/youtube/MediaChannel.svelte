@@ -35,7 +35,9 @@
         observer.disconnect();
         void videoDetails(id).then((value) => {
           if (active) {
-            url = value?.channelThumbnail ?? "";
+            // Keep the feed avatar: optional details must never clear an icon
+            // we already have (e.g. when the watch-page lookup has no artwork).
+            url = avatarUrl || value?.channelThumbnail || "";
             onDetails?.(value);
           }
         });
