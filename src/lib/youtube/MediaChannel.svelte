@@ -6,12 +6,14 @@
   let {
     title,
     videoId,
+    avatarUrl,
     size = 22,
     avatarOnly = false,
     onDetails,
   }: {
     title: string;
     videoId?: string;
+    avatarUrl?: string;
     size?: number;
     avatarOnly?: boolean;
     onDetails?: (details: VideoDisplayDetails | null) => void;
@@ -21,7 +23,9 @@
   $effect(() => {
     const id = videoId;
     const element = host;
-    url = "";
+    // Feed results carry the uploader avatar directly, so show it immediately;
+    // the details request is only needed for secondary stats.
+    url = avatarUrl ?? "";
     onDetails?.(null);
     if (!id || !element) return;
     let active = true;

@@ -1,7 +1,6 @@
 import { tick } from "svelte";
 import { platform } from "../../platform";
 import { mixSubscriptionFeed } from "../youtube/feed";
-import { videoDetails } from "../youtube/profile-cache";
 import {
   searchYouTube,
   subscriptionFeed,
@@ -121,9 +120,6 @@ export class Discovery {
         ([id, token]) => !!token && token !== requestedTokens[id],
       ),
     );
-    // Warm the shared avatar cache so scrolling a loaded feed does not show
-    // a placeholder while each card fetches its own watch page.
-    for (const video of this.videos) void videoDetails(video.id);
     if (!this.videos.length) this.notice = "No videos found.";
   }
 }

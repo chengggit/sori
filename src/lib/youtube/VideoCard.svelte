@@ -55,6 +55,7 @@
     <MediaChannel
       title={video.channel}
       videoId={video.id}
+      avatarUrl={video.channelThumbnail}
       size={38}
       avatarOnly
       onDetails={(value) => (displayDetails = value)}

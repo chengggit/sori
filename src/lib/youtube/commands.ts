@@ -6,6 +6,7 @@ export type YouTubeVideo = {
   channel: string;
   thumbnail: string;
   publishedAt?: string;
+  channelThumbnail?: string;
 };
 
 export type YouTubeSearchPage = {

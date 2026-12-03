@@ -243,6 +243,7 @@ mod tests {
                 title: "Title".into(),
                 channel: "Channel".into(),
                 published_at: None,
+                channel_thumbnail: None,
             }],
             next_page: "next".into(),
         };

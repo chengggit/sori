@@ -238,6 +238,7 @@ pub fn parse_videos(data: &Value) -> Vec<Video> {
                         .or_else(|| renderer.get("shortBylineText"))?,
                 )?,
                 published_at: renderer.get("publishedTimeText").and_then(renderer_text),
+                channel_thumbnail: None,
             })
         })
         .collect()
@@ -348,11 +349,15 @@ pub fn playlist_videos(data: &Value, channel: &str) -> Vec<Video> {
                 .and_then(Value::as_str)
                 .filter(|text| !text.is_empty())
                 .map(str::to_owned);
+            // The lockup already carries the uploader avatar, so the renderer
+            // can show it without a separate watch-page request per video.
+            let channel_thumbnail = metadata.get("image").and_then(avatar_url);
             Some(Video {
                 id: id.to_owned(),
                 title,
                 channel: channel.to_owned(),
                 published_at,
+                channel_thumbnail,
             })
         })
         .collect()
@@ -520,6 +525,9 @@ mod tests {
                 "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
                 "metadata": {"lockupMetadataViewModel": {
                     "title": {"content": "A long lesson"},
+                    "image": {"decoratedAvatarViewModel": {"avatar": {"avatarViewModel": {"image": {
+                        "sources": [{"url": "https://yt3.ggpht.com/channel-avatar"}]
+                    }}}}},
                     "metadata": {"contentMetadataViewModel": {"metadataRows": [
                         {"metadataParts": [{"text": {"content": "Channel"}}]},
                         {"metadataParts": [{"text": {"content": "9300"}}, {"text": {"content": "5d ago"}}]}
@@ -551,5 +559,9 @@ mod tests {
         assert_eq!(videos[0].id, "dQw4w9WgXcQ");
         assert_eq!(videos[0].channel, "Channel");
         assert_eq!(videos[0].published_at.as_deref(), Some("5d ago"));
+        assert_eq!(
+            videos[0].channel_thumbnail.as_deref(),
+            Some("https://yt3.ggpht.com/channel-avatar")
+        );
     }
 }
