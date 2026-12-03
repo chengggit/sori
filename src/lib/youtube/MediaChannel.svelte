@@ -7,6 +7,7 @@
     title,
     videoId,
     avatarUrl,
+    hasMetadata = false,
     size = 22,
     avatarOnly = false,
     onDetails,
@@ -14,6 +15,7 @@
     title: string;
     videoId?: string;
     avatarUrl?: string;
+    hasMetadata?: boolean;
     size?: number;
     avatarOnly?: boolean;
     onDetails?: (details: VideoDisplayDetails | null) => void;
@@ -27,7 +29,9 @@
     // the details request is only needed for secondary stats.
     url = avatarUrl ?? "";
     onDetails?.(null);
-    if (!id || !element) return;
+    // Discovery results already carry avatar and stats; do not spend a
+    // watch-page request per card when there is nothing left to learn.
+    if (!id || !element || hasMetadata) return;
     let active = true;
     const observer = new IntersectionObserver(
       (entries) => {
