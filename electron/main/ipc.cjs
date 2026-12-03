@@ -33,7 +33,7 @@ module.exports = function registerIpc(handle, native) {
     if (!frame || frame.isDestroyed()) return false;
     try {
       const open = await frame.executeJavaScript(
-        "Boolean(document.querySelector('.ytSpecBottomSheetLayoutContentWrapper'))",
+        "Boolean(document.querySelector('.ytSpecBottomSheetLayoutHost.ytSpecBottomSheetLayoutContainer.ytSpecBottomSheetLayoutModern'))",
       );
       return open === true;
     } catch {

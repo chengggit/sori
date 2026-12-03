@@ -197,7 +197,7 @@ test("YouTube embed settings detection inspects only the YouTube frame", async (
   const youtube = {
     url: "https://www.youtube.com/embed/dQw4w9WgXcQ",
     isDestroyed: () => false,
-    executeJavaScript: async (code) => code.includes("ytSpecBottomSheetLayoutContentWrapper"),
+    executeJavaScript: async (code) => code.includes("ytSpecBottomSheetLayoutHost"),
   };
   assert.equal(await handler({ sender: {} }), false);
   assert.equal(await handler({ sender: { mainFrame: { framesInSubtree: [other] } } }), false);

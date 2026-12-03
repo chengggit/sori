@@ -44,6 +44,8 @@ Read relevant existing files; do not assume missing documentation exists.
 - Inspect affected code and follow established patterns.
 - Reuse components, utilities, and dependencies. Keep logic out of presentation.
 - UI code calls `platform` (`src/platform.ts`), never Electron or Node directly.
+  Native-only commands also need a case in the `platform.invoke` switch; anything
+  unlisted falls through to `core:invoke` and fails there as an unknown command.
 - Keep fallible operations in the `{ ok, data, error }` envelope.
 - One owner per data store: SQLite lives only in Rust.
 - Keep long filesystem, network, analysis and media jobs off the UI path.
