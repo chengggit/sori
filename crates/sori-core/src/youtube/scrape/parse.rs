@@ -1,0 +1,352 @@
+//! Navigation of YouTube page JSON. All functions are pure: they take page
+//! text or a parsed value and return plain data, so fixtures can drive them.
+
+use super::types::{Video, VideoDetails};
+use scraper::Html;
+use serde_json::Value;
+use url::Url;
+
+/// Extract a balanced JSON object starting at `{` from a page script.
+fn balanced_object(text: &str, start: usize) -> Option<&str> {
+    let bytes = text.as_bytes();
+    if bytes.get(start) != Some(&b'{') {
+        return None;
+    }
+    let mut depth = 0i32;
+    let mut in_string = false;
+    let mut escaped = false;
+    for (offset, byte) in bytes.iter().enumerate().skip(start) {
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if *byte == b'\\' {
+                escaped = true;
+            } else if *byte == b'"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match *byte {
+            b'"' => in_string = true,
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return text.get(start..=offset);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// `ytInitialData` is embedded in search and channel pages.
+pub fn initial_data(html: &str) -> Option<Value> {
+    for marker in [
+        "var ytInitialData =",
+        "ytInitialData =",
+        "\"ytInitialData\":",
+    ] {
+        let Some(position) = html.find(marker) else {
+            continue;
+        };
+        let rest = &html[position + marker.len()..];
+        let Some(open) = rest.find('{') else { continue };
+        let start = position + marker.len() + open;
+        if let Some(slice) = balanced_object(html, start) {
+            if let Ok(value) = serde_json::from_str(slice) {
+                return Some(value);
+            }
+        }
+    }
+    None
+}
+
+/// Watch pages embed the player response separately from `ytInitialData`.
+pub fn player_response(html: &str) -> Option<Value> {
+    for marker in ["var ytInitialPlayerResponse =", "ytInitialPlayerResponse ="] {
+        let Some(position) = html.find(marker) else {
+            continue;
+        };
+        let rest = &html[position + marker.len()..];
+        let Some(open) = rest.find('{') else { continue };
+        let start = position + marker.len() + open;
+        if let Some(slice) = balanced_object(html, start) {
+            if let Ok(value) = serde_json::from_str(slice) {
+                return Some(value);
+            }
+        }
+    }
+    None
+}
+
+/// Public web key and client version published in the page itself.
+pub fn client_config(html: &str) -> (Option<String>, Option<String>) {
+    fn quoted(html: &str, marker: &str) -> Option<String> {
+        let position = html.find(marker)? + marker.len();
+        let rest = &html[position..];
+        let close = rest.find('"')?;
+        (close > 0).then(|| rest[..close].to_owned())
+    }
+    (
+        quoted(html, "\"INNERTUBE_API_KEY\":\""),
+        quoted(html, "\"INNERTUBE_CLIENT_VERSION\":\""),
+    )
+}
+
+/// InnerTube continuation token for "Load more"/scrolling.
+pub fn continuation_token(data: &Value) -> Option<String> {
+    fn find(value: &Value) -> Option<String> {
+        match value {
+            Value::Object(map) => {
+                if let Some(token) = map
+                    .get("continuationCommand")
+                    .and_then(|command| command.get("token"))
+                    .and_then(Value::as_str)
+                {
+                    if !token.is_empty() {
+                        return Some(token.to_owned());
+                    }
+                }
+                map.values().find_map(find)
+            }
+            Value::Array(items) => items.iter().find_map(find),
+            _ => None,
+        }
+    }
+    find(data)
+}
+
+/// Renderer text is either `{simpleText}` or `{runs: [{text}, ...]}`.
+pub fn renderer_text(value: &Value) -> Option<String> {
+    if let Some(text) = value.get("simpleText").and_then(Value::as_str) {
+        return non_empty(text);
+    }
+    let runs = value.get("runs")?.as_array()?;
+    let text: String = runs
+        .iter()
+        .filter_map(|run| run.get("text").and_then(Value::as_str))
+        .collect();
+    non_empty(&text)
+}
+
+fn non_empty(text: &str) -> Option<String> {
+    let text = decode_html(text);
+    (!text.trim().is_empty()).then_some(text)
+}
+
+/// Page titles and names arrive HTML-escaped even inside JSON.
+pub fn decode_html(text: &str) -> String {
+    Html::parse_fragment(text)
+        .root_element()
+        .text()
+        .collect::<String>()
+}
+
+pub fn valid_video_id(id: &str) -> bool {
+    id.len() == 11
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+}
+
+pub fn valid_channel_id(id: &str) -> bool {
+    id.len() == 24
+        && id.starts_with("UC")
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+}
+
+/// Walk search page JSON in display order, collecting video renderers.
+pub fn video_renderers(data: &Value) -> Vec<&Value> {
+    let mut found = Vec::new();
+    collect_by_key(data, "videoRenderer", &mut found);
+    found
+}
+
+pub fn channel_renderers(data: &Value) -> Vec<&Value> {
+    let mut found = Vec::new();
+    collect_by_key(data, "channelRenderer", &mut found);
+    found
+}
+
+/// First value stored under a key anywhere in a page tree.
+pub fn first_value<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
+    let mut found = Vec::new();
+    collect_by_key(value, key, &mut found);
+    found.into_iter().next()
+}
+
+fn collect_by_key<'a>(value: &'a Value, key: &str, output: &mut Vec<&'a Value>) {
+    match value {
+        Value::Object(map) => {
+            if let Some(found) = map.get(key) {
+                output.push(found);
+            }
+            for (name, child) in map {
+                if name != key {
+                    collect_by_key(child, key, output);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_by_key(item, key, output);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Videos from a search page or an InnerTube continuation response.
+pub fn parse_videos(data: &Value) -> Vec<Video> {
+    video_renderers(data)
+        .into_iter()
+        .filter_map(|renderer| {
+            let id = renderer.get("videoId")?.as_str()?;
+            if !valid_video_id(id) {
+                return None;
+            }
+            Some(Video {
+                id: id.to_owned(),
+                title: renderer_text(renderer.get("title")?)?,
+                channel: renderer_text(
+                    renderer
+                        .get("ownerText")
+                        .or_else(|| renderer.get("longBylineText"))
+                        .or_else(|| renderer.get("shortBylineText"))?,
+                )?,
+                published_at: renderer.get("publishedTimeText").and_then(renderer_text),
+            })
+        })
+        .collect()
+}
+
+fn trusted_thumbnail(value: &Value) -> Option<String> {
+    let thumbnails = value.get("thumbnails")?.as_array()?;
+    thumbnails
+        .iter()
+        .filter_map(|thumbnail| thumbnail.get("url").and_then(Value::as_str))
+        .find(|url| {
+            Url::parse(url).is_ok_and(|parsed| {
+                parsed.scheme() == "https"
+                    && matches!(
+                        parsed.host_str(),
+                        Some("yt3.ggpht.com" | "yt3.googleusercontent.com" | "i.ytimg.com")
+                    )
+            })
+        })
+        .map(str::to_owned)
+}
+
+/// A public avatar URL, or `None` for a relative/placeholder image.
+pub fn avatar_url(value: &Value) -> Option<String> {
+    if let Some(url) = trusted_thumbnail(value) {
+        return Some(url);
+    }
+    value
+        .get("url")
+        .and_then(Value::as_str)
+        .and_then(|url| Url::parse(url).ok())
+        .filter(|url| url.scheme() == "https")
+        .map(|url| url.to_string())
+}
+
+/// Optional display metadata from a watch page's player response.
+pub fn player_details(data: &Value) -> Option<VideoDetails> {
+    let player = data.get("videoDetails")?;
+    let microformat = data
+        .get("microformat")
+        .and_then(|value| value.get("playerMicroformatRenderer"));
+    Some(VideoDetails {
+        channel_thumbnail: player
+            .get("channelThumbnailSupportedRenderers")
+            .and_then(avatar_url)
+            .or_else(|| {
+                microformat
+                    .and_then(|value| value.get("thumbnail"))
+                    .and_then(avatar_url)
+            }),
+        view_count: player
+            .get("viewCount")
+            .and_then(Value::as_str)
+            .and_then(|count| count.parse().ok()),
+        published_at: microformat
+            .and_then(|value| value.get("publishDate"))
+            .and_then(Value::as_str)
+            .filter(|date| !date.is_empty())
+            .map(str::to_owned)
+            .or_else(|| data.get("dateText").and_then(renderer_text)),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn finds_initial_data_and_client_config_in_a_page() {
+        let html = r#"<script>var ytInitialData = {"contents":{"a":1}};</script>
+<script>"INNERTUBE_API_KEY":"public-key","INNERTUBE_CLIENT_VERSION":"2.20250101"</script>"#;
+        assert_eq!(initial_data(html), Some(json!({"contents": {"a": 1}})));
+        assert_eq!(
+            client_config(html),
+            (Some("public-key".into()), Some("2.20250101".into()))
+        );
+        assert_eq!(initial_data("<html>no data</html>"), None);
+    }
+
+    #[test]
+    fn parses_video_renderers_and_continuations() {
+        let data = json!({
+            "contents": {"section": {"contents": [
+                {"videoRenderer": {
+                    "videoId": "dQw4w9WgXcQ",
+                    "title": {"runs": [{"text": "One &amp; Two"}]},
+                    "ownerText": {"runs": [{"text": "Channel"}]},
+                    "publishedTimeText": {"simpleText": "2 days ago"}
+                }},
+                {"videoRenderer": {"videoId": "invalid", "title": {"simpleText": "bad"}}},
+                {"continuationItemRenderer": {"continuationEndpoint": {"continuationCommand": {"token": "next-page"}}}}
+            ]}}
+        });
+        let videos = parse_videos(&data);
+        assert_eq!(videos.len(), 1);
+        assert_eq!(videos[0].title, "One & Two");
+        assert_eq!(videos[0].channel, "Channel");
+        assert_eq!(videos[0].published_at.as_deref(), Some("2 days ago"));
+        assert_eq!(continuation_token(&data).as_deref(), Some("next-page"));
+    }
+
+    #[test]
+    fn rejects_untrusted_avatar_urls() {
+        let bad = json!({"thumbnails": [{"url": "http://example.com/avatar.jpg"}]});
+        let good = json!({"thumbnails": [{"url": "https://yt3.ggpht.com/avatar"}]});
+        assert!(avatar_url(&bad).is_none());
+        assert_eq!(
+            avatar_url(&good).as_deref(),
+            Some("https://yt3.ggpht.com/avatar")
+        );
+    }
+
+    #[test]
+    fn reads_player_details() {
+        let data = json!({
+            "videoDetails": {"viewCount": "1234"},
+            "microformat": {"playerMicroformatRenderer": {
+                "publishDate": "2025-01-02",
+                "thumbnail": {"thumbnails": [{"url": "https://yt3.ggpht.com/channel"}]}
+            }}
+        });
+        let details = player_details(&data).unwrap();
+        assert_eq!(details.view_count, Some(1234));
+        assert_eq!(details.published_at.as_deref(), Some("2025-01-02"));
+        assert_eq!(
+            details.channel_thumbnail.as_deref(),
+            Some("https://yt3.ggpht.com/channel")
+        );
+    }
+}
