@@ -240,15 +240,20 @@ pub fn parse_videos(data: &Value) -> Vec<Video> {
         .collect()
 }
 
-/// A trusted HTTPS YouTube image URL, or `None` for anything else.
+/// A trusted HTTPS YouTube image URL, or `None` for anything else. Page JSON
+/// often uses protocol-relative URLs like `//yt3.ggpht.com/...`.
 fn trusted_image(url: &str) -> Option<String> {
-    let parsed = Url::parse(url).ok()?;
+    let url = url
+        .strip_prefix("//")
+        .map(|rest| format!("https://{rest}"))
+        .unwrap_or_else(|| url.to_owned());
+    let parsed = Url::parse(&url).ok()?;
     (parsed.scheme() == "https"
         && matches!(
             parsed.host_str(),
             Some("yt3.ggpht.com" | "yt3.googleusercontent.com" | "i.ytimg.com")
         ))
-    .then(|| url.to_owned())
+    .then_some(url)
 }
 
 /// Find an avatar in either renderer thumbnails or the newer avatarViewModel
@@ -356,6 +361,15 @@ mod tests {
         assert_eq!(
             avatar_url(&good).as_deref(),
             Some("https://yt3.ggpht.com/avatar")
+        );
+    }
+
+    #[test]
+    fn normalizes_protocol_relative_artwork() {
+        let data = json!({"thumbnails": [{"url": "//yt3.ggpht.com/channel"}]});
+        assert_eq!(
+            avatar_url(&data).as_deref(),
+            Some("https://yt3.ggpht.com/channel")
         );
     }
 
