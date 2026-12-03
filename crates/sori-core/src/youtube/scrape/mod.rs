@@ -5,10 +5,6 @@
 //! SQLite, command types, the bridge envelope, napi or app paths. Moving the
 //! folder into its own crate later is a path change, not a rewrite.
 
-// Wired into command handlers in the next phase; the facade and its tests are
-// complete and self-contained in the meantime.
-#![allow(dead_code)]
-
 mod channel;
 mod http;
 mod parse;
@@ -121,6 +117,10 @@ pub fn feed(channel_ids: &[String]) -> Result<Vec<Video>, ScrapeError> {
             }
         }
     }
+    let videos: Vec<Video> = videos
+        .into_iter()
+        .filter(|video| !parse::short_by_title(&video.title) && !parse::live_by_title(&video.title))
+        .collect();
     if videos.is_empty() {
         if let Some(error) = first_error {
             return Err(error);
@@ -180,5 +180,29 @@ mod tests {
         assert!(feed(&[]).unwrap().is_empty());
         assert!(search(" ", "").unwrap().videos.is_empty());
         assert!(search_channels(" ").unwrap().is_empty());
+    }
+
+    #[test]
+    fn payload_fields_stay_compatible_with_the_renderer() {
+        let page = SearchPage {
+            videos: vec![Video {
+                id: "dQw4w9WgXcQ".into(),
+                title: "Title".into(),
+                channel: "Channel".into(),
+                published_at: None,
+            }],
+            next_page: "next".into(),
+        };
+        let value = serde_json::to_value(page).unwrap();
+        assert_eq!(value["videos"][0]["id"], "dQw4w9WgXcQ");
+        assert_eq!(value["videos"][0]["channel"], "Channel");
+        assert!(value["videos"][0].get("publishedAt").is_none());
+        assert_eq!(value["nextPage"], "next");
+
+        let details = Details::from([("dQw4w9WgXcQ".into(), types::VideoDetails::default())]);
+        let value = serde_json::to_value(details).unwrap();
+        assert!(value["dQw4w9WgXcQ"].get("channelThumbnail").is_some());
+        assert!(value["dQw4w9WgXcQ"].get("viewCount").is_some());
+        assert!(value["dQw4w9WgXcQ"].get("publishedAt").is_some());
     }
 }

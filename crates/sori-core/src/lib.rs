@@ -307,25 +307,26 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let page = payload
                 .get("page")
                 .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string();
-            youtube::search(&query, &page)
+                .unwrap_or_default();
+            youtube::search(&query, page).map_err(|error| error.message())
         })()),
         "youtube:searchChannels" => bridge::reply((|| {
             let query = text(payload, "query")?;
-            youtube::search_channels(&query)
+            youtube::search_channels(&query).map_err(|error| error.message())
         })()),
         "youtube:feed" => bridge::reply((|| {
-            let database = library()?
-                .database
-                .clone()
-                .ok_or_else(|| "Could not open the library database.".to_string())?;
-            let tokens = payload.get("tokens").cloned().unwrap_or_else(|| json!({}));
-            youtube::subscription_feed(&database, &tokens)
+            let channels = youtube::subscriptions(&library()?.connection()?)?;
+            let ids: Vec<String> = channels
+                .iter()
+                .map(|channel| channel.channel_id.clone())
+                .collect();
+            let videos = youtube::feed(&ids).map_err(|error| error.message())?;
+            // RSS has no pagination; the key is kept for payload compatibility.
+            Ok(json!({ "videos": videos, "nextPageTokens": {} }))
         })()),
         "youtube:addSubscription" => bridge::reply((|| {
             let input = text(payload, "input")?;
-            let channel = youtube::resolve_channel(&input)?;
+            let channel = youtube::resolve_channel(&input).map_err(|error| error.message())?;
             youtube::add_subscription(
                 &library()?.connection()?,
                 &channel.channel_id,
@@ -340,12 +341,12 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
         "youtube:videoDetails" => bridge::reply((|| {
             let ids: Vec<String> = serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
                 .map_err(|_| "Provide video IDs.".to_string())?;
-            youtube::video_display_details(&ids)
+            youtube::video_details(&ids).map_err(|error| error.message())
         })()),
         "youtube:channelProfiles" => bridge::reply((|| {
             let ids: Vec<String> = serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
                 .map_err(|_| "Provide channel IDs.".to_string())?;
-            youtube::channel_profiles(&ids)
+            youtube::channel_profiles(&ids).map_err(|error| error.message())
         })()),
         "youtube:subscriptions" => bridge::reply((|| {
             youtube::subscriptions(&library()?.connection()?)
