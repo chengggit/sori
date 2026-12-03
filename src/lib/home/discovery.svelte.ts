@@ -5,7 +5,6 @@ import {
   searchYouTube,
   subscriptionFeed,
   subscriptions,
-  youtubeSettings,
   type YouTubeVideo,
   type Subscription,
 } from "../youtube/commands";
@@ -18,14 +17,12 @@ export class Discovery {
   error = $state("");
   notice = $state("");
   query = $state("");
-  hasKey = $state(false);
   nextPage = $state("");
   tokens = $state<Record<string, string>>({});
   private generation = 0;
   ready: Promise<void>;
   channels = $state<Subscription[]>([]);
   configured = $state(false);
-  configurationError = $state("");
   channelsError = $state("");
   private configurationGeneration = 0;
   private alive = true;
@@ -40,11 +37,9 @@ export class Discovery {
   }
   private async configure() {
     const generation = ++this.configurationGeneration;
-    const [settings, channels] = await Promise.all([youtubeSettings(), subscriptions()]);
+    const channels = await subscriptions();
     if (!this.alive || generation !== this.configurationGeneration) return;
-    this.hasKey = settings.data?.hasKey ?? false;
     if (channels.ok) this.channels = channels.data ?? [];
-    this.configurationError = settings.ok ? "" : settings.error;
     this.channelsError = channels.ok ? "" : channels.error;
     this.configured = true;
   }
@@ -83,15 +78,13 @@ export class Discovery {
     await tick();
     await this.ready;
     if (generation !== this.generation) return;
-    if (this.configurationError || (!this.query && this.channelsError)) {
-      this.error = this.configurationError || this.channelsError;
+    if (!this.query && this.channelsError) {
+      this.error = this.channelsError;
       this.loading = this.loadingMore = false;
       return;
     }
-    if (!this.hasKey || (!this.query && !this.channels.length)) {
-      this.notice = !this.hasKey
-        ? "Add a YouTube API key in Settings to discover videos."
-        : "Subscribe to channels to build your feed, or search YouTube.";
+    if (!this.query && !this.channels.length) {
+      this.notice = "Subscribe to channels to build your feed, or search YouTube.";
       this.videos = [];
       this.loading = this.loadingMore = false;
       return;

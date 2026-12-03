@@ -6,13 +6,11 @@ use url::Url;
 
 mod parsing;
 mod scrape;
-mod settings;
 mod store;
 pub(crate) use parsing::*;
 pub(crate) use scrape::{
     channel_profiles, feed, resolve_channel, search, search_channels, video_details,
 };
-pub(crate) use settings::*;
 pub(crate) use store::*;
 
 static CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
@@ -65,76 +63,6 @@ mod tests {
     use rusqlite::Connection;
 
     #[test]
-    fn api_key_settings_persist_replace_and_remove_without_exposing_values() {
-        let directory = std::env::temp_dir().join(format!(
-            "sori-key-settings-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        let database = crate::db::Database::initialize(directory.clone()).unwrap();
-        let connection = database.connect().unwrap();
-        assert!(read_saved_api_key(&connection).unwrap().is_none());
-        assert_eq!(
-            store_api_key(&connection, "  test_key-123  ").unwrap(),
-            "test_key-123"
-        );
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            assert_eq!(
-                std::fs::metadata(connection.path().unwrap())
-                    .unwrap()
-                    .permissions()
-                    .mode()
-                    & 0o777,
-                0o600
-            );
-        }
-        drop(connection);
-        let connection = database.connect().unwrap();
-        assert_eq!(
-            read_saved_api_key(&connection).unwrap().as_deref(),
-            Some("test_key-123")
-        );
-        for invalid in ["", "   ", "not a key", "key\nline", "key?value", "한국어"] {
-            assert!(store_api_key(&connection, invalid).is_err());
-            assert_eq!(
-                read_saved_api_key(&connection).unwrap().as_deref(),
-                Some("test_key-123")
-            );
-        }
-        assert!(store_api_key(&connection, &"x".repeat(513)).is_err());
-        store_api_key(&connection, "replacement_key").unwrap();
-        assert_eq!(
-            read_saved_api_key(&connection).unwrap().as_deref(),
-            Some("replacement_key")
-        );
-        connection
-            .execute(
-                "INSERT INTO app_settings (key,value) VALUES ('other_setting','unchanged')",
-                [],
-            )
-            .unwrap();
-        remove_saved_api_key(&connection).unwrap();
-        assert!(read_saved_api_key(&connection).unwrap().is_none());
-        assert_eq!(
-            connection
-                .query_row(
-                    "SELECT value FROM app_settings WHERE key='other_setting'",
-                    [],
-                    |row| row.get::<_, String>(0)
-                )
-                .unwrap(),
-            "unchanged"
-        );
-        drop(connection);
-        std::fs::remove_dir_all(directory).unwrap();
-    }
-
-    #[test]
     fn updates_youtube_history_and_keeps_known_duration() {
         let connection = Connection::open_in_memory().unwrap();
         connection
@@ -162,20 +90,6 @@ mod tests {
         assert_eq!(metadata.title, "One & Two");
         assert_eq!(metadata.channel, "Channel");
         assert!(parse_metadata(br#"{"title":"","author_name":"Channel"}"#).is_err());
-    }
-
-    #[test]
-    fn reads_key_from_settings_file_syntax() {
-        let settings = "VITE_YOUTUBE_API_KEY=old\nexport SORI_YOUTUBE_API_KEY = \"new-key\"\n";
-        assert_eq!(
-            key_from_settings(settings, "SORI_YOUTUBE_API_KEY").as_deref(),
-            Some("new-key")
-        );
-        assert_eq!(
-            key_from_settings(settings, "VITE_YOUTUBE_API_KEY").as_deref(),
-            Some("old")
-        );
-        assert_eq!(key_from_settings(settings, "OTHER_KEY"), None);
     }
 
     #[test]

@@ -52,7 +52,6 @@
       active &&
       focused &&
       (!composing || /[\uac00-\ud7a3]$/u.test(query.trim())) &&
-      discovery.hasKey &&
       !model.changingSubscriptions;
     untrack(() => {
       selected = -1;
@@ -141,10 +140,7 @@
         onkeydown={keydown}
       />
     </div>
-    <Button
-      type="submit"
-      disabled={model.changingSubscriptions || !discovery.hasKey || !model.channelInput.trim()}
-    >
+    <Button type="submit" disabled={model.changingSubscriptions || !model.channelInput.trim()}>
       <Plus size={15} />{model.changingSubscriptions ? "Updating…" : "Add channel"}
     </Button>
     {#if showSuggestions}
@@ -184,11 +180,6 @@
       </div>
     {/if}
   </form>
-  {#if !discovery.hasKey}<p class="text-sm text-muted-foreground">
-      Adding a channel requires a YouTube API key in <a href="#/settings" class="underline">
-        Settings
-      </a>.
-    </p>{/if}
   {#if model.subscriptionError}<p class="text-sm text-destructive" role="alert">
       {model.subscriptionError}
     </p>{/if}

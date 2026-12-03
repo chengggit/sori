@@ -8,7 +8,6 @@ type Snapshot = {
   videos: YouTubeVideo[];
   query: string;
   nextPage: string;
-  hasKey: boolean;
   scroll: number;
   at: number;
 };
@@ -23,7 +22,7 @@ export class Explore extends Subscriptions {
   async initialize() {
     await this.discovery.ready;
     if (!this.alive || !previous) return;
-    if (previous.hasKey !== this.discovery.hasKey || Date.now() - previous.at > 15 * 60_000) return;
+    if (Date.now() - previous.at > 15 * 60_000) return;
     this.selection = previous.selection;
     this.discovery.videos = previous.videos;
     this.discovery.query = previous.query;
@@ -37,7 +36,6 @@ export class Explore extends Subscriptions {
         videos: this.discovery.videos.map((video) => ({ ...video })),
         query: this.discovery.query,
         nextPage: this.discovery.nextPage,
-        hasKey: this.discovery.hasKey,
         scroll,
         at: Date.now(),
       };

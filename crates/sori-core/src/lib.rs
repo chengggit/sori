@@ -52,9 +52,6 @@ pub fn init_library(directory: PathBuf) -> Result<(), String> {
     }
     let mut service = LibraryService::default();
     service.initialize(directory.to_string_lossy().into_owned())?;
-    // The saved key is kept in memory because the YouTube client is a global.
-    let saved_key = youtube::read_saved_api_key(&service.connection()?)?;
-    youtube::set_saved_api_key(saved_key);
     LIBRARY
         .set(Mutex::new(service))
         .map_err(|_| "Library was already initialized.".to_string())
@@ -367,22 +364,6 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let id = text(payload, "id")?;
             let data = input(payload)?;
             youtube_transcript::cache(&library()?.connection()?, &id, data)
-        })()),
-        "youtube:settings" => bridge::reply(Ok(json!({
-            "hasKey": youtube::has_api_key(),
-            "saved": youtube::has_saved_api_key(),
-            "key": youtube::saved_api_key(),
-        }))),
-        "youtube:saveKey" => bridge::reply((|| {
-            let key = text(payload, "key")?;
-            let saved = youtube::store_api_key(&library()?.connection()?, &key)?;
-            youtube::set_saved_api_key(Some(saved));
-            Ok(())
-        })()),
-        "youtube:removeKey" => bridge::reply((|| {
-            youtube::remove_saved_api_key(&library()?.connection()?)?;
-            youtube::set_saved_api_key(None);
-            Ok(())
         })()),
         other => bridge::reply::<Value>(Err(format!("Unknown command: {other}"))),
     }
