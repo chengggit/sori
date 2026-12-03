@@ -81,6 +81,7 @@ npm run test:core        # Rust domain tests
 npm run test:native      # Kiwi analysis through the addon
 npm run test:thumbnail   # background thumbnails keep the library responsive
 npm run test:http-bridge # real HTTP client dispatch with offline proxy failures
+npm run test:youtube-live # opt-in live keyless discovery smoke (not in CI)
 npm run test:persistence # CRUD through the bridge on a temp DB
 node scripts/smoke-watch.mjs # Watch transcripts, sidecars and vocabulary on temp DBs
 npm run test:migration   # database upgrade compatibility (temporary DB)
@@ -94,6 +95,11 @@ Script tests cover packaging file filters; the `minimatch` override keeps them
 compatible with electron-builder. Verify packaging changes with
 `npx electron-builder --dir --publish never`.
 
+`npm run test:youtube-live [query]` checks keyless search, channel resolution,
+the RSS feed and metadata against live YouTube on a temporary library. It is an
+opt-in developer smoke, not a CI job: unofficial endpoints can change or
+rate-limit.
+
 Build the debug addon with `npm run native` before native smokes. Install
 Playwright's browser once with `npx playwright install chromium` (on Linux also
 `npx playwright install-deps chromium`). Browser specs use `tests/e2e/fixtures.ts`,
@@ -106,9 +112,6 @@ CI validation, caching and packaging are described in
 ## Additional options
 
 - `SORI_DATA_DIR=/path/to/dir` — use a different library directory.
-- `SORI_ENV_FILE=/path/to/.env.local` — point the YouTube key fallback at a
-  specific file.
-- `SORI_YOUTUBE_API_KEY=...` — environment fallback when no key is saved.
 - `SORI_SMOKE_HASH=<route>` — internal harness for packaged smoke checks.
 - `KIWI_DESTINATION=/path/to/kiwi` — override the setup resource directory.
 - `SORI_ALLOW_DOWNLOADS=OFF` — require already prepared Kiwi resources; setup

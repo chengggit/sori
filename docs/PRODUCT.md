@@ -42,11 +42,16 @@ Recent lookup results are cached only for the open document session.
 
 ## YouTube
 
-- Play pasted embeddable links online without a developer API key.
-- Search and channel discovery use a configured YouTube Data API key.
+- Play pasted embeddable links online without a developer API key or account.
+- Search and channel discovery are keyless and best-effort: Rust reads public
+  YouTube pages on the user's device and surfaces readable failures with a retry
+  affordance instead of placeholder results.
 - Fetch available Korean captions first, select a second language on demand, and
   reuse saved Korean transcripts offline.
-- Show subscribed uploads on Home; search and browse topics in Explore.
+- Show subscribed uploads on Home from public RSS feeds (about 15 recent videos
+  per channel, no pagination); search and browse topics in Explore. Channel
+  uploads playlist IDs are stored for a possible future history view but are not
+  used by the feed.
 - Show channel avatars, views and posting dates on discovery cards when available.
   Continue Watching omits completed latest history and excludes its current video
   from Home discovery; History keeps channel names and metadata without avatars.
