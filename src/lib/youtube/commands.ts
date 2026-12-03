@@ -25,10 +25,6 @@ export function fetchMetadata(id: string) {
   return platform.invoke<{ title: string; channel: string }>("youtube:metadata", { id });
 }
 
-export function fetchDuration(id: string) {
-  return platform.invoke<number>("youtube:duration", { id });
-}
-
 type VideoResult = Omit<YouTubeVideo, "thumbnail">;
 
 // Rust returns video identity/metadata. Artwork URLs are derived by the UI,
@@ -54,10 +50,6 @@ export async function searchYouTube(query: string, page = "") {
         }
       : null,
   };
-}
-
-export function resolveChannel(input: string) {
-  return platform.invoke<Subscription>("youtube:resolve", { input });
 }
 
 export type ChannelSuggestion = {
