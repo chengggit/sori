@@ -6,6 +6,7 @@ const groups = ["native", "frontend", "electron", "setup"];
 const fullPlan = () => ({ full: true, ...Object.fromEntries(groups.map((key) => [key, true])) });
 const documentation = (path) =>
   path.startsWith("docs/") ||
+  path.startsWith("images/") ||
   (!path.includes("/") && path.endsWith(".md")) ||
   (path.startsWith(".github/releases/") && path.endsWith(".md"));
 
