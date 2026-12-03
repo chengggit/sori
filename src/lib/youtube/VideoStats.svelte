@@ -4,6 +4,7 @@
   let { details }: { details: VideoDisplayDetails | null } = $props();
   const views = $derived(viewLabel(details?.viewCount));
   const posted = $derived(postedLabel(details?.publishedAt));
+  const absolute = $derived(Number.isFinite(Date.parse(details?.publishedAt ?? "")));
 </script>
 
 {#if views || posted}
@@ -16,8 +17,8 @@
     {#if posted}
       <time
         class="whitespace-nowrap"
-        datetime={details?.publishedAt ?? undefined}
-        title={new Date(details!.publishedAt!).toLocaleString()}
+        datetime={absolute ? (details?.publishedAt ?? undefined) : undefined}
+        title={absolute ? new Date(details!.publishedAt!).toLocaleString() : undefined}
       >
         {posted}
       </time>

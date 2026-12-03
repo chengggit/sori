@@ -231,6 +231,7 @@ pub fn parse_videos(data: &Value) -> Vec<Video> {
             Some(Video {
                 id: id.to_owned(),
                 title: renderer_text(renderer.get("title")?)?,
+                view_count: None,
                 channel: renderer_text(
                     renderer
                         .get("ownerText")
@@ -284,6 +285,19 @@ pub fn avatar_url(value: &Value) -> Option<String> {
     }
 }
 
+/// Parse compact view counts such as `254`, `3.1K` or `2.6M`.
+fn parse_views(text: &str) -> Option<u64> {
+    let text = text.trim().replace(',', "");
+    let (number, multiplier) = match text.chars().last()? {
+        'K' | 'k' => (&text[..text.len() - 1], 1_000),
+        'M' | 'm' => (&text[..text.len() - 1], 1_000_000),
+        'B' | 'b' => (&text[..text.len() - 1], 1_000_000_000),
+        _ => (text.as_str(), 1),
+    };
+    let value = number.parse::<f64>().ok()?;
+    (!value.is_sign_negative()).then(|| (value * multiplier as f64).round() as u64)
+}
+
 /// Parse a duration badge such as `3:20` or `1:02:03` into seconds.
 fn badge_seconds(text: &str) -> Option<u64> {
     let parts: Vec<u64> = text
@@ -335,18 +349,28 @@ pub fn playlist_videos(data: &Value, channel: &str) -> Vec<Video> {
             if seconds.is_some_and(|value| value <= 180) {
                 return None;
             }
-            let published_at = metadata
+            let stats = metadata
                 .get("metadata")
                 .and_then(|value| value.get("contentMetadataViewModel"))
                 .and_then(|value| value.get("metadataRows"))
                 .and_then(Value::as_array)
                 .and_then(|rows| rows.get(1))
                 .and_then(|row| row.get("metadataParts"))
-                .and_then(Value::as_array)
+                .and_then(Value::as_array);
+            let views_text = stats
+                .and_then(|parts| parts.first())
+                .and_then(|part| part.get("text"))
+                .and_then(|text| text.get("content"))
+                .and_then(Value::as_str);
+            let view_count = views_text.and_then(parse_views);
+            // YouTube labels streams "Streamed 2d ago"; the renderer only
+            // needs the relative date.
+            let published_at = stats
                 .and_then(|parts| parts.last())
                 .and_then(|part| part.get("text"))
                 .and_then(|text| text.get("content"))
                 .and_then(Value::as_str)
+                .map(|text| text.strip_prefix("Streamed ").unwrap_or(text))
                 .filter(|text| !text.is_empty())
                 .map(str::to_owned);
             // The lockup already carries the uploader avatar, so the renderer
@@ -358,6 +382,7 @@ pub fn playlist_videos(data: &Value, channel: &str) -> Vec<Video> {
                 channel: channel.to_owned(),
                 published_at,
                 channel_thumbnail,
+                view_count,
             })
         })
         .collect()
@@ -510,6 +535,15 @@ mod tests {
     }
 
     #[test]
+    fn parses_compact_view_counts() {
+        assert_eq!(parse_views("254"), Some(254));
+        assert_eq!(parse_views("3.1K"), Some(3100));
+        assert_eq!(parse_views("2.6M"), Some(2_600_000));
+        assert_eq!(parse_views("1,200"), Some(1200));
+        assert_eq!(parse_views("views"), None);
+    }
+
+    #[test]
     fn title_filters_handle_punctuation_and_case() {
         assert!(live_by_title("A lesson (LIVE)"));
         assert!(live_by_title("라이브 방송"));
@@ -559,6 +593,7 @@ mod tests {
         assert_eq!(videos[0].id, "dQw4w9WgXcQ");
         assert_eq!(videos[0].channel, "Channel");
         assert_eq!(videos[0].published_at.as_deref(), Some("5d ago"));
+        assert_eq!(videos[0].view_count, Some(9300));
         assert_eq!(
             videos[0].channel_thumbnail.as_deref(),
             Some("https://yt3.ggpht.com/channel-avatar")
