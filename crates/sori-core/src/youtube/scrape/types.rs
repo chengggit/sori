@@ -16,6 +16,8 @@ pub struct Video {
     pub channel_thumbnail: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub view_count: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration_seconds: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]

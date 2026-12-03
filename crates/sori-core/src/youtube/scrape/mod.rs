@@ -245,6 +245,7 @@ mod tests {
                 published_at: None,
                 channel_thumbnail: None,
                 view_count: None,
+                duration_seconds: None,
             }],
             next_page: "next".into(),
         };
