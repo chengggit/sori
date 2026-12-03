@@ -35,7 +35,7 @@
   >
     <Sheet.Header class="border-b border-border p-5 shrink-0">
       <Sheet.Title class="text-lg">Settings</Sheet.Title><Sheet.Description class="sr-only">
-        Appearance, reading, dictionaries and connections.
+        Appearance, reading and dictionaries.
       </Sheet.Description>
     </Sheet.Header>
     {#if contentMounted}<SettingsContent {initialCategory} onBusy={(value) => (busy = value)} />{/if}

@@ -228,10 +228,7 @@ module.exports = function registerIpc(handle, native) {
     if (!native) return { ok: false, data: null, error: "Native core is unavailable." };
     try {
       const reply = JSON.parse(await native.invoke(command, JSON.stringify(payload ?? {})));
-      if (
-        reply.ok &&
-        /^(dictionary:(saveKey|removeKey|select)|youtube:(saveKey|removeKey))$/.test(command)
-      ) {
+      if (reply.ok && /^(dictionary:(saveKey|removeKey|select))$/.test(command)) {
         setTimeout(() => {
           try {
             event.sender.send("core:event", { name: "settings-changed" });

@@ -3,9 +3,8 @@
   import { onMount, untrack } from "svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
-  import { ArrowRight, Film, Link, RefreshCw, Search, Settings, Users } from "@lucide/svelte";
+  import { ArrowRight, Film, Link, RefreshCw, Search, Users } from "@lucide/svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
-  import OpenSettingsButton from "$lib/settings/OpenSettingsButton.svelte";
   import { Button } from "$lib/components/ui/button";
   import DiscoveryResults from "$lib/home/DiscoveryResults.svelte";
   import SubscriptionsDialog from "$lib/youtube/SubscriptionsDialog.svelte";
@@ -153,22 +152,19 @@
       </Button>
     </div>
   </div>
-  {#if discovery.error && !discovery.videos.length}<p
-      role="alert"
-      class="mb-4 text-sm text-destructive"
-    >
-      {discovery.error}
-    </p>{/if}
-  {#if discovery.notice && !discovery.loading && !discovery.error}
-    {#if !discovery.hasKey}
-      <EmptyState
-        title="Discover videos"
-        description="Add a YouTube API key in Settings to discover videos. You can still paste a video link above."
+  {#if discovery.error && !discovery.videos.length}<div class="mb-4 flex flex-wrap items-center gap-3">
+      <p role="alert" class="text-sm text-destructive">{discovery.error}</p>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={discovery.loading || discovery.loadingMore}
+        onclick={() => discovery.refresh()}
       >
-        {#snippet icon()}<Settings size={32} aria-hidden="true" />{/snippet}
-        <OpenSettingsButton />
-      </EmptyState>
-    {:else if !discovery.query && !discovery.channels.length}
+        Retry
+      </Button>
+    </div>{/if}
+  {#if discovery.notice && !discovery.loading && !discovery.error}
+    {#if !discovery.query && !discovery.channels.length}
       <EmptyState
         title="No subscriptions yet"
         description="Subscribe to YouTube channels to see their videos here."

@@ -1,4 +1,3 @@
-import { SettingsModel } from "$lib/settings/state.svelte";
 import { Subscriptions } from "$lib/youtube/subscriptions.svelte";
 import type { Discovery } from "$lib/home/discovery.svelte";
 import { platform } from "../../platform";
@@ -17,9 +16,7 @@ export function finishWelcome() {
 
 export class WelcomeModel {
   step = $state(1);
-  settings = new SettingsModel();
   subscriptions: Subscriptions;
-  connecting = $state(false);
   documentOpen = $state(false);
   title = $state("");
   text = $state("");
@@ -61,33 +58,14 @@ export class WelcomeModel {
     }
   }
   private active = true;
-  constructor(private discovery: Discovery) {
+  constructor(discovery: Discovery) {
     this.subscriptions = new Subscriptions(discovery);
-    void this.settings.loadYoutube();
   }
   get busy() {
-    return (
-      this.importing ||
-      this.connecting ||
-      this.settings.youtube.busy ||
-      this.subscriptions.changingSubscriptions
-    );
-  }
-  async connect() {
-    if (this.busy || !this.settings.youtube.ready) return;
-    this.connecting = true;
-    try {
-      await this.settings.commitYoutube();
-      if (!this.active || this.settings.youtube.error || !this.settings.hasYoutubeKey) return;
-      await this.discovery.refreshConfiguration();
-      return this.active && this.discovery.hasKey;
-    } finally {
-      this.connecting = false;
-    }
+    return this.importing || this.subscriptions.changingSubscriptions;
   }
   dispose() {
     this.active = false;
-    this.settings.dispose();
     this.subscriptions.dispose();
   }
 }

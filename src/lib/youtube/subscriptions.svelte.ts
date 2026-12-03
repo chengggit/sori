@@ -62,7 +62,6 @@ export class Subscriptions {
   profileError = $state("");
   private profilePending = new Set<string>();
   async loadChannelProfiles(channels: Subscription[]) {
-    if (!this.discovery.hasKey) return;
     const missing: string[] = [];
     for (const channel of channels) {
       if (profileCache.has(channel.channelId))
@@ -96,7 +95,7 @@ export class Subscriptions {
     await this.discovery.refreshConfiguration();
   }
   async addChannel(input = this.channelInput) {
-    if (this.changingSubscriptions || !this.discovery.hasKey || !input.trim()) return;
+    if (this.changingSubscriptions || !input.trim()) return;
     this.changingSubscriptions = true;
     this.subscriptionError = "";
     const reply = await addSubscription(input.trim());

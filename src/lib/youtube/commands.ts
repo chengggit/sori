@@ -16,10 +16,10 @@ export type YouTubeSearchPage = {
 export type Subscription = {
   channelId: string;
   title: string;
+  // Populated by channel resolution and stored for a future history view;
+  // the RSS feed in 0.2.0 uses channelId, not this playlist.
   uploadsPlaylistId: string;
 };
-
-export type YouTubeSettings = { hasKey: boolean; saved: boolean; key: string | null };
 
 export function fetchMetadata(id: string) {
   return platform.invoke<{ title: string; channel: string }>("youtube:metadata", { id });
@@ -107,18 +107,6 @@ export function fetchTranscript(id: string, language = "ko", generated?: boolean
 
 export function readTranscript(id: string) {
   return platform.invoke<unknown>("youtube:transcript", { id });
-}
-
-export function youtubeSettings() {
-  return platform.invoke<YouTubeSettings>("youtube:settings");
-}
-
-export function saveYouTubeKey(key: string) {
-  return platform.invoke<null>("youtube:saveKey", { key });
-}
-
-export function removeYouTubeKey() {
-  return platform.invoke<null>("youtube:removeKey");
 }
 
 export function channelProfiles(ids: string[]) {

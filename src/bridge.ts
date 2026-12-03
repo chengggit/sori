@@ -54,10 +54,7 @@ export type Command =
   | "youtube:captionTracks"
   | "youtube:fetchTranscript"
   | "youtube:transcript"
-  | "youtube:cacheTranscript"
-  | "youtube:settings"
-  | "youtube:saveKey"
-  | "youtube:removeKey";
+  | "youtube:cacheTranscript";
 
 export interface DesktopBridge {
   invoke<T>(channel: Command, ...args: unknown[]): Promise<T>;

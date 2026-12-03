@@ -1,17 +1,15 @@
 <script lang="ts">
   import { onDestroy, untrack, tick } from "svelte";
-  import { FileText, Film, ArrowRight, ExternalLink } from "@lucide/svelte";
+  import { FileText, Film, ArrowRight } from "@lucide/svelte";
   import * as Sheet from "$lib/components/ui/sheet";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import SubscriptionsContent from "$lib/youtube/SubscriptionsContent.svelte";
   import type { Discovery } from "$lib/home/discovery.svelte";
-  import { platform } from "../../platform";
   import { finishWelcome, welcome, WelcomeModel } from "./state.svelte";
 
   let { discovery, onClosed }: { discovery: Discovery; onClosed: () => void } = $props();
   const model = new WelcomeModel(untrack(() => discovery));
-  let externalError = $state("");
   let viewport: HTMLDivElement | null = $state(null);
   let content: HTMLDivElement | null = $state(null);
   let moving = $state(false);
@@ -86,17 +84,9 @@
       }
     }
   }
-  async function connect() {
-    if (moving) return;
-    if (await model.connect()) await changeStep(3);
-  }
   function finish() {
     finishWelcome();
-    if (model.step === 3) void discovery.refresh();
-  }
-  async function openGuide(url: string) {
-    const reply = await platform.invoke("shell:openExternal", { url });
-    externalError = reply.ok ? "" : reply.error;
+    if (model.step === 2) void discovery.refresh();
   }
 </script>
 
@@ -125,25 +115,15 @@
       <div bind:this={content} inert={moving} data-testid="welcome-step">
         <Sheet.Header class="p-6 pb-4">
           <p class="mb-2 text-xs text-muted-foreground">
-            Step {model.step} of 3 · {model.step === 1
-              ? "Your content"
-              : model.step === 2
-                ? "YouTube · Optional"
-                : "Subscriptions · Optional"}
+            Step {model.step} of 2 · {model.step === 1 ? "Your content" : "Subscriptions · Optional"}
           </p>
           <Sheet.Title class="text-2xl">
-            {model.step === 1
-              ? "Welcome to Sori"
-              : model.step === 2
-                ? "Connect YouTube"
-                : "Build your video feed"}
+            {model.step === 1 ? "Welcome to Sori" : "Build your video feed"}
           </Sheet.Title>
           <Sheet.Description>
             {model.step === 1
               ? "Learn Korean with your own documents and videos. Reading, playback and saved vocabulary work offline."
-              : model.step === 2
-                ? "An API key enables video search and channel discovery. You can open YouTube links without one."
-                : "Add a channel link or @handle to see its videos on Home. You can add more channels later."}
+              : "Add a channel link or @handle to see its videos on Home. You can add more channels later."}
           </Sheet.Description>
         </Sheet.Header>
         {#if model.step === 1 && model.documentOpen}
@@ -215,68 +195,6 @@
           {#if model.importMessage}<p role="status" class="px-6 pb-4 text-sm text-muted-foreground">
               {model.importMessage}
             </p>{/if}
-        {:else if model.step === 2}
-          <div class="space-y-4 px-6 pb-4">
-            <ol class="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
-              <li>Create or select a project in Google Cloud Console.</li>
-              <li>
-                In the API Library, enable <strong class="font-medium text-foreground">
-                  YouTube Data API v3
-                </strong>.
-              </li>
-              <li>
-                Open Credentials → Create credentials → API key. Restrict it to YouTube Data API v3,
-                then copy it here.
-              </li>
-            </ol>
-            <div class="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onclick={() =>
-                  openGuide("https://console.cloud.google.com/apis/library/youtube.googleapis.com")}
-              >
-                <ExternalLink size={14} />Google Cloud Console
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onclick={() => openGuide("https://developers.google.com/youtube/data/getting-started")}
-              >
-                Setup guide
-              </Button>
-            </div>
-            {#if externalError}<p role="alert" class="text-sm text-destructive">{externalError}</p>{/if}
-            <label class="grid gap-2 text-sm font-medium">
-              YouTube API key
-              <Input
-                type="password"
-                autocomplete="off"
-                spellcheck={false}
-                bind:value={model.settings.youtubeKey}
-                disabled={!model.settings.youtube.ready || model.busy}
-                placeholder={model.settings.hasYoutubeKey
-                  ? "An API key is already configured"
-                  : "Paste your YouTube Data API key"}
-              />
-            </label>
-            {#if model.settings.youtube.loading}<p role="status" class="text-sm text-muted-foreground">
-                Loading YouTube settings…
-              </p>{/if}
-            {#if model.settings.youtube.error}<p role="alert" class="text-sm text-destructive">
-                {model.settings.youtube.error}
-              </p>{/if}
-            {#if !model.settings.youtube.ready && !model.settings.youtube.loading}<Button
-                variant="outline"
-                size="sm"
-                onclick={() => model.settings.loadYoutube()}
-              >
-                Retry settings
-              </Button>{/if}
-            {#if discovery.configurationError}<p role="alert" class="text-sm text-destructive">
-                {discovery.configurationError}
-              </p>{/if}
-          </div>
         {:else}
           <SubscriptionsContent model={model.subscriptions} />
         {/if}
@@ -301,20 +219,7 @@
           >
             Next<ArrowRight size={15} />
           </Button>
-        {:else if model.step === 2}<Button
-            disabled={moving ||
-              model.busy ||
-              !model.settings.youtube.ready ||
-              (!model.settings.youtubeKey.trim() && !model.settings.hasYoutubeKey)}
-            onclick={connect}
-          >
-            {model.busy
-              ? "Saving…"
-              : model.settings.hasYoutubeKey && !model.settings.youtubeKey.trim()
-                ? "Continue"
-                : "Save and continue"}<ArrowRight size={15} />
-          </Button>
-        {:else if model.step === 3}<Button
+        {:else}<Button
             disabled={model.busy || moving}
             onclick={() => {
               finish();
