@@ -103,7 +103,7 @@ npm run checksums  # hashes files in release/; does not build or publish
 - Caption fetching needs internet and uses unofficial YouTube endpoints; verify
   a live Korean fetch in a packaged app.
 - Keyless discovery is best-effort and uses unofficial public endpoints; verify
-  live search, continuation, channel resolution and the RSS feed with
+  live search, continuation, channel resolution and the uploads feed with
   `npm run test:youtube-live` before release. YouTube can change or rate-limit
   these responses; search has no key-based fallback.
 - macOS packaging targets arm64 only.

@@ -165,14 +165,17 @@ pub fn short_by_title(title: &str) -> bool {
     let lower = title.to_lowercase();
     lower.contains("#shorts")
         || lower.contains("쇼츠")
-        || lower.split_whitespace().any(|word| word == "shorts")
+        || lower
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| word == "shorts")
 }
 
 pub fn live_by_title(title: &str) -> bool {
     let lower = title.to_lowercase();
     lower.contains("라이브")
-        || lower.contains("#live")
-        || lower.split_whitespace().any(|word| word == "live")
+        || lower
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| word == "live" || word == "lives")
 }
 
 /// Walk search page JSON in display order, collecting video renderers.
@@ -296,9 +299,9 @@ fn badge_seconds(text: &str) -> Option<u64> {
     }
 }
 
-/// Recent video durations from a channel page. One page covers every video in
-/// the RSS feed, so the feed does not need a request per video to drop Shorts.
-pub fn durations(data: &Value) -> std::collections::HashMap<String, u64> {
+/// Long-form videos from an uploads-playlist page. Duration badges let Shorts
+/// be dropped without a request per video; RSS is kept only as a fallback.
+pub fn playlist_videos(data: &Value, channel: &str) -> Vec<Video> {
     let mut found = Vec::new();
     collect_by_key(data, "lockupViewModel", &mut found);
     found
@@ -311,29 +314,46 @@ pub fn durations(data: &Value) -> std::collections::HashMap<String, u64> {
             if !valid_video_id(id) {
                 return None;
             }
-            let image = lock.get("contentImage")?;
+            let metadata = lock.get("metadata")?.get("lockupMetadataViewModel")?;
+            let title = decode_html(metadata.get("title")?.get("content")?.as_str()?);
+            if title.is_empty() || short_by_title(&title) || live_by_title(&title) {
+                return None;
+            }
             let mut badges = Vec::new();
-            collect_by_key(image, "thumbnailBadgeViewModel", &mut badges);
+            collect_by_key(
+                lock.get("contentImage")?,
+                "thumbnailBadgeViewModel",
+                &mut badges,
+            );
             let seconds = badges
                 .iter()
                 .filter_map(|badge| badge.get("text").and_then(Value::as_str))
-                .find_map(badge_seconds)?;
-            Some((id.to_owned(), seconds))
-        })
-        .collect()
-}
-
-/// Video IDs from a channel's Shorts tab. Entries use
-/// `entityId: shorts-shelf-item-<videoId>`.
-pub fn shorts(data: &Value) -> std::collections::HashSet<String> {
-    let mut found = Vec::new();
-    collect_by_key(data, "shortsLockupViewModel", &mut found);
-    found
-        .into_iter()
-        .filter_map(|lock| {
-            let id = lock.get("entityId")?.as_str()?;
-            let id = id.strip_prefix("shorts-shelf-item-")?;
-            valid_video_id(id).then(|| id.to_owned())
+                .find_map(badge_seconds);
+            // Shorts are one minute or less; anything up to three minutes was
+            // dropped by the old feed as well.
+            if seconds.is_some_and(|value| value <= 180) {
+                return None;
+            }
+            let published_at = metadata
+                .get("metadata")
+                .and_then(|value| value.get("contentMetadataViewModel"))
+                .and_then(|value| value.get("metadataRows"))
+                .and_then(Value::as_array)
+                .and_then(|rows| rows.get(1))
+                .and_then(|row| row.get("metadataParts"))
+                .and_then(Value::as_array)
+                .and_then(|parts| parts.last())
+                .and_then(|part| part.get("text"))
+                .and_then(|text| text.get("content"))
+                .and_then(Value::as_str)
+                .filter(|text| !text.is_empty())
+                .map(str::to_owned);
+            Some(Video {
+                id: id.to_owned(),
+                title,
+                channel: channel.to_owned(),
+                published_at,
+            })
         })
         .collect()
 }
@@ -456,19 +476,6 @@ mod tests {
     }
 
     #[test]
-    fn reads_short_ids_from_a_channel_shorts_tab() {
-        let data = json!({"contents": {"items": [
-            {"shortsLockupViewModel": {"entityId": "shorts-shelf-item-dQw4w9WgXcQ"}},
-            {"shortsLockupViewModel": {"entityId": "shorts-shelf-item-abcdefghijk"}},
-            {"shortsLockupViewModel": {"entityId": "not-a-short-id"}}
-        ]}});
-        let found = shorts(&data);
-        assert!(found.contains("dQw4w9WgXcQ"));
-        assert!(found.contains("abcdefghijk"));
-        assert_eq!(found.len(), 2);
-    }
-
-    #[test]
     fn reads_player_details_from_the_video_owner() {
         let player = json!({
             "videoDetails": {"viewCount": "1234", "lengthSeconds": "213"},
@@ -498,35 +505,51 @@ mod tests {
     }
 
     #[test]
-    fn parses_channel_page_duration_badges() {
-        let page = json!({"contents": {"items": [
-            {"richItemRenderer": {"content": {"lockupViewModel": {
+    fn title_filters_handle_punctuation_and_case() {
+        assert!(live_by_title("A lesson (LIVE)"));
+        assert!(live_by_title("라이브 방송"));
+        assert!(short_by_title("Quick tip #Shorts"));
+        assert!(!live_by_title("Living in Seoul"));
+    }
+
+    #[test]
+    fn playlist_parsing_drops_shorts_and_keeps_long_form() {
+        let data = json!({"contents": {"items": [
+            {"lockupViewModel": {
                 "contentId": "dQw4w9WgXcQ",
                 "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+                "metadata": {"lockupMetadataViewModel": {
+                    "title": {"content": "A long lesson"},
+                    "metadata": {"contentMetadataViewModel": {"metadataRows": [
+                        {"metadataParts": [{"text": {"content": "Channel"}}]},
+                        {"metadataParts": [{"text": {"content": "9300"}}, {"text": {"content": "5d ago"}}]}
+                    ]}}
+                }},
                 "contentImage": {"thumbnailViewModel": {"overlays": [
                     {"thumbnailBottomOverlayViewModel": {"badges": [
-                        {"thumbnailBadgeViewModel": {"text": "3:20"}}
+                        {"thumbnailBadgeViewModel": {"text": "34:18"}}
                     ]}}
                 ]}}
-            }}}},
-            {"richItemRenderer": {"content": {"lockupViewModel": {
+            }},
+            {"lockupViewModel": {
                 "contentId": "abcdefghijk",
                 "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+                "metadata": {"lockupMetadataViewModel": {"title": {"content": "A short"}}},
                 "contentImage": {"thumbnailViewModel": {"overlays": [
                     {"thumbnailBottomOverlayViewModel": {"badges": [
-                        {"thumbnailBadgeViewModel": {"text": "1:02:03"}}
+                        {"thumbnailBadgeViewModel": {"text": "0:43"}}
                     ]}}
                 ]}}
-            }}}},
-            {"richItemRenderer": {"content": {"lockupViewModel": {
+            }},
+            {"lockupViewModel": {
                 "contentId": "badid",
-                "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST",
-                "contentImage": {"thumbnailViewModel": {"overlays": []}}
-            }}}}
+                "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST"
+            }}
         ]}});
-        let found = durations(&page);
-        assert_eq!(found.get("dQw4w9WgXcQ"), Some(&200));
-        assert_eq!(found.get("abcdefghijk"), Some(&3723));
-        assert!(!found.contains_key("badid"));
+        let videos = playlist_videos(&data, "Channel");
+        assert_eq!(videos.len(), 1);
+        assert_eq!(videos[0].id, "dQw4w9WgXcQ");
+        assert_eq!(videos[0].channel, "Channel");
+        assert_eq!(videos[0].published_at.as_deref(), Some("5d ago"));
     }
 }

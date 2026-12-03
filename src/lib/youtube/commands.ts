@@ -16,8 +16,7 @@ export type YouTubeSearchPage = {
 export type Subscription = {
   channelId: string;
   title: string;
-  // Populated by channel resolution and stored for a future history view;
-  // the RSS feed in 0.2.0 uses channelId, not this playlist.
+  // Populated by channel resolution and used by the subscriptions feed.
   uploadsPlaylistId: string;
 };
 

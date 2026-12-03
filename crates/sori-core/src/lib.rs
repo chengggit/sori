@@ -312,13 +312,19 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             youtube::search_channels(&query).map_err(|error| error.message())
         })()),
         "youtube:feed" => bridge::reply((|| {
-            let channels = youtube::subscriptions(&library()?.connection()?)?;
-            let ids: Vec<String> = channels
+            let subscriptions = youtube::subscriptions(&library()?.connection()?)?;
+            let channels: Vec<youtube::Channel> = subscriptions
                 .iter()
-                .map(|channel| channel.channel_id.clone())
+                .map(|channel| youtube::Channel {
+                    channel_id: channel.channel_id.clone(),
+                    title: channel.title.clone(),
+                    uploads_playlist_id: channel.uploads_playlist_id.clone(),
+                    handle: None,
+                    thumbnail: None,
+                })
                 .collect();
-            let videos = youtube::feed(&ids).map_err(|error| error.message())?;
-            // RSS has no pagination; the key is kept for payload compatibility.
+            let videos = youtube::feed(&channels).map_err(|error| error.message())?;
+            // One uploads-playlist page per channel; the key is kept for payload compatibility.
             Ok(json!({ "videos": videos, "nextPageTokens": {} }))
         })()),
         "youtube:addSubscription" => bridge::reply((|| {

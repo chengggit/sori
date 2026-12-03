@@ -43,8 +43,9 @@ their recent uploads in the Home feed. No API key or account is needed.
   YouTube is busy or blocks a request, the error says what happened and offers
   **Retry**; Sori never shows placeholder results. Results vary with YouTube's
   responses and can include a next page of more videos.
-- **Subscriptions use RSS.** Each channel shows about 15 recent uploads, with
-  no older history or pagination.
+- **Subscriptions use each channel's uploads playlist.** The feed shows a full
+  page of recent uploads, with Shorts and live streams removed. There is no
+  older-history pagination. Public RSS remains a fallback.
 - **Video metadata and captions** use separate public endpoints, so they can
   keep working when search is unavailable.
 
