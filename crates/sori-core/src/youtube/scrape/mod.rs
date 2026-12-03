@@ -244,6 +244,7 @@ mod tests {
                 channel: "Channel".into(),
                 published_at: None,
                 channel_thumbnail: None,
+                view_count: None,
             }],
             next_page: "next".into(),
         };

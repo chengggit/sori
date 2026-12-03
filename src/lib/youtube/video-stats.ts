@@ -5,7 +5,10 @@ export function viewLabel(count: number | null | undefined) {
 }
 export function postedLabel(date: string | null | undefined, now = Date.now()) {
   const timestamp = date ? Date.parse(date) : NaN;
-  if (!Number.isFinite(timestamp)) return "";
+  if (!Number.isFinite(timestamp)) {
+    // Uploads playlists provide a relative label instead of a timestamp.
+    return date && /(ago|just now)$/i.test(date) ? date : "";
+  }
   const seconds = Math.max(0, (now - timestamp) / 1000);
   const units = [
     [31536000, "year"],

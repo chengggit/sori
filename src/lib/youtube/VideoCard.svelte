@@ -1,13 +1,21 @@
 <script lang="ts">
   import VideoStats from "./VideoStats.svelte";
   import type { VideoDisplayDetails } from "./commands";
-  let displayDetails = $state<VideoDisplayDetails | null>(null);
   import MediaChannel from "./MediaChannel.svelte";
   import MediaTitle from "$lib/components/media/MediaTitle.svelte";
   import { Film } from "@lucide/svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import type { YouTubeVideo } from "./commands";
   let { video, from }: { video: YouTubeVideo; from?: "explore" } = $props();
+  let displayDetails = $state<VideoDisplayDetails | null>(null);
+  // Feed results already carry stats; show them without waiting for a watch page.
+  const feedDetails = $derived<VideoDisplayDetails>({
+    viewCount: video.viewCount ?? null,
+    publishedAt: video.publishedAt ?? null,
+  });
+  const stats = $derived(
+    displayDetails?.viewCount != null || displayDetails?.publishedAt ? displayDetails : feedDetails,
+  );
   let failed = $state(false);
   let artwork = $state(0);
   const thumbnails = $derived([
@@ -66,7 +74,7 @@
       </h3>
       <div class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
         <span>{video.channel.normalize("NFC")}</span>
-        <VideoStats details={displayDetails} />
+        <VideoStats details={stats} />
       </div>
     </div>
   </div>

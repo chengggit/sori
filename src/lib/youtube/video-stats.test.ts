@@ -13,4 +13,6 @@ it("formats relative publish times and omits invalid dates", () => {
   expect(postedLabel("2026-11-30T00:01:00Z", now)).toBe("Just now");
   expect(postedLabel("invalid", now)).toBe("");
   expect(postedLabel(null, now)).toBe("");
+  expect(postedLabel("47 min ago", now)).toBe("47 min ago");
+  expect(postedLabel("2d ago", now)).toBe("2d ago");
 });

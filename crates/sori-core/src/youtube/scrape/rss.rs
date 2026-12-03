@@ -42,6 +42,7 @@ pub fn parse_feed(xml: &str) -> Result<Vec<Video>, ScrapeError> {
                 channel,
                 published_at: child_text(entry, "published"),
                 channel_thumbnail: None,
+                view_count: None,
             })
         })
         .collect())
