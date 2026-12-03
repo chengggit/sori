@@ -1,9 +1,20 @@
 # Architecture
 
-Four owners: **Svelte renderer** (presentation), **Electron main** (native
-integration), **Rust core** (logic, persistence, Kiwi) and **SQLite** (local
-data). Layer rules are in [AGENTS.md](../AGENTS.md); the module map is in
-[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+Three owners: **Svelte renderer** (presentation), **Electron main** (desktop
+lifecycle and native integration) and **Rust core** (logic, persistence, Kiwi and
+services). The module map is in [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+
+## Ownership
+
+| Owner                       | Responsibility                                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Svelte renderer (`src/`)    | Presentation and interaction                                                                              |
+| Electron main (`electron/`) | Desktop lifecycle and native integration: windows, IPC, protocols, dialogs, caption fetching              |
+| Rust core (`crates/`)       | Application logic, persistence, Kiwi analysis and services for documents, media, dictionaries and YouTube |
+
+SQLite is the Rust core's persistence store, not a separate owner. napi-rs
+(`crates/sori-node/`) is the JSON command bridge between Electron main and the
+Rust core.
 
 ## Data flow
 
@@ -13,10 +24,24 @@ data). Layer rules are in [AGENTS.md](../AGENTS.md); the module map is in
 | Renderer → `platform` → Electron main                                                           | Caption fetching, KRDict view, dialogs, media/PDF protocols |
 | Trusted frames                                                                                  | YouTube IFrame player and embedded dictionary sites         |
 
+### Command path
+
+Every renderer-facing command enters through `platform.invoke` in `src/platform.ts`,
+typed by `Command` in `src/bridge.ts`.
+
+- **Native commands** have an explicit case in the `platform.invoke` switch, a
+  channel in the preload allowlist (`electron/preload/index.cjs`) and a
+  `handle(...)` registration in `electron/main/ipc.cjs`. A channel missing from
+  the allowlist fails with `Unsupported IPC channel`.
+- **Core commands** use the default branch (or an explicit forward such as
+  `analyzeText`), which calls `core:invoke`; Electron main passes them to the Rust
+  core through napi-rs. A command the Rust core does not recognize returns
+  `Unknown command: <name>` in the `{ ok, data, error }` envelope.
+
 ## Invariants
 
 - **Envelope** — every fallible operation returns `{ ok, data, error }`; absent lookups may return null data.
-- **UI seam** — the renderer never imports Electron or Node; desktop calls go through `src/platform.ts`.
+- **UI seam** — the renderer never imports Electron or Node; desktop calls go through `src/platform.ts` (see [Command path](#command-path)).
 - **Async boundary** — core commands run with `spawn_blocking`; callers discard superseded results.
 - **Authoritative data** — imported files and SQLite win; tests use temporary libraries only.
 - **Media lifecycle** — exposed URLs belong to the invoking window/Watch session. Leaving Watch revokes them; closure or crash revokes all. Open streams finish; new requests return 404.
