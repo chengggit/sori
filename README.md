@@ -34,11 +34,11 @@ Sori is local-first. Your library, vocabulary, progress and settings stay on you
 device. There is no account, no analytics and no data collection by the project.
 
 Optional online features contact third parties from your device when you use
-them: dictionary lookups (Wiktionary, KRDict), embedded dictionary websites,
-YouTube playback and captions, and YouTube search/discovery when you supply your
-own API key. These requests send only what the feature needs — words, video IDs,
-search queries and your key where applicable — directly to those providers. Sori
-does not upload your library or saved words. Keys you enter are stored locally.
+them: dictionary lookups (Wiktionary, KRDict), embedded dictionary websites, and
+YouTube playback, captions and discovery. YouTube features need no API key or
+account: search queries, video and channel IDs go from your device directly to
+YouTube. These requests send only what the feature needs. Sori does not upload
+your library or saved words. The optional KRDict key you enter is stored locally.
 Third-party services have their own terms and privacy policies, and Sori is not
 affiliated with them.
 

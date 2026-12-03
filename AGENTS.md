@@ -7,9 +7,10 @@ Reading, local playback, analysis, vocabulary and progress work offline without
 AI, an account or a remote server.
 
 Optional online features include dictionary lookups, embedded dictionary websites,
-YouTube playback, search, subscriptions and captions. YouTube search/discovery
-uses a configured API key; caption listing and fetching run in Electron main via
-`youtube-transcript-plus`, with validation and cache in Rust.
+YouTube playback, search, subscriptions and captions. YouTube search/discovery is
+keyless and best-effort, owned by the Rust scraper; caption listing and fetching
+run in Electron main via `youtube-transcript-plus`, with validation and cache in
+Rust.
 SQLite stores library records, vocabulary, progress, transcripts and service
 settings. Managed PDFs and thumbnails live in the library directory; imported
 videos stay at their source paths. See `DEVELOPING.md` for platform data paths.

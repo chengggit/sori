@@ -91,9 +91,20 @@ fallback; IPC and resource origins stay restricted.
 | Thumbnails     | `sori-thumbnail://video/<id>.jpg` serves managed JPEGs only; Rust prepares missing metadata through `video:thumbnail`.                                             |
 | Subtitles      | FFprobe inspects tracks; FFmpeg extracts text subtitles. SRT/VTT attachments keep their original text through Rust, including a native TXT picker for transcripts. |
 | Watch session  | Owns source, track generations, captions and attached text. Superseded or disposed jobs cannot apply results.                                                      |
-| YouTube        | IFrame player; Data API calls run in Rust; caption listing/fetching runs in Electron main. Online features are never required for core workflows.                  |
+| YouTube        | IFrame player; keyless scraper in Rust owns search, channel and RSS discovery; caption listing/fetching runs in Electron main. Online features are never required for core workflows. |
 
 Playback and reading checkpoints are debounced and flushed on leave.
+
+The scraper is a self-contained folder at
+`crates/sori-core/src/youtube/scrape/`. Its facade is the only entry point;
+inside it, plain functions own HTTP, page/player/RSS parsing, channel
+resolution, a short-lived cache and a per-process cooldown. It takes plain
+inputs and returns plain structs or `ScrapeError`; the command layer adapts them
+into `{ ok, data, error }` replies and SQLite writes. HTTP failures are
+classified (rate limit, consent/block, temporary, malformed, network), pushback
+is degraded rather than evaded, and a 200 response is not success until the
+expected JSON is present. Search is optional and best-effort; RSS feeds and
+oEmbed metadata use separate endpoints and keep working when search is blocked.
 
 ## Build and packaging
 
