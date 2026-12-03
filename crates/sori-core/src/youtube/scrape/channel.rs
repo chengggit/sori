@@ -120,12 +120,14 @@ pub fn parse_channel(data: &Value) -> Result<Channel, ScrapeError> {
         })
         .filter(|value| value.starts_with('@'));
     // Stored for a future channel-history view; the RSS feed does not use it.
-    // Some channel pages omit it, which is not a failure for subscriptions.
+    // Channel pages sometimes omit relatedPlaylists; YouTube's uploads
+    // playlist is the channel id with UC replaced by UU.
     let uploads_playlist_id = first_value(data, "relatedPlaylists")
         .and_then(|value| value.get("uploads"))
         .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
+        .filter(|id| !id.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("UU{}", &channel_id[2..]));
     let thumbnail = first_value(data, "avatar")
         .and_then(avatar_url)
         .or_else(|| metadata.get("thumbnail").and_then(avatar_url));
@@ -225,6 +227,16 @@ mod tests {
             channel.thumbnail.as_deref(),
             Some("https://yt3.ggpht.com/avatar")
         );
+    }
+
+    #[test]
+    fn derives_uploads_playlist_when_the_page_omits_it() {
+        let data = json!({"metadata": {"channelMetadataRenderer": {
+            "externalId": "UCaaaaaaaaaaaaaaaaaaaaaa",
+            "title": "Channel"
+        }}});
+        let channel = parse_channel(&data).unwrap();
+        assert_eq!(channel.uploads_playlist_id, "UUaaaaaaaaaaaaaaaaaaaaaa");
     }
 
     #[test]

@@ -10,7 +10,7 @@ use std::io::Read;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-const MAX_BYTES: u64 = 2 * 1024 * 1024;
+const MAX_BYTES: u64 = 8 * 1024 * 1024;
 const COOLDOWN: Duration = Duration::from_secs(120);
 const CACHE_LIMIT: usize = 200;
 
@@ -65,9 +65,8 @@ fn guard_cooldown() -> Result<(), ScrapeError> {
     Ok(())
 }
 
-fn start_cooldown(duration: Duration) {
+fn start_cooldown(until: Instant) {
     let mut guard = cooldown().lock().unwrap_or_else(|e| e.into_inner());
-    let until = Instant::now() + duration;
     if guard.is_none_or(|current| current < until) {
         *guard = Some(until);
     }
@@ -92,6 +91,43 @@ fn is_pushback(body: &str) -> bool {
     .any(|marker| lower.contains(marker))
 }
 
+/// Pure classification of a bounded HTTP response, so recorded failure bodies
+/// can be tested without a network client.
+pub fn classify(status: u16, retry_after: Option<u64>, body: &[u8]) -> Result<(), ScrapeError> {
+    if status == 429 || status == 503 {
+        return Err(ScrapeError::RateLimited {
+            retry_after_secs: retry_after,
+        });
+    }
+    if matches!(status, 401 | 402 | 403 | 451) {
+        return Err(ScrapeError::Blocked);
+    }
+    if !(200..300).contains(&status) {
+        return Err(ScrapeError::Temporary(format!(
+            "YouTube returned HTTP {status}. Try again."
+        )));
+    }
+    if is_pushback(&String::from_utf8_lossy(body)) {
+        return Err(ScrapeError::Consent);
+    }
+    Ok(())
+}
+
+/// Backoff deadline for an error; `now` is passed in so tests use a fixed clock.
+fn cooldown_until(now: Instant, error: &ScrapeError) -> Instant {
+    let duration = match error {
+        ScrapeError::RateLimited {
+            retry_after_secs: Some(secs),
+        } => Duration::from_secs((*secs).min(600)),
+        ScrapeError::RateLimited {
+            retry_after_secs: None,
+        } => Duration::from_secs(30),
+        ScrapeError::Consent | ScrapeError::Blocked => COOLDOWN,
+        _ => Duration::ZERO,
+    };
+    now + duration
+}
+
 fn read_response(response: Response) -> Result<Vec<u8>, ScrapeError> {
     let status = response.status().as_u16();
     let retry_after = response
@@ -107,27 +143,9 @@ fn read_response(response: Response) -> Result<Vec<u8>, ScrapeError> {
     if body.len() as u64 > MAX_BYTES {
         return Err(ScrapeError::Malformed);
     }
-
-    if status == 429 || status == 503 {
-        let pause = Duration::from_secs(retry_after.unwrap_or(30).min(600));
-        start_cooldown(pause);
-        return Err(ScrapeError::RateLimited {
-            retry_after_secs: retry_after,
-        });
-    }
-    if matches!(status, 401 | 402 | 403 | 451) {
-        start_cooldown(COOLDOWN);
-        return Err(ScrapeError::Blocked);
-    }
-    if !(200..300).contains(&status) {
-        return Err(ScrapeError::Temporary(format!(
-            "YouTube returned HTTP {status}. Try again."
-        )));
-    }
-    let text = String::from_utf8_lossy(&body);
-    if is_pushback(&text) {
-        start_cooldown(COOLDOWN);
-        return Err(ScrapeError::Consent);
+    if let Err(error) = classify(status, retry_after, &body) {
+        start_cooldown(cooldown_until(Instant::now(), &error));
+        return Err(error);
     }
     Ok(body)
 }
@@ -212,6 +230,45 @@ mod tests {
         assert!(is_pushback("<html>Before you continue to YouTube</html>"));
         assert!(is_pushback("<title>unusual traffic</title>"));
         assert!(!is_pushback("<html>{\"ytInitialData\":{}}</html>"));
+    }
+
+    #[test]
+    fn classifies_recorded_failure_responses() {
+        let consent = b"<html><body>Before you continue to YouTube</body></html>";
+        assert_eq!(classify(200, None, consent), Err(ScrapeError::Consent));
+        assert_eq!(
+            classify(429, Some(12), b"rate limited"),
+            Err(ScrapeError::RateLimited {
+                retry_after_secs: Some(12)
+            })
+        );
+        assert_eq!(classify(403, None, b"blocked"), Err(ScrapeError::Blocked));
+        assert!(matches!(
+            classify(500, None, b"oops"),
+            Err(ScrapeError::Temporary(_))
+        ));
+        assert!(classify(200, None, b"<html>ok</html>").is_ok());
+    }
+
+    #[test]
+    fn backoff_uses_retry_after_and_a_fixed_clock() {
+        let now = Instant::now();
+        let limited = ScrapeError::RateLimited {
+            retry_after_secs: Some(17),
+        };
+        assert_eq!(cooldown_until(now, &limited), now + Duration::from_secs(17));
+        assert_eq!(
+            cooldown_until(now, &ScrapeError::Consent),
+            now + Duration::from_secs(120)
+        );
+        assert_eq!(cooldown_until(now, &ScrapeError::Malformed), now);
+    }
+
+    #[test]
+    fn network_failures_have_a_retryable_message() {
+        assert!(ScrapeError::Network
+            .message()
+            .contains("Check your connection"));
     }
 
     #[test]

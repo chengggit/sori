@@ -27,6 +27,7 @@
     "format": "prettier --write \"src/**/*.{ts,svelte,css}\" \"*.{json,js,ts,md}\" \"electron/**/*.cjs\" \"tests/{electron,smoke}/**/*.cjs\" \"scripts/**/*.mjs\" \"tests/scripts/**/*.mjs\" \"*.md\"",
     "format:check": "prettier --check \"src/**/*.{ts,svelte,css}\" \"*.{json,js,ts,md}\" \"electron/**/*.cjs\" \"tests/{electron,smoke}/**/*.cjs\" \"scripts/**/*.mjs\" \"tests/scripts/**/*.mjs\" \"*.md\"",
     "test:http-bridge": "node scripts/smoke-http-bridge.mjs",
+    "test:youtube-live": "node scripts/smoke-youtube-live.mjs",
     "setup:kiwi": "node scripts/setup-kiwi.mjs",
     "test:setup": "node --test tests/scripts/*.test.mjs",
     "test:thumbnail": "node scripts/smoke-thumbnail.mjs",

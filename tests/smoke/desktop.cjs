@@ -144,61 +144,28 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         await waitFor(
           `document.querySelector('[data-testid=dictionary-settings] [role=combobox]').textContent.includes('Wiktionary')`,
         );
-        await click("Connections");
-        await waitFor(`!document.querySelector('[aria-label="YouTube API key"]').disabled`);
-        await fill("YouTube API key", "AIzaSettingsSmoke123456");
-        await js(`document.activeElement.blur()`);
-        await waitFor(
-          `[...document.querySelectorAll('[data-testid=youtube-settings] p')].some(node => node.textContent === 'YouTube API key saved.')`,
-        );
-        await waitFor(
-          `document.querySelector('[aria-label="YouTube API key"]').value === 'AIzaSettingsSmoke123456'`,
-        );
-        const youtube = await js(`window.sori.invoke('core:invoke', 'youtube:settings', {})`);
-        await fill("YouTube API key", "");
-        await js(`document.activeElement.blur()`);
-        await waitFor(
-          `[...document.querySelectorAll('[data-testid=youtube-settings] p')].some(node => node.textContent === 'Saved YouTube key removed.')`,
-        );
-        const cleared = await js(`window.sori.invoke('core:invoke', 'youtube:settings', {})`);
         const state = await js(
-          `({ dark: document.documentElement.classList.contains('dark'), sections: ['appearance-settings', 'dictionary-settings', 'youtube-settings', 'embed-settings'].filter(id => document.querySelector('[data-testid=' + id + ']')).length })`,
+          `({ dark: document.documentElement.classList.contains('dark'), sections: ['appearance-settings', 'dictionary-settings', 'embed-settings'].filter(id => document.querySelector('[data-testid=' + id + ']')).length, connections: [...document.querySelectorAll('[aria-label="Settings categories"] button')].some(node => node.textContent.includes('Connections')) })`,
         );
         clearTimeout(watchdog);
         finishSmoke(
           stayed &&
             state.dark &&
-            state.sections === 4 &&
+            state.sections === 3 &&
+            !state.connections &&
             dictionary.data.provider === "krdict" &&
-            dictionary.data.hasKey &&
-            youtube.data.saved &&
-            !cleared.data.saved
+            dictionary.data.hasKey
             ? 0
             : 1,
           `Settings: ${JSON.stringify({
             stayed,
             ...state,
             dictionary: { provider: dictionary.data.provider, hasKey: dictionary.data.hasKey },
-            youtube: { saved: youtube.data.saved },
-            cleared: { saved: cleared.data.saved },
           })}`,
         );
         return;
       }
       if (smokeHash === "youtube") {
-        const settings = await window.webContents.executeJavaScript(`(async () => {
-        const before = await window.sori.invoke('core:invoke', 'youtube:settings', {});
-        const saved = await window.sori.invoke('core:invoke', 'youtube:saveKey', { key: 'AIzaTestKey123456' });
-        const after = await window.sori.invoke('core:invoke', 'youtube:settings', {});
-        await window.sori.invoke('core:invoke', 'youtube:removeKey', {});
-        const cleared = await window.sori.invoke('core:invoke', 'youtube:settings', {});
-        return {
-          before: before.data.saved,
-          saved: saved.ok,
-          after: after.data.saved,
-          cleared: cleared.data.saved,
-        };
-      })()`);
         await window.webContents.executeJavaScript(`location.hash = '#/explore'`);
         for (let attempt = 0; attempt < 20; attempt++) {
           const ready = await window.webContents.executeJavaScript(
@@ -232,16 +199,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
           'document.querySelector("iframe[data-testid=youtube-player]")?.src ?? ""',
         );
         clearTimeout(watchdog);
-        finishSmoke(
-          !settings.before &&
-            settings.saved &&
-            settings.after &&
-            !settings.cleared &&
-            src.includes("dQw4w9WgXcQ")
-            ? 0
-            : 1,
-          `YouTube: ${JSON.stringify({ settings, src })}`,
-        );
+        finishSmoke(src.includes("dQw4w9WgXcQ") ? 0 : 1, `YouTube: ${JSON.stringify({ src })}`);
         return;
       }
       if (smokeHash === "dictionary") {
