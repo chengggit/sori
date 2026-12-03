@@ -124,6 +124,16 @@ pub fn resolve_channel(input: &str) -> Result<Channel, ScrapeError> {
     channel::resolve(input)
 }
 
+/// Drop Shorts, live broadcasts, and uploads of three minutes or less.
+/// Unknown durations stay visible rather than being hidden by a failed page.
+fn keep_upload(video: &Video, durations: &std::collections::HashMap<String, u64>) -> bool {
+    !parse::short_by_title(&video.title)
+        && !parse::live_by_title(&video.title)
+        && durations
+            .get(&video.id)
+            .is_none_or(|seconds| *seconds > 180)
+}
+
 /// Recent uploads for each subscribed channel, from public RSS feeds.
 /// A failed channel is skipped; if all feeds fail, the first error is returned.
 pub fn feed(channel_ids: &[String]) -> Result<Vec<Video>, ScrapeError> {
@@ -133,6 +143,7 @@ pub fn feed(channel_ids: &[String]) -> Result<Vec<Video>, ScrapeError> {
     let mut videos = Vec::new();
     let mut seen = HashSet::new();
     let mut first_error = None;
+    let mut durations = std::collections::HashMap::new();
     for id in channel_ids {
         match rss::fetch(id) {
             Ok(items) => {
@@ -140,6 +151,11 @@ pub fn feed(channel_ids: &[String]) -> Result<Vec<Video>, ScrapeError> {
                     if seen.insert(video.id.clone()) {
                         videos.push(video);
                     }
+                }
+                // Duration badges come from the same channel page used for
+                // avatars; one request covers the whole RSS batch.
+                if let Ok(page) = channel::page_for_id(id) {
+                    durations.extend(parse::durations(&page));
                 }
             }
             Err(error) => {
@@ -149,7 +165,7 @@ pub fn feed(channel_ids: &[String]) -> Result<Vec<Video>, ScrapeError> {
     }
     let videos: Vec<Video> = videos
         .into_iter()
-        .filter(|video| !parse::short_by_title(&video.title) && !parse::live_by_title(&video.title))
+        .filter(|video| keep_upload(video, &durations))
         .collect();
     if videos.is_empty() {
         if let Some(error) = first_error {
@@ -174,8 +190,10 @@ pub fn video_details(ids: &[String]) -> Result<Details, ScrapeError> {
             Err(_) => continue, // optional metadata never fails a card render
         };
         let html = String::from_utf8_lossy(&body);
-        let data = parse::player_response(&html).or_else(|| parse::initial_data(&html));
-        if let Some(details) = data.as_ref().and_then(parse::player_details) {
+        let player = parse::player_response(&html);
+        let page = parse::initial_data(&html);
+        let data = player.as_ref().or(page.as_ref());
+        if let Some(details) = data.and_then(|data| parse::player_details(data, page.as_ref())) {
             result.insert(id.clone(), details);
         }
     }
@@ -201,6 +219,40 @@ pub fn channel_profiles(ids: &[String]) -> Result<Profiles, ScrapeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn feed_drops_shorts_and_keeps_unknown_durations() {
+        let durations = std::collections::HashMap::from([
+            ("abcdefghijk".to_owned(), 200),
+            ("short00000".to_owned(), 45),
+        ]);
+        let video = |id: &str, title: &str| Video {
+            id: id.to_owned(),
+            title: title.to_owned(),
+            channel: "Channel".into(),
+            published_at: None,
+        };
+        assert!(keep_upload(
+            &video("abcdefghijk", "A long lesson"),
+            &durations
+        ));
+        assert!(!keep_upload(
+            &video("short00000", "A short lesson"),
+            &durations
+        ));
+        assert!(!keep_upload(
+            &video("abcdefghijk", "Quick tip #shorts"),
+            &durations
+        ));
+        assert!(!keep_upload(
+            &video("abcdefghijk", "라이브 방송"),
+            &durations
+        ));
+        assert!(keep_upload(
+            &video("unknown000", "Unknown length"),
+            &durations
+        ));
+    }
 
     #[test]
     fn channel_search_uses_youtube_channel_filter() {
@@ -245,4 +297,3 @@ mod tests {
         assert!(value["dQw4w9WgXcQ"].get("publishedAt").is_some());
     }
 }
-
