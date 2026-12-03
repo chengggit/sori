@@ -249,9 +249,11 @@ fn trusted_image(url: &str) -> Option<String> {
         .unwrap_or_else(|| url.to_owned());
     let parsed = Url::parse(&url).ok()?;
     (parsed.scheme() == "https"
+        // Avatar hosts only. i.ytimg.com serves video thumbnails and must never
+        // be mistaken for a channel icon.
         && matches!(
             parsed.host_str(),
-            Some("yt3.ggpht.com" | "yt3.googleusercontent.com" | "i.ytimg.com")
+            Some("yt3.ggpht.com" | "yt3.googleusercontent.com")
         ))
     .then_some(url)
 }
@@ -278,22 +280,67 @@ pub fn avatar_url(value: &Value) -> Option<String> {
     }
 }
 
-/// Optional display metadata from a watch page's player response.
-pub fn player_details(data: &Value) -> Option<VideoDetails> {
-    let player = data.get("videoDetails")?;
-    let microformat = data
+/// Parse a duration badge such as `3:20` or `1:02:03` into seconds.
+fn badge_seconds(text: &str) -> Option<u64> {
+    let parts: Vec<u64> = text
+        .trim()
+        .split(':')
+        .map(|part| part.parse::<u64>().ok())
+        .collect::<Option<Vec<_>>>()?;
+    match parts.as_slice() {
+        [minutes, seconds] if *seconds < 60 => Some(minutes * 60 + seconds),
+        [hours, minutes, seconds] if *minutes < 60 && *seconds < 60 => {
+            Some(hours * 3600 + minutes * 60 + seconds)
+        }
+        _ => None,
+    }
+}
+
+/// Recent video durations from a channel page. One page covers every video in
+/// the RSS feed, so the feed does not need a request per video to drop Shorts.
+pub fn durations(data: &Value) -> std::collections::HashMap<String, u64> {
+    let mut found = Vec::new();
+    collect_by_key(data, "lockupViewModel", &mut found);
+    found
+        .into_iter()
+        .filter(|lock| {
+            lock.get("contentType").and_then(Value::as_str) == Some("LOCKUP_CONTENT_TYPE_VIDEO")
+        })
+        .filter_map(|lock| {
+            let id = lock.get("contentId")?.as_str()?;
+            if !valid_video_id(id) {
+                return None;
+            }
+            let image = lock.get("contentImage")?;
+            let mut badges = Vec::new();
+            collect_by_key(image, "thumbnailBadgeViewModel", &mut badges);
+            let seconds = badges
+                .iter()
+                .filter_map(|badge| badge.get("text").and_then(Value::as_str))
+                .find_map(badge_seconds)?;
+            Some((id.to_owned(), seconds))
+        })
+        .collect()
+}
+
+/// Optional display metadata from a watch page's player response and page data.
+pub fn player_details(player: &Value, page: Option<&Value>) -> Option<VideoDetails> {
+    let details = player.get("videoDetails")?;
+    let microformat = player
         .get("microformat")
         .and_then(|value| value.get("playerMicroformatRenderer"));
     Some(VideoDetails {
-        channel_thumbnail: player
-            .get("channelThumbnailSupportedRenderers")
+        // The player response has no channel icon. `videoOwnerRenderer` in the
+        // page data is the uploader; earlier fallbacks used the video artwork.
+        channel_thumbnail: page
+            .and_then(|page| first_value(page, "videoOwnerRenderer"))
             .and_then(avatar_url)
             .or_else(|| {
-                microformat
-                    .and_then(|value| value.get("thumbnail"))
+                details
+                    .get("channelThumbnailSupportedRenderers")
                     .and_then(avatar_url)
             }),
-        view_count: player
+        view_count: details
             .get("viewCount")
             .and_then(Value::as_str)
             .and_then(|count| count.parse().ok()),
@@ -302,7 +349,11 @@ pub fn player_details(data: &Value) -> Option<VideoDetails> {
             .and_then(Value::as_str)
             .filter(|date| !date.is_empty())
             .map(str::to_owned)
-            .or_else(|| data.get("dateText").and_then(renderer_text)),
+            .or_else(|| player.get("dateText").and_then(renderer_text)),
+        duration: details
+            .get("lengthSeconds")
+            .and_then(Value::as_str)
+            .and_then(|value| value.parse().ok()),
     })
 }
 
@@ -356,8 +407,11 @@ mod tests {
     #[test]
     fn rejects_untrusted_avatar_urls() {
         let bad = json!({"thumbnails": [{"url": "http://example.com/avatar.jpg"}]});
+        let video_art =
+            json!({"thumbnails": [{"url": "https://i.ytimg.com/vi/x/maxresdefault.jpg"}]});
         let good = json!({"thumbnails": [{"url": "https://yt3.ggpht.com/avatar"}]});
         assert!(avatar_url(&bad).is_none());
+        assert!(avatar_url(&video_art).is_none());
         assert_eq!(
             avatar_url(&good).as_deref(),
             Some("https://yt3.ggpht.com/avatar")
@@ -387,20 +441,64 @@ mod tests {
     }
 
     #[test]
-    fn reads_player_details() {
-        let data = json!({
-            "videoDetails": {"viewCount": "1234"},
+    fn reads_player_details_from_the_video_owner() {
+        let player = json!({
+            "videoDetails": {"viewCount": "1234", "lengthSeconds": "213"},
             "microformat": {"playerMicroformatRenderer": {
                 "publishDate": "2025-01-02",
-                "thumbnail": {"thumbnails": [{"url": "https://yt3.ggpht.com/channel"}]}
+                "thumbnail": {"thumbnails": [{"url": "https://i.ytimg.com/vi/x/maxresdefault.jpg"}]}
             }}
         });
-        let details = player_details(&data).unwrap();
+        let page = json!({
+            "videoOwnerRenderer": {"thumbnail": {"thumbnails": [
+                {"url": "https://yt3.ggpht.com/channel"}
+            ]}}
+        });
+        let details = player_details(&player, Some(&page)).unwrap();
         assert_eq!(details.view_count, Some(1234));
         assert_eq!(details.published_at.as_deref(), Some("2025-01-02"));
+        assert_eq!(details.duration, Some(213));
+        // Video artwork is never a channel icon.
         assert_eq!(
             details.channel_thumbnail.as_deref(),
             Some("https://yt3.ggpht.com/channel")
         );
+        assert!(player_details(&player, None)
+            .unwrap()
+            .channel_thumbnail
+            .is_none());
+    }
+
+    #[test]
+    fn parses_channel_page_duration_badges() {
+        let page = json!({"contents": {"items": [
+            {"richItemRenderer": {"content": {"lockupViewModel": {
+                "contentId": "dQw4w9WgXcQ",
+                "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+                "contentImage": {"thumbnailViewModel": {"overlays": [
+                    {"thumbnailBottomOverlayViewModel": {"badges": [
+                        {"thumbnailBadgeViewModel": {"text": "3:20"}}
+                    ]}}
+                ]}}
+            }}}},
+            {"richItemRenderer": {"content": {"lockupViewModel": {
+                "contentId": "abcdefghijk",
+                "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+                "contentImage": {"thumbnailViewModel": {"overlays": [
+                    {"thumbnailBottomOverlayViewModel": {"badges": [
+                        {"thumbnailBadgeViewModel": {"text": "1:02:03"}}
+                    ]}}
+                ]}}
+            }}}},
+            {"richItemRenderer": {"content": {"lockupViewModel": {
+                "contentId": "badid",
+                "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST",
+                "contentImage": {"thumbnailViewModel": {"overlays": []}}
+            }}}}
+        ]}});
+        let found = durations(&page);
+        assert_eq!(found.get("dQw4w9WgXcQ"), Some(&200));
+        assert_eq!(found.get("abcdefghijk"), Some(&3723));
+        assert!(!found.contains_key("badid"));
     }
 }
