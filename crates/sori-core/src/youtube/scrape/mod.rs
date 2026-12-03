@@ -126,8 +126,13 @@ pub fn resolve_channel(input: &str) -> Result<Channel, ScrapeError> {
 
 /// Drop Shorts, live broadcasts, and uploads of three minutes or less.
 /// Unknown durations stay visible rather than being hidden by a failed page.
-fn keep_upload(video: &Video, durations: &std::collections::HashMap<String, u64>) -> bool {
-    !parse::short_by_title(&video.title)
+fn keep_upload(
+    video: &Video,
+    durations: &std::collections::HashMap<String, u64>,
+    shorts: &HashSet<String>,
+) -> bool {
+    !shorts.contains(&video.id)
+        && !parse::short_by_title(&video.title)
         && !parse::live_by_title(&video.title)
         && durations
             .get(&video.id)
@@ -144,6 +149,7 @@ pub fn feed(channel_ids: &[String]) -> Result<Vec<Video>, ScrapeError> {
     let mut seen = HashSet::new();
     let mut first_error = None;
     let mut durations = std::collections::HashMap::new();
+    let mut shorts = HashSet::new();
     for id in channel_ids {
         match rss::fetch(id) {
             Ok(items) => {
@@ -157,6 +163,10 @@ pub fn feed(channel_ids: &[String]) -> Result<Vec<Video>, ScrapeError> {
                 if let Ok(page) = channel::page_for_id(id) {
                     durations.extend(parse::durations(&page));
                 }
+                // Shorts live on a separate tab and often have no title hint.
+                if let Ok(page) = channel::shorts_page(id) {
+                    shorts.extend(parse::shorts(&page));
+                }
             }
             Err(error) => {
                 first_error.get_or_insert(error);
@@ -165,7 +175,7 @@ pub fn feed(channel_ids: &[String]) -> Result<Vec<Video>, ScrapeError> {
     }
     let videos: Vec<Video> = videos
         .into_iter()
-        .filter(|video| keep_upload(video, &durations))
+        .filter(|video| keep_upload(video, &durations, &shorts))
         .collect();
     if videos.is_empty() {
         if let Some(error) = first_error {
@@ -226,6 +236,7 @@ mod tests {
             ("abcdefghijk".to_owned(), 200),
             ("short00000".to_owned(), 45),
         ]);
+        let shorts = HashSet::from(["tab-short0".to_owned()]);
         let video = |id: &str, title: &str| Video {
             id: id.to_owned(),
             title: title.to_owned(),
@@ -234,23 +245,33 @@ mod tests {
         };
         assert!(keep_upload(
             &video("abcdefghijk", "A long lesson"),
-            &durations
+            &durations,
+            &shorts
         ));
         assert!(!keep_upload(
             &video("short00000", "A short lesson"),
-            &durations
+            &durations,
+            &shorts
+        ));
+        assert!(!keep_upload(
+            &video("tab-short0", "A short from the tab"),
+            &durations,
+            &shorts
         ));
         assert!(!keep_upload(
             &video("abcdefghijk", "Quick tip #shorts"),
-            &durations
+            &durations,
+            &shorts
         ));
         assert!(!keep_upload(
             &video("abcdefghijk", "라이브 방송"),
-            &durations
+            &durations,
+            &shorts
         ));
         assert!(keep_upload(
             &video("unknown000", "Unknown length"),
-            &durations
+            &durations,
+            &shorts
         ));
     }
 
