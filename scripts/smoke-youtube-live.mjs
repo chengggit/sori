@@ -44,7 +44,7 @@ try {
   const channels = await call("youtube:subscriptions");
   assert.ok(channels.some((channel) => channel.channelId === "UC5r3WHrX4Z7peSYpDlgktGw"));
 
-  const feed = await call("youtube:feed", { tokens: {} });
+  const feed = await call("youtube:feed");
   assert.ok(Array.isArray(feed.videos), "feed did not return a video list");
 
   const details = await call("youtube:videoDetails", { ids: [search.videos[0].id] });

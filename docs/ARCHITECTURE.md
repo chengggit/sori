@@ -105,7 +105,9 @@ classified (rate limit, consent/block, temporary, malformed, network), pushback
 is degraded rather than evaded, and a 200 response is not success until the
 expected JSON is present. Search is optional and best-effort; uploads playlists
 (with RSS fallback) and oEmbed metadata use separate endpoints and keep working
-when search is blocked.
+when search is blocked. The feed reads one uploads-playlist page per channel, so
+it has no pagination; video search is the only paginated discovery path, while
+channel search returns the first page of suggestions for the subscription picker.
 
 ## Build and packaging
 

@@ -48,7 +48,7 @@ async function seed(page: Page, route = "/#/settings", failing = false) {
           }
           if (name === "library:state")
             return ok({ documents: [], videos: [], vocabulary: [], youtubeHistory: [], error: "" });
-          if (name === "youtube:feed") return ok({ videos: [], nextPageTokens: {} });
+          if (name === "youtube:feed") return ok({ videos: [] });
           if (name === "youtube:subscriptions") return ok([]);
           return ok();
         },

@@ -21,12 +21,11 @@ it("adapts the Rust SearchPage shape into artwork and a usable next-page token",
   expect(invoke).toHaveBeenLastCalledWith("youtube:search", { query: "Korean", page: "page-two" });
 });
 
-it("derives feed artwork from Rust FeedVideo IDs and retains pagination and metadata", async () => {
+it("derives feed artwork from Rust FeedVideo IDs and metadata", async () => {
   invoke.mockResolvedValue({
     ok: true,
     data: {
       videos: [{ id: "abcdefghijk", title: "Korean", channel: "Channel", publishedAt: "2026-11-28" }],
-      nextPageTokens: { channel: "next" },
     },
     error: "",
   });
@@ -35,7 +34,6 @@ it("derives feed artwork from Rust FeedVideo IDs and retains pagination and meta
     thumbnail: "https://i.ytimg.com/vi/abcdefghijk/maxresdefault.jpg",
     publishedAt: "2026-11-28",
   });
-  expect(reply.data?.nextPageTokens).toEqual({ channel: "next" });
 });
 
 it("preserves failures without manufacturing successful results", async () => {

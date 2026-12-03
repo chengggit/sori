@@ -32,7 +32,7 @@ async function seed(page: Page) {
             });
           }
           if (command === "youtube:removeSubscription") channels = [];
-          if (command === "youtube:feed") data = { videos: [], nextPageTokens: {} };
+          if (command === "youtube:feed") data = { videos: [] };
           if (command === "youtube:channelProfiles") data = {};
           return { ok: true, data, error: "" };
         },
