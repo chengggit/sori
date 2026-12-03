@@ -65,11 +65,8 @@ export function searchChannels(query: string) {
   return platform.invoke<ChannelSuggestion[]>("youtube:searchChannels", { query });
 }
 
-export async function subscriptionFeed(tokens: Record<string, string> = {}) {
-  const reply = await platform.invoke<{
-    videos: VideoResult[];
-    nextPageTokens: Record<string, string>;
-  }>("youtube:feed", { tokens });
+export async function subscriptionFeed() {
+  const reply = await platform.invoke<{ videos: VideoResult[] }>("youtube:feed");
   return {
     ...reply,
     data: reply.data ? { ...reply.data, videos: reply.data.videos.map(withThumbnail) } : null,

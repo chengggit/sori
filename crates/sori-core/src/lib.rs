@@ -324,8 +324,8 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
                 })
                 .collect();
             let videos = youtube::feed(&channels).map_err(|error| error.message())?;
-            // One uploads-playlist page per channel; the key is kept for payload compatibility.
-            Ok(json!({ "videos": videos, "nextPageTokens": {} }))
+            // One uploads-playlist page per channel; the feed has no pagination.
+            Ok(json!({ "videos": videos }))
         })()),
         "youtube:addSubscription" => bridge::reply((|| {
             let input = text(payload, "input")?;

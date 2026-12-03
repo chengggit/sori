@@ -119,9 +119,9 @@ pub fn parse_channel(data: &Value) -> Result<Channel, ScrapeError> {
                 .and_then(|mut segments| segments.next_back().map(str::to_owned))
         })
         .filter(|value| value.starts_with('@'));
-    // Stored for a future channel-history view; the RSS feed does not use it.
-    // Channel pages sometimes omit relatedPlaylists; YouTube's uploads
-    // playlist is the channel id with UC replaced by UU.
+    // Stored so the feed can read the channel's uploads playlist. Channel
+    // pages sometimes omit relatedPlaylists; YouTube's uploads playlist is the
+    // channel id with UC replaced by UU.
     let uploads_playlist_id = first_value(data, "relatedPlaylists")
         .and_then(|value| value.get("uploads"))
         .and_then(Value::as_str)

@@ -14,7 +14,7 @@ async function seed(page: Page, route = "explore") {
           data = { documents: [], videos: [], vocabulary: [], youtubeHistory: [], error: "" };
         if (command === "youtube:subscriptions") data = channels;
         if (command === "youtube:channelProfiles") data = {};
-        if (command === "youtube:feed") data = { videos: [], nextPageTokens: {} };
+        if (command === "youtube:feed") data = { videos: [] };
         if (command === "youtube:searchChannels") {
           if (payload.query === "slow") await new Promise((resolve) => setTimeout(resolve, 1100));
           if (payload.query === "offline")

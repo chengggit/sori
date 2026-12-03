@@ -18,7 +18,6 @@ export class Discovery {
   notice = $state("");
   query = $state("");
   nextPage = $state("");
-  tokens = $state<Record<string, string>>({});
   private generation = 0;
   ready: Promise<void>;
   channels = $state<Subscription[]>([]);
@@ -48,7 +47,7 @@ export class Discovery {
     return this.ready;
   }
   get hasMore() {
-    return !!this.nextPage || Object.values(this.tokens).some(Boolean);
+    return !!this.nextPage;
   }
   destroy() {
     this.stopSettings();
@@ -66,7 +65,6 @@ export class Discovery {
     if (!append) {
       if (nextQuery !== this.query) this.videos = [];
       this.nextPage = "";
-      this.tokens = {};
     }
     this.query = nextQuery;
     this.error = "";
@@ -90,10 +88,9 @@ export class Discovery {
       return;
     }
     const requestedPage = append ? this.nextPage : "";
-    const requestedTokens: Record<string, string> = append ? { ...this.tokens } : {};
     const reply = this.query
       ? await searchYouTube(this.query, requestedPage)
-      : await subscriptionFeed(requestedTokens);
+      : await subscriptionFeed();
     if (generation !== this.generation) return;
     // Keep the spinner up briefly so quick refreshes still show feedback.
     const remaining = 320 - (Date.now() - started);
@@ -104,22 +101,13 @@ export class Discovery {
       this.error = reply.error || "Could not load videos. Try again.";
       return;
     }
-    const data = reply.data as {
-      videos: YouTubeVideo[];
-      nextPageToken?: string;
-      nextPageTokens?: Record<string, string>;
-    };
+    const data = reply.data as { videos: YouTubeVideo[]; nextPageToken?: string };
     const seen = new Set<string>();
     this.videos = [...(append ? this.videos : []), ...data.videos].filter(
       (video) => !seen.has(video.id) && !!seen.add(video.id),
     );
     if (!this.query && !append) this.videos = mixSubscriptionFeed(this.videos);
     this.nextPage = data.nextPageToken === requestedPage ? "" : (data.nextPageToken ?? "");
-    this.tokens = Object.fromEntries(
-      Object.entries(data.nextPageTokens ?? {}).filter(
-        ([id, token]) => !!token && token !== requestedTokens[id],
-      ),
-    );
     if (!this.videos.length) this.notice = "No videos found.";
   }
 }

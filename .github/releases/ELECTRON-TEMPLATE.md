@@ -9,7 +9,8 @@ does not create or publish the release.
 
 - Local reading, watching, Korean analysis and vocabulary, all offline.
 - Embedded dictionaries and optional YouTube features. YouTube search, channel
-  subscriptions via RSS, playback and captions need no API key or account.
+  subscriptions from uploads playlists (RSS fallback), playback and captions
+  need no API key or account.
 
 ## Platform notes
 

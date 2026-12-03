@@ -96,7 +96,8 @@ compatible with electron-builder. Verify packaging changes with
 `npx electron-builder --dir --publish never`.
 
 `npm run test:youtube-live [query]` checks keyless search, channel resolution,
-the RSS feed and metadata against live YouTube on a temporary library. It is an
+uploads-playlist feed (with RSS fallback) and metadata against live YouTube on a
+temporary library. It is an
 opt-in developer smoke, not a CI job: unofficial endpoints can change or
 rate-limit.
 
