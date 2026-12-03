@@ -1,0 +1,184 @@
+//! Self-contained keyless YouTube scraper.
+//!
+//! The app calls only the functions in this facade. Modules inside the folder
+//! take plain inputs, return plain structs or `ScrapeError`, and never touch
+//! SQLite, command types, the bridge envelope, napi or app paths. Moving the
+//! folder into its own crate later is a path change, not a rewrite.
+
+// Wired into command handlers in the next phase; the facade and its tests are
+// complete and self-contained in the meantime.
+#![allow(dead_code)]
+
+mod channel;
+mod http;
+mod parse;
+mod rss;
+mod types;
+
+pub use types::{Channel, ChannelSuggestion, Details, Profiles, ScrapeError, SearchPage, Video};
+
+use serde_json::{json, Value};
+use std::collections::HashSet;
+use std::time::Duration;
+use url::Url;
+
+const CACHE_TTL: Duration = Duration::from_secs(15 * 60);
+const MAX_BATCH: usize = 50;
+
+/// Search page JSON plus the public web key/client version it publishes.
+pub(super) fn search_page(
+    query: &str,
+) -> Result<(Value, Option<String>, Option<String>), ScrapeError> {
+    let mut url = Url::parse("https://www.youtube.com/results").expect("constant search URL");
+    url.query_pairs_mut().append_pair("search_query", query);
+    let body = http::cached(&format!("search:{query}"), CACHE_TTL, || {
+        http::get(url.as_str())
+    })?;
+    let html = String::from_utf8_lossy(&body);
+    let data = parse::initial_data(&html).ok_or(ScrapeError::Malformed)?;
+    let (key, version) = parse::client_config(&html);
+    Ok((data, key, version))
+}
+
+/// Keyword search. `page` is the previous `next_page` continuation token.
+pub fn search(query: &str, page: &str) -> Result<SearchPage, ScrapeError> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Ok(SearchPage::default());
+    }
+    if query.len() > 250 {
+        return Err(ScrapeError::InvalidInput("Search is too long.".into()));
+    }
+    let (data, key, version) = search_page(query)?;
+    if page.is_empty() {
+        return Ok(SearchPage {
+            videos: parse::parse_videos(&data),
+            next_page: parse::continuation_token(&data).unwrap_or_default(),
+        });
+    }
+    let payload = json!({
+        "context": {
+            "client": {
+                "clientName": "WEB",
+                "clientVersion": version.ok_or(ScrapeError::Malformed)?,
+                "hl": "en"
+            }
+        },
+        "continuation": page
+    });
+    let url = format!(
+        "https://www.youtube.com/youtubei/v1/search?key={}&prettyPrint=false",
+        key.ok_or(ScrapeError::Malformed)?
+    );
+    let body = http::post_json(&url, &payload)?;
+    let continued: Value = serde_json::from_slice(&body).map_err(|_| ScrapeError::Malformed)?;
+    Ok(SearchPage {
+        videos: parse::parse_videos(&continued),
+        next_page: parse::continuation_token(&continued).unwrap_or_default(),
+    })
+}
+
+/// Channel suggestions from the same search page, preserving ranking.
+pub fn search_channels(query: &str) -> Result<Vec<ChannelSuggestion>, ScrapeError> {
+    let query = query.trim();
+    if query.is_empty() || !channel::searchable(query) {
+        return Ok(Vec::new());
+    }
+    if query.len() > 250 {
+        return Err(ScrapeError::InvalidInput(
+            "Channel search is too long.".into(),
+        ));
+    }
+    let (data, _, _) = search_page(query)?;
+    Ok(channel::parse_suggestions(&data))
+}
+
+/// Resolve a name, `@handle` or channel link into stored subscription fields.
+pub fn resolve_channel(input: &str) -> Result<Channel, ScrapeError> {
+    channel::resolve(input)
+}
+
+/// Recent uploads for each subscribed channel, from public RSS feeds.
+/// A failed channel is skipped; if all feeds fail, the first error is returned.
+pub fn feed(channel_ids: &[String]) -> Result<Vec<Video>, ScrapeError> {
+    if channel_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut videos = Vec::new();
+    let mut seen = HashSet::new();
+    let mut first_error = None;
+    for id in channel_ids {
+        match rss::fetch(id) {
+            Ok(items) => {
+                for video in items {
+                    if seen.insert(video.id.clone()) {
+                        videos.push(video);
+                    }
+                }
+            }
+            Err(error) => {
+                first_error.get_or_insert(error);
+            }
+        }
+    }
+    if videos.is_empty() {
+        if let Some(error) = first_error {
+            return Err(error);
+        }
+    }
+    Ok(videos)
+}
+
+/// Optional per-video display metadata, capped like the previous API batch.
+pub fn video_details(ids: &[String]) -> Result<Details, ScrapeError> {
+    if ids.len() > MAX_BATCH || ids.iter().any(|id| !parse::valid_video_id(id)) {
+        return Err(ScrapeError::InvalidInput(
+            "Invalid YouTube video IDs.".into(),
+        ));
+    }
+    let mut result = Details::new();
+    for id in ids {
+        let url = format!("https://www.youtube.com/watch?v={id}");
+        let body = match http::cached(&format!("video:{id}"), CACHE_TTL, || http::get(&url)) {
+            Ok(body) => body,
+            Err(_) => continue, // optional metadata never fails a card render
+        };
+        let html = String::from_utf8_lossy(&body);
+        let data = parse::player_response(&html).or_else(|| parse::initial_data(&html));
+        if let Some(details) = data.as_ref().and_then(parse::player_details) {
+            result.insert(id.clone(), details);
+        }
+    }
+    Ok(result)
+}
+
+/// Channel avatars, capped like the previous API batch.
+pub fn channel_profiles(ids: &[String]) -> Result<Profiles, ScrapeError> {
+    if ids.len() > MAX_BATCH || ids.iter().any(|id| !parse::valid_channel_id(id)) {
+        return Err(ScrapeError::InvalidInput("Invalid channel IDs.".into()));
+    }
+    let mut result = Profiles::new();
+    for id in ids {
+        if let Ok(data) = channel::page_for_id(id) {
+            if let Some(url) = parse::first_value(&data, "avatar").and_then(parse::avatar_url) {
+                result.insert(id.clone(), url);
+            }
+        }
+    }
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn facade_validates_batches_before_network() {
+        assert!(video_details(&["bad".into()]).is_err());
+        assert!(video_details(&vec!["dQw4w9WgXcQ".into(); MAX_BATCH + 1]).is_err());
+        assert!(channel_profiles(&["bad".into()]).is_err());
+        assert!(feed(&[]).unwrap().is_empty());
+        assert!(search(" ", "").unwrap().videos.is_empty());
+        assert!(search_channels(" ").unwrap().is_empty());
+    }
+}
