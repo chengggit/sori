@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "./fixtures";
 
-async function seed(page: Page, hasKey = true) {
+async function seed(page: Page) {
   await page.setViewportSize({ width: 1908, height: 720 });
   await page.addInitScript(
-    ({ hasKey }) => {
+    () => {
       const titles = [
         "한국의 집들이 문화 · Korean housewarming",
         "젠틀몬스터 AI 안경?",
@@ -25,8 +25,6 @@ async function seed(page: Page, hasKey = true) {
         invoke: async (_channel: string, command: string, payload: any) => {
           (window as any).homeRequests.push({ command, payload });
           let data: any = null;
-          if (command === "youtube:settings" && (window as any).homeConfigFails)
-            return { ok: false, data: null, error: "Could not read YouTube settings." };
           if (command === "library:state")
             data = {
               documents: [],
@@ -56,9 +54,11 @@ async function seed(page: Page, hasKey = true) {
                 },
               ]),
             );
-          if (command === "youtube:settings") data = { hasKey, saved: hasKey };
-          if (command === "youtube:subscriptions")
+          if (command === "youtube:subscriptions") {
+            if ((window as any).homeSubscriptionsFails)
+              return { ok: false, data: null, error: "Could not read subscriptions." };
             data = [{ channelId: "channel", title: "Korean culture" }];
+          }
           if (command === "youtube:feed") {
             if (payload.tokens?.channel && (window as any).homeMoreFails)
               return { ok: false, data: null, error: "Could not load more videos." };
@@ -110,7 +110,6 @@ async function seed(page: Page, hasKey = true) {
         onEvent: () => () => {},
       };
     },
-    { hasKey },
   );
   await page.route("https://yt3.ggpht.com/**", (route) =>
     route.fulfill({
@@ -247,19 +246,11 @@ test("search discards obsolete responses and exposes recoverable errors", async 
   await expect(page.locator(".video-card h3")).toHaveText(["recovered"]);
 });
 
-test("without an API key, local resume and valid pasted links remain available", async ({ page }) => {
-  await seed(page, false);
+test("local resume and valid pasted links remain available without a key gate", async ({ page }) => {
+  await seed(page);
   await page.goto("/#/home");
-  await expect(page.getByRole("status")).toContainText("Add a YouTube API key");
-  await page.getByRole("button", { name: "Open Settings", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connections", exact: true })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  await expect(page.getByLabel("YouTube API key", { exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/#\/home$/);
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByText(/API key/i)).toHaveCount(0);
+  await expect(page.locator(".video-card")).toHaveCount(9);
   await expect(page.getByRole("link", { name: "Resume", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Paste YouTube link" }).click();
   await page.getByRole("textbox", { name: "YouTube link", exact: true }).fill("invalid");
@@ -318,7 +309,6 @@ test("manual refresh reloads the first page and keeps a compact spinner visible 
   await expect(spinner).toHaveCount(0);
   await expect(refresh).toBeEnabled();
   const requests = await page.evaluate(() => (window as any).homeRequests);
-  expect(requests.filter((r: any) => r.command === "youtube:settings")).toHaveLength(2);
   expect(requests.filter((r: any) => r.command === "youtube:feed").at(-1).payload.tokens).toEqual({});
   await expect(page.getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Search YouTube", exact: true }).fill("latest");
@@ -333,19 +323,17 @@ test("manual refresh reloads the first page and keeps a compact spinner visible 
   expect(search.payload).toEqual({ query: "latest", page: "" });
 });
 
-test("manual refresh retries failed configuration rather than reusing its initial error", async ({
-  page,
-}) => {
+test("retrying failed subscription configuration replaces the initial error", async ({ page }) => {
   await seed(page);
   await page.addInitScript(() => {
-    (window as any).homeConfigFails = true;
+    (window as any).homeSubscriptionsFails = true;
   });
   await page.goto("/#/home");
-  await expect(page.getByRole("alert")).toContainText("Could not read YouTube settings.");
+  await expect(page.getByRole("alert")).toContainText("Could not read subscriptions.");
   await page.evaluate(() => {
-    (window as any).homeConfigFails = false;
+    (window as any).homeSubscriptionsFails = false;
   });
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.locator(".video-card")).toHaveCount(9);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

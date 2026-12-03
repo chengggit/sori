@@ -109,7 +109,6 @@ async function seed(page: Page, mode = "normal") {
                 },
               ]),
             );
-          if (name === "youtube:settings") data = { hasKey: false };
           if (name === "youtube:subscriptions") data = [];
           return { ok: true, data, error: "" };
         },
@@ -186,7 +185,7 @@ test("History merges real watch records in timestamp order and displays progress
       (window as any).historyCalls.some(
         (c: any) =>
           c.name.startsWith("youtube:") &&
-          !["youtube:videoDetails", "youtube:settings", "youtube:subscriptions"].includes(c.name),
+          !["youtube:videoDetails", "youtube:subscriptions"].includes(c.name),
       ),
     ),
   ).toBe(false);

@@ -240,34 +240,37 @@ pub fn parse_videos(data: &Value) -> Vec<Video> {
         .collect()
 }
 
-fn trusted_thumbnail(value: &Value) -> Option<String> {
-    let thumbnails = value.get("thumbnails")?.as_array()?;
-    thumbnails
-        .iter()
-        .filter_map(|thumbnail| thumbnail.get("url").and_then(Value::as_str))
-        .find(|url| {
-            Url::parse(url).is_ok_and(|parsed| {
-                parsed.scheme() == "https"
-                    && matches!(
-                        parsed.host_str(),
-                        Some("yt3.ggpht.com" | "yt3.googleusercontent.com" | "i.ytimg.com")
-                    )
-            })
-        })
-        .map(str::to_owned)
+/// A trusted HTTPS YouTube image URL, or `None` for anything else.
+fn trusted_image(url: &str) -> Option<String> {
+    let parsed = Url::parse(url).ok()?;
+    (parsed.scheme() == "https"
+        && matches!(
+            parsed.host_str(),
+            Some("yt3.ggpht.com" | "yt3.googleusercontent.com" | "i.ytimg.com")
+        ))
+    .then(|| url.to_owned())
 }
 
-/// A public avatar URL, or `None` for a relative/placeholder image.
+/// Find an avatar in either renderer thumbnails or the newer avatarViewModel
+/// shape (`avatarViewModel.image.sources[].url`), without trusting other hosts.
 pub fn avatar_url(value: &Value) -> Option<String> {
-    if let Some(url) = trusted_thumbnail(value) {
-        return Some(url);
+    match value {
+        Value::Object(map) => {
+            if let Some(url) = map.get("url").and_then(Value::as_str) {
+                if let Some(url) = trusted_image(url) {
+                    return Some(url);
+                }
+            }
+            for key in ["thumbnails", "sources"] {
+                if let Some(found) = map.get(key).and_then(avatar_url) {
+                    return Some(found);
+                }
+            }
+            map.values().find_map(avatar_url)
+        }
+        Value::Array(items) => items.iter().find_map(avatar_url),
+        _ => None,
     }
-    value
-        .get("url")
-        .and_then(Value::as_str)
-        .and_then(|url| Url::parse(url).ok())
-        .filter(|url| url.scheme() == "https")
-        .map(|url| url.to_string())
 }
 
 /// Optional display metadata from a watch page's player response.
@@ -300,6 +303,7 @@ pub fn player_details(data: &Value) -> Option<VideoDetails> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::types::ScrapeError;
     use super::*;
     use serde_json::json;
 
@@ -313,6 +317,13 @@ mod tests {
             (Some("public-key".into()), Some("2.20250101".into()))
         );
         assert_eq!(initial_data("<html>no data</html>"), None);
+    }
+
+    #[test]
+    fn a_200_page_without_initial_data_is_malformed() {
+        let html = "<html><body><script>var unrelated = {};</script></body></html>";
+        let result = initial_data(html).ok_or(ScrapeError::Malformed);
+        assert_eq!(result.err(), Some(ScrapeError::Malformed));
     }
 
     #[test]
@@ -345,6 +356,19 @@ mod tests {
         assert_eq!(
             avatar_url(&good).as_deref(),
             Some("https://yt3.ggpht.com/avatar")
+        );
+    }
+
+    #[test]
+    fn reads_the_newer_avatar_view_model() {
+        let data = json!({
+            "avatar": {"avatarViewModel": {"image": {"sources": [
+                {"url": "https://yt3.googleusercontent.com/channel-avatar=s68"}
+            ]}}}
+        });
+        assert_eq!(
+            avatar_url(&data).as_deref(),
+            Some("https://yt3.googleusercontent.com/channel-avatar=s68")
         );
     }
 

@@ -3,7 +3,6 @@ import { expect, test, waitForLayoutAnimations, type Page } from "./fixtures";
 async function seed(page: Page, route = "explore") {
   await page.addInitScript(() => {
     let channels: any[] = [];
-    let key = true;
     (window as any).channelCalls = [];
     (window as any).failSuggestionAdd = false;
     (window as any).sori = {
@@ -13,7 +12,6 @@ async function seed(page: Page, route = "explore") {
         let data: any = null;
         if (command === "library:state")
           data = { documents: [], videos: [], vocabulary: [], youtubeHistory: [], error: "" };
-        if (command === "youtube:settings") data = { hasKey: key, saved: false, key: null };
         if (command === "youtube:subscriptions") data = channels;
         if (command === "youtube:channelProfiles") data = {};
         if (command === "youtube:feed") data = { videos: [], nextPageTokens: {} };
@@ -177,7 +175,6 @@ test.describe("welcome", () => {
   test("onboarding uses the same suggestion input", async ({ page }) => {
     await seed(page, "home");
     await page.getByRole("button", { name: "Next", exact: true }).click();
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
     const input = page.getByRole("combobox", { name: "YouTube channel" });
     await input.fill("onboarding");
     await expect(
