@@ -1,23 +1,28 @@
 //! Plain data owned by the scraper. Nothing here depends on the app, SQLite or
 //! the bridge envelope, so the folder can move into its own crate unchanged.
 
+use serde::Serialize;
 use std::collections::HashMap;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Video {
     pub id: String,
     pub title: String,
     pub channel: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub published_at: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SearchPage {
     pub videos: Vec<Video>,
     pub next_page: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ChannelSuggestion {
     pub channel_id: String,
     pub title: String,
@@ -34,7 +39,8 @@ pub struct Channel {
     pub thumbnail: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct VideoDetails {
     pub channel_thumbnail: Option<String>,
     pub view_count: Option<u64>,
@@ -81,25 +87,6 @@ impl ScrapeError {
             Self::Network => "Could not reach YouTube. Check your connection and try again.".into(),
         }
     }
-
-    /// Whether a retry after a short pause is meaningful.
-    pub fn retryable(&self) -> bool {
-        !matches!(self, Self::Malformed | Self::InvalidInput(_))
-    }
-
-    /// Seconds to wait before a retry is likely to succeed.
-    pub fn retry_after(&self) -> u64 {
-        match self {
-            Self::RateLimited {
-                retry_after_secs: Some(secs),
-            } => (*secs).max(1),
-            Self::RateLimited {
-                retry_after_secs: None,
-            } => 30,
-            Self::Consent | Self::Blocked => 120,
-            Self::Temporary(_) | Self::InvalidInput(_) | Self::Malformed | Self::Network => 5,
-        }
-    }
 }
 
 #[cfg(test)]
@@ -113,8 +100,9 @@ mod tests {
         }
         .message()
         .contains("9 seconds"));
-        assert!(!ScrapeError::Malformed.retryable());
-        assert!(ScrapeError::Consent.retryable());
-        assert_eq!(ScrapeError::Consent.retry_after(), 120);
+        assert!(ScrapeError::Consent
+            .message()
+            .contains("Try again in a few minutes"));
+        assert!(ScrapeError::Malformed.message().contains("Try again"));
     }
 }

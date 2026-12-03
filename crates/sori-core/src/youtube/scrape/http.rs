@@ -73,14 +73,6 @@ fn start_cooldown(duration: Duration) {
     }
 }
 
-/// Remaining cooldown in seconds, for a UI hint without making a request.
-pub fn cooldown_remaining() -> u64 {
-    let guard = cooldown().lock().unwrap_or_else(|e| e.into_inner());
-    guard
-        .map(|until| until.saturating_duration_since(Instant::now()).as_secs())
-        .unwrap_or_default()
-}
-
 fn parse_retry_after(value: &str) -> Option<u64> {
     let secs = value.trim().parse::<u64>().ok();
     secs.filter(|secs| *secs <= 3600)

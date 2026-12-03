@@ -159,6 +159,22 @@ pub fn valid_channel_id(id: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
 }
 
+/// Title-based fallback for Shorts and live broadcasts, matching the previous
+/// feed's behavior when per-video details are unavailable.
+pub fn short_by_title(title: &str) -> bool {
+    let lower = title.to_lowercase();
+    lower.contains("#shorts")
+        || lower.contains("쇼츠")
+        || lower.split_whitespace().any(|word| word == "shorts")
+}
+
+pub fn live_by_title(title: &str) -> bool {
+    let lower = title.to_lowercase();
+    lower.contains("라이브")
+        || lower.contains("#live")
+        || lower.split_whitespace().any(|word| word == "live")
+}
+
 /// Walk search page JSON in display order, collecting video renderers.
 pub fn video_renderers(data: &Value) -> Vec<&Value> {
     let mut found = Vec::new();
