@@ -80,6 +80,8 @@ async function seed(page: Page, youtube = false) {
         const dataIn = native ? command : payload;
         (window as any).watchCalls.push({ name, payload: dataIn });
         let data: any = null;
+        if (name === "youtube:embedSettings")
+          data = (window as any).watchEmbedSettings ?? false;
         if (name === "video:read")
           data = { path: `/movie-${dataIn.id}.webm`, seconds: 2, sidecar: null };
         if (name === "video:expose" && (window as any).slowExposure)
@@ -392,21 +394,14 @@ test("YouTube lists captions, defaults to Korean and lazily fetches selected lan
   expect(await requests()).toHaveLength(2);
 });
 
-test("YouTube captions clear the embedded settings panel while controls are visible", async ({
-  page,
-}) => {
+test("YouTube captions hide while the embedded settings sheet is open", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).watchEmbedSettings = true;
+  });
   await seed(page, true);
   await page.goto("/#/watch?v=dQw4w9WgXcQ");
-  await expect(page.getByTestId("primary-caption")).toBeVisible();
-  const position = await page.evaluate(() => {
-    const overlay = document.querySelector('[data-testid="subtitle-overlay"]')!;
-    const stage = document.querySelector('[data-testid="watch-stage"]')!;
-    return {
-      bottom: parseFloat(getComputedStyle(overlay).bottom),
-      height: stage.getBoundingClientRect().height,
-    };
-  });
-  expect(position.bottom).toBeGreaterThanOrEqual(position.height * 0.44);
+  await expect(page.getByTestId("primary-caption")).toBeAttached();
+  await expect(page.getByTestId("subtitle-overlay")).toHaveCSS("opacity", "0");
 });
 
 test("another primary caption language preserves saved Korean captions when reopened offline", async ({

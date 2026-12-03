@@ -31,6 +31,7 @@
   import type { Analysis } from "$lib/reader/analysis";
   import type { TokenBlock } from "$lib/reader/tokens";
   import type { PlaybackControls } from "$lib/video/playback";
+  import { youtubeEmbedSettings } from "$lib/youtube/commands";
 
   let {
     videoId = 0,
@@ -64,10 +65,27 @@
   let controls: PlaybackControls | undefined;
   let hideTimer: ReturnType<typeof setTimeout>;
   const showControls = $derived(awake || !playing || menuOpen || !!selected);
-  let stageHeight = $state(0);
-  const controlOffset = $derived(
-    showControls ? (youtubeId ? Math.min(312, stageHeight * 0.45) : 82) : 32,
-  );
+  // YouTube's settings sheet is inside a cross-origin iframe. Electron main can
+  // inspect that frame for the sheet's class; poll only while it can be open.
+  let youtubeSettingsOpen = $state(false);
+  $effect(() => {
+    if (!youtubeId || !showControls) {
+      youtubeSettingsOpen = false;
+      return;
+    }
+    let active = true;
+    const check = async () => {
+      const reply = await youtubeEmbedSettings();
+      if (active) youtubeSettingsOpen = reply.ok && !!reply.data;
+    };
+    void check();
+    const timer = setInterval(() => void check(), 400);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  });
+  const controlOffset = $derived(showControls ? (youtubeId ? 104 : 82) : 32);
   const activePrimary = $derived(
     captionsVisible && session.primary !== "off"
       ? activeSubtitleCues(session.primaryCues, seconds)
@@ -327,7 +345,6 @@
       </p>{/if}
     <div
       bind:this={stage}
-      bind:clientHeight={stageHeight}
       class="stage"
       class:cursor-hidden={fullscreen && !showControls}
       data-testid="watch-stage"
@@ -429,6 +446,7 @@
         class="captions"
         class:raised={showControls && !youtubeId}
         class:youtube-raised={showControls && !!youtubeId}
+        class:settings-open={youtubeSettingsOpen}
         bind:clientHeight={captionHeight}
         data-testid="subtitle-overlay"
       >
@@ -846,11 +864,11 @@
   .captions.raised {
     bottom: 82px;
   }
-  /* YouTube's embed settings panel lives inside a cross-origin iframe and can
-     only be open while its controls are visible. Lift our captions above that
-     panel rather than drawing over it. */
   .captions.youtube-raised {
-    bottom: min(312px, 45%);
+    bottom: 104px;
+  }
+  .captions.settings-open {
+    opacity: 0;
   }
   .caption-group {
     display: flex;

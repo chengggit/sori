@@ -176,6 +176,34 @@ test("successful mutations notify the invoking renderer; failures do not", async
   assert.equal(sent.length, 4);
 });
 
+test("YouTube embed settings detection inspects only the YouTube frame", async () => {
+  const handlers = new Map();
+  const registerIpc = loadMainModule("ipc.cjs", {
+    electron: {},
+    "./runtime.cjs": {},
+    "./media.cjs": {},
+    "./captions.cjs": { tracks: async () => ({}), fetch: async () => ({}) },
+  });
+  registerIpc((channel, handler) => handlers.set(channel, handler), {
+    invoke: async () => "{}",
+  });
+  const handler = handlers.get("youtube:embedSettings");
+  const other = {
+    url: "https://example.com",
+    executeJavaScript: async () => {
+      throw new Error("wrong frame");
+    },
+  };
+  const youtube = {
+    url: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+    isDestroyed: () => false,
+    executeJavaScript: async (code) => code.includes("ytSpecBottomSheetLayoutContentWrapper"),
+  };
+  assert.equal(await handler({ sender: {} }), false);
+  assert.equal(await handler({ sender: { mainFrame: { framesInSubtree: [other] } } }), false);
+  assert.equal(await handler({ sender: { mainFrame: { framesInSubtree: [other, youtube] } } }), true);
+});
+
 test("IPC accepts only the app top-level frame in development and packages", async () => {
   const handlers = new Map();
   const { handle } = loadMainModule("security.cjs", {
