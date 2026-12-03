@@ -34,7 +34,7 @@ fn client() -> &'static Client {
                 {
                     headers.insert(ACCEPT, value);
                 }
-                if let Ok(value) = "en-US,en;q=0.9,ko;q=0.8".parse() {
+                if let Ok(value) = "ko-KR,ko;q=0.9,en;q=0.8".parse() {
                     headers.insert(ACCEPT_LANGUAGE, value);
                 }
                 headers

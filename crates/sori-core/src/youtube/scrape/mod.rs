@@ -44,6 +44,9 @@ fn search_url(query: &str, filter: Option<&str>) -> String {
     {
         let mut pairs = url.query_pairs_mut();
         pairs.append_pair("search_query", query);
+        // YouTube localizes video titles via hl; prefer Korean for this
+        // Korean-immersion app when a video has a Korean title variant.
+        pairs.append_pair("hl", "ko");
         if let Some(filter) = filter {
             pairs.append_pair("sp", filter);
         }
@@ -88,7 +91,7 @@ pub fn search(query: &str, page: &str) -> Result<SearchPage, ScrapeError> {
             "client": {
                 "clientName": "WEB",
                 "clientVersion": version.ok_or(ScrapeError::Malformed)?,
-                "hl": "en"
+                "hl": "ko"
             }
         },
         "continuation": page
@@ -221,6 +224,7 @@ mod tests {
         let plain = search_url("didi", None);
         let channels = search_url("didi", Some(CHANNEL_FILTER));
         assert!(plain.contains("search_query=didi"));
+        assert!(plain.contains("hl=ko"));
         assert!(!plain.contains("sp="));
         assert!(channels.contains("sp=EgIQAg%253D%253D"));
     }
