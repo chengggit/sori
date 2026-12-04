@@ -91,6 +91,8 @@ npm run test:electron    # Electron IPC/security regressions (no display)
 npm run test:e2e         # Playwright renderer tests
 npm run knip             # unused files, exports and dependencies (advisory)
 npm run format:check             # Prettier (Svelte and Tailwind plugins)
+npm audit               # npm advisory audit; does not modify the lockfile
+npm run audit:rust       # RustSec audit against crates/Cargo.lock
 ```
 
 Knip reads `knip.jsonc` and covers the Vite renderer, Electron main/preload,
@@ -107,8 +109,9 @@ Prettier uses `prettier-plugin-svelte` and `prettier-plugin-tailwindcss`. The
 Tailwind plugin sorts utility classes in `class` attributes and inside `cn()` and
 `tv()` calls, with `src/app.css` as the Tailwind v4 stylesheet.
 
-Script tests cover packaging file filters; the `minimatch` override keeps them
-compatible with electron-builder. Verify packaging changes with
+Script tests cover packaging file filters. The `minimatch` and `tar` overrides
+pin patched releases for the packager's dependency tree; re-run the audits and a
+packaging check after changing them. Verify packaging changes with
 `npx electron-builder --dir --publish never`.
 
 `npm run test:youtube-live [query]` checks keyless search, channel resolution,
@@ -125,6 +128,31 @@ checks.
 
 CI validation, caching and packaging are described in
 [RELEASING.md](docs/RELEASING.md).
+
+## Dependency auditing
+
+The audit scripts read the existing lockfiles and do not upgrade packages or
+modify dependency versions.
+
+```sh
+npm audit          # npm advisory database; exits non-zero on findings
+npm run audit:rust # RustSec advisories against crates/Cargo.lock
+```
+
+`cargo-audit` is a separate development tool:
+
+```sh
+cargo install cargo-audit --locked
+```
+
+The Rust workspace lives in `crates/`, so its lockfile is `crates/Cargo.lock`.
+The script passes that path explicitly with `--file`; running `cargo audit` from
+the repository root without it cannot find a lockfile. Add `-D warnings` to make
+unmaintained or yanked-crate warnings fail the audit.
+
+Audits report known advisories, not a guarantee that a dependency is safe or
+unused. Review findings and remediate them deliberately; the scripts do not run
+`npm audit fix`.
 
 ## Additional options
 

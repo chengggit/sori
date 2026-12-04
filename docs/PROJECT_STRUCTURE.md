@@ -13,6 +13,8 @@ npm run test:unit
 npm run test:electron
 npm run test:e2e     # requires Playwright Chromium
 npm run knip         # unused files, exports and dependencies
+npm audit           # npm advisory audit
+npm run audit:rust   # RustSec audit for crates/Cargo.lock
 npm run build       # renderer only
 npm run package     # release addon + renderer + platform package
 ```
