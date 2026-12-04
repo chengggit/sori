@@ -1,12 +1,11 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
 
-  // Renderer, Electron and test entry points. Custom entry patterns replace
-  // Knip's defaults, so the relevant src index/main/cli pattern stays here too.
+  // Only list entries Knip cannot resolve. The Electron main process comes from
+  // package.json#main and the renderer from Vite via index.html.
   "entry": [
-    // The trailing ! keeps these patterns in --production mode.
-    "src/{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}!",
     // Loaded by path from electron/main/index.cjs, not imported.
+    // The trailing ! keeps it in --production mode.
     "electron/preload/index.cjs!",
   ],
 
