@@ -77,6 +77,7 @@ libraries; run any manual smoke check with a temporary `SORI_DATA_DIR`.
 ```sh
 npm run test:setup       # CI routing and Kiwi setup checks (temporary directories)
 npm run lint:rust        # Clippy for all Rust targets; warnings fail CI
+npm run lint:css         # Stylelint for global CSS and Svelte <style> blocks
 npm run test:core        # Rust domain tests
 npm run test:native      # Kiwi analysis through the addon
 npm run test:thumbnail   # background thumbnails keep the library responsive
@@ -90,6 +91,11 @@ npm run test:electron    # Electron IPC/security regressions (no display)
 npm run test:e2e         # Playwright renderer tests
 npm run format:check             # Prettier (with Svelte plugin)
 ```
+
+Stylelint uses `stylelint-config-recommended` for correctness only; Prettier
+owns formatting. `stylelint.config.js` parses Svelte `<style>` blocks with
+`postcss-html` and allows Svelte `:global()` plus the Tailwind v4 directives
+used in `src/app.css`.
 
 Script tests cover packaging file filters; the `minimatch` override keeps them
 compatible with electron-builder. Verify packaging changes with

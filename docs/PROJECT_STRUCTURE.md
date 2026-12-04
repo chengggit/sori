@@ -8,6 +8,7 @@ for prerequisites and the full check suite.
 npm ci
 npm run dev          # debug addon + Vite + Electron
 npm run typecheck
+npm run lint:css     # global CSS and Svelte <style> blocks
 npm run test:unit
 npm run test:electron
 npm run test:e2e     # requires Playwright Chromium

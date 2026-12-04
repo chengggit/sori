@@ -33,9 +33,10 @@
     "test:thumbnail": "node scripts/smoke-thumbnail.mjs",
     "lint:rust": "cargo clippy --manifest-path crates/Cargo.toml --workspace --all-targets -- -D warnings",
     "lint": "eslint .",
+    "lint:css": "stylelint \"src/**/*.{svelte,css}\"",
     "format:rust": "cargo fmt --manifest-path crates/Cargo.toml --all",
     "format:rust:check": "cargo fmt --manifest-path crates/Cargo.toml --all --check",
-    "check": "npm run typecheck && npm run lint && npm run lint:rust"
+    "check": "npm run typecheck && npm run lint && npm run lint:css && npm run lint:rust"
   },
   "dependencies": {
     "youtube-transcript-plus": "^2.0.5"
@@ -60,10 +61,13 @@
     "ffprobe-static": "^3.1.0",
     "globals": "^17.14.0",
     "pdfjs-dist": "^6.5.438",
+    "postcss-html": "^2.0.1",
     "prettier": "^3.10.1",
     "prettier-plugin-svelte": "^4.2.0",
     "proper-lockfile": "^4.1.2",
     "shadcn-svelte": "^1.8.2",
+    "stylelint": "^17.16.0",
+    "stylelint-config-recommended": "^18.0.0",
     "svelte": "^5.59.2",
     "svelte-check": "^4.7.8",
     "tailwind-merge": "^3.7.1",
