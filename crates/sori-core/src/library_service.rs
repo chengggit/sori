@@ -388,6 +388,7 @@ impl LibraryService {
     }
 
     pub fn refresh(&mut self) -> Result<(), String> {
+        self.error.clear();
         let items = self
             .connection()
             .and_then(|connection| documents::list(&connection))
@@ -415,6 +416,7 @@ impl LibraryService {
     }
 
     pub fn refresh_youtube_history(&mut self) -> Result<(), String> {
+        self.error.clear();
         let items = self
             .connection()
             .and_then(|connection| youtube::watch_history(&connection))
@@ -426,6 +428,7 @@ impl LibraryService {
     }
 
     pub fn refresh_videos(&mut self) -> Result<(), String> {
+        self.error.clear();
         let items = self
             .connection()
             .and_then(|connection| video_library::list(&connection))
@@ -453,6 +456,7 @@ impl LibraryService {
     }
 
     pub fn refresh_vocabulary(&mut self) -> Result<(), String> {
+        self.error.clear();
         let items = self
             .connection()
             .and_then(|connection| vocabulary::list(&connection))
@@ -559,6 +563,24 @@ mod tests {
         assert!(reopened
             .initialize(directory.to_string_lossy().into())
             .is_err());
+    }
+
+    #[test]
+    fn successful_refresh_clears_a_previous_error() {
+        let mut fixture = Fixture::new();
+        let service = &mut fixture.service;
+        service.add_document("Book".into(), "학교".into()).unwrap();
+        let connection = service.connection().unwrap();
+        connection
+            .execute("ALTER TABLE documents RENAME COLUMN title TO old_title", [])
+            .unwrap();
+        assert!(service.refresh().is_err());
+        assert!(!service.error.is_empty());
+        connection
+            .execute("ALTER TABLE documents RENAME COLUMN old_title TO title", [])
+            .unwrap();
+        service.refresh().unwrap();
+        assert!(service.error.is_empty());
     }
 
     #[test]
