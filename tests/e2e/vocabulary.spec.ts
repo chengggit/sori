@@ -103,11 +103,13 @@ async function seed(page: Page, mode = "normal") {
             word.definition = draft.meaning
               ? { ...word.definition, text: draft.meaning, note: draft.note || null }
               : null;
+            host.emitVocabChange();
           }
           if (name === "vocabulary:remove") {
             if (host.vocabRemoveFail)
               return { ok: false, data: null, error: "Could not remove saved word." };
             host.vocabEntries = host.vocabEntries.filter((x: any) => x.id !== input.id);
+            host.emitVocabChange();
           }
           return { ok: true, data: null, error: "" };
         },
@@ -205,6 +207,11 @@ test("Failed edits retain drafts and successful edits refresh the selected detai
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Could not update");
   await expect(dialog.getByLabel("Meaning", { exact: true })).toHaveValue("develop a technology");
+  const stateLoads = () =>
+    page.evaluate(
+      () => (window as any).vocabCalls.filter((call: any) => call.name === "library:state").length,
+    );
+  const loadsBeforeSave = await stateLoads();
   await page.evaluate(() => {
     (window as any).vocabEditFail = false;
     (window as any).vocabSlow = true;
@@ -215,6 +222,7 @@ test("Failed edits retain drafts and successful edits refresh the selected detai
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
   await expect(dialog).toHaveCount(0);
+  await expect.poll(stateLoads).toBe(loadsBeforeSave + 1);
   await expect(
     page.getByRole("button", { name: "More actions for 개발하다", exact: true }),
   ).toBeFocused();

@@ -62,7 +62,6 @@ export class LibraryModel {
         this.error = reply.error;
         return false;
       }
-      await this.load();
       return true;
     } catch (cause) {
       this.error = cause instanceof Error ? cause.message : String(cause);
