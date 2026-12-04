@@ -18,18 +18,44 @@ const videoMime = {
 const textCodecs = new Set(["subrip", "ass", "ssa", "mov_text", "webvtt", "text"]);
 const subtitleLimit = 8 * 1024 * 1024;
 const mediaFiles = new Map();
+let appOrigins = new Set();
+
+function setAppOrigins(origins) {
+  appOrigins = new Set(origins.filter(Boolean));
+}
+
+function requestOrigin(request) {
+  return request.headers?.get?.("origin") ?? "";
+}
+
+function isAppOrigin(origin) {
+  return Boolean(origin) && appOrigins.has(origin);
+}
+
+// Only the app renderer may read managed files. Embedded dictionary frames have
+// their own HTTPS origin and must not receive a CORS grant.
+function allowAppOrigin(request, headers) {
+  const origin = requestOrigin(request);
+  if (isAppOrigin(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
+}
+
+function rejectForeignOrigin(request) {
+  const origin = requestOrigin(request);
+  return origin && !isAppOrigin(origin);
+}
 
 async function serveThumbnail(request) {
   const match = /^sori-thumbnail:\/\/video\/([1-9]\d*)\.jpg$/.exec(request.url);
   if (!match) return new Response(null, { status: 404 });
   if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405 });
+  if (rejectForeignOrigin(request)) return new Response(null, { status: 403 });
   try {
     const path = join(app.getPath("userData"), "thumbnails", `${match[1]}.jpg`);
     const info = await stat(path);
     if (!info.isFile() || info.size > 8 * 1024 * 1024) return new Response(null, { status: 404 });
-    return new Response(request.method === "HEAD" ? null : await readFile(path), {
-      headers: { "Content-Type": "image/jpeg", "Access-Control-Allow-Origin": "*" },
-    });
+    const headers = allowAppOrigin(request, { "Content-Type": "image/jpeg" });
+    return new Response(request.method === "HEAD" ? null : await readFile(path), { headers });
   } catch {
     return new Response(null, { status: 404 });
   }
@@ -39,6 +65,7 @@ async function servePdf(request) {
   const match = /^sori-pdf:\/\/pdf\/(\d+)\.pdf$/.exec(request.url);
   if (!match) return new Response(null, { status: 404 });
   if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405 });
+  if (rejectForeignOrigin(request)) return new Response(null, { status: 403 });
 
   const path = join(app.getPath("userData"), "pdfs", `${match[1]}.pdf`);
   let info;
@@ -51,11 +78,10 @@ async function servePdf(request) {
 
   let start = 0;
   let end = info.size - 1;
-  const headers = {
+  const headers = allowAppOrigin(request, {
     "Content-Type": "application/pdf",
     "Accept-Ranges": "bytes",
-    "Access-Control-Allow-Origin": "*",
-  };
+  });
   const range = request.headers.get("range");
   const unsatisfiable = () =>
     new Response(null, {
@@ -150,6 +176,7 @@ function currentMedia(id) {
 }
 
 module.exports = {
+  setAppOrigins,
   serveThumbnail,
   servePdf,
   serveMedia,

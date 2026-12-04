@@ -24,6 +24,10 @@ Rust core.
 | Renderer → `platform` → Electron main                                                           | Caption fetching, KRDict view, dialogs, media/PDF protocols |
 | Trusted frames                                                                                  | YouTube IFrame player and embedded dictionary sites         |
 
+Packaged renderer pages are served from the privileged `sori-app://` protocol,
+whose handler supplies the CSP. The managed `sori-pdf://` and
+`sori-thumbnail://` resources grant CORS only to the app renderer origin.
+
 ### Command path
 
 Every renderer-facing command enters through `platform.invoke` in `src/platform.ts`,
@@ -102,8 +106,9 @@ Rust keeps only bounded subprocess output.
 | Explore / discovery | Subscriptions and Discovery models                                    | Search results are in-memory; SQLite writes go through Rust commands. Feed ordering lives in `lib/youtube/feed.ts`.     |
 | History             | `lib/history`                                                         | Sorts native watch timestamps; Rust batch lookups enrich display only. Missing local media stays listed with an error.  |
 
-Embedded dictionary frames keep a separate session and an Open in browser
-fallback; IPC and resource origins stay restricted.
+The KRDict website view keeps a separate session; other embedded dictionary
+frames are HTTPS iframes with an Open in browser fallback. IPC and managed
+resource origins stay restricted.
 
 ## Reading and media
 
