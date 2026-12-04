@@ -81,7 +81,11 @@ jobs:
           npm ci
       - run: npm run format:check
         if: matrix.os == 'ubuntu-24.04' && needs.changes.outputs.run_ci == 'true'
+      - run: npm run lint
+        if: matrix.os == 'ubuntu-24.04' && needs.changes.outputs.run_ci == 'true'
       - run: npm run lint:css
+        if: matrix.os == 'ubuntu-24.04' && needs.changes.outputs.run_ci == 'true'
+      - run: npm run knip
         if: matrix.os == 'ubuntu-24.04' && needs.changes.outputs.run_ci == 'true'
       - name: Cache Rust dependencies and build outputs
         uses: Swatinem/rust-cache@v2
@@ -100,6 +104,8 @@ jobs:
         run: npm run setup:kiwi
       - run: npm run test:setup
         if: needs.changes.outputs.setup == 'true' && (matrix.os == 'ubuntu-24.04' || needs.changes.outputs.full == 'true')
+      - run: npm run format:rust:check
+        if: needs.changes.outputs.native == 'true' && matrix.os == 'ubuntu-24.04'
       - run: npm run lint:rust
         if: needs.changes.outputs.native == 'true'
       - run: npm run test:core

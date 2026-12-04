@@ -27,6 +27,8 @@ CI validates and packages; publication is manual. The workflow is
 
 - **Union** — mixed changes run the union of affected checks; formatting runs
   once on Linux for non-documentation changes.
+- **Static checks** — Prettier, ESLint, Stylelint and Knip run on Linux whenever
+  any non-documentation path changed; Rust formatting runs with native checks.
 - **Docs exemption** — root Markdown, `docs/**` and release notes under
   `.github/releases/` skip builds and tests.
 - **Full validation** — manual runs, version tags, unknown files, empty diffs and

@@ -89,7 +89,7 @@ npm run test:migration   # database upgrade compatibility (temporary DB)
 npm run test:unit        # Vitest helpers
 npm run test:electron    # Electron IPC/security regressions (no display)
 npm run test:e2e         # Playwright renderer tests
-npm run knip             # unused files, exports and dependencies (advisory)
+npm run knip             # unused files, exports and dependencies; CI runs it on Linux
 npm run format:check             # Prettier (Svelte and Tailwind plugins)
 npm audit               # npm advisory audit; does not modify the lockfile
 npm run audit:rust       # RustSec audit against crates/Cargo.lock
@@ -97,7 +97,8 @@ npm run audit:rust       # RustSec audit against crates/Cargo.lock
 
 Knip reads `knip.jsonc` and covers the Vite renderer, Electron main/preload,
 scripts, tests and the shadcn-svelte barrels. Run `npx knip --production` to
-focus on shipped code. The OpenCode Knip MCP server is configured in
+focus on shipped code. Knip and ESLint run in CI on Linux for every
+non-documentation change. The OpenCode Knip MCP server is configured in
 `.opencode/opencode.json`.
 
 Stylelint uses `stylelint-config-recommended` for correctness only; Prettier
