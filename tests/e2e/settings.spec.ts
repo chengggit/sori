@@ -25,7 +25,7 @@ async function seed(page: Page, route = "/#/settings", failing = false) {
           if (name === "dictionary:settings" && host.settingsFail)
             return fail("Could not read connection settings.");
           if (name === "dictionary:settings")
-            return ok({ provider: state.provider, hasKey: !!state.krdict, key: state.krdict || null });
+            return ok({ provider: state.provider, hasKey: !!state.krdict });
           if (/^dictionary:(saveKey|removeKey|select)$/.test(name)) {
             if (host.settingsSlow) await new Promise((resolve) => setTimeout(resolve, 500));
             if (host.settingsMutationFail) return fail("Could not save connection settings.");
@@ -96,7 +96,9 @@ test("General appearance selection persists across reloads", async ({ page }) =>
   await expect(page.getByRole("combobox", { name: "Appearance", exact: true })).toHaveText("Dark");
 });
 
-test("KRDict selection, validation, replacement and removal show canonical state", async ({ page }) => {
+test("KRDict selection, validation, write-only replacement and removal show canonical state", async ({
+  page,
+}) => {
   await seed(page);
   await category(page, "Dictionaries").click();
   const provider = page.getByRole("combobox", { name: "Analysis provider" });
@@ -114,26 +116,29 @@ test("KRDict selection, validation, replacement and removal show canonical state
   await expect(key).toHaveValue("bad");
   await key.fill(saved);
   await key.press("Enter");
-  await expect(key).toHaveValue(saved);
+  await expect(key).toHaveValue("");
   await expect(page.getByText("KRDict API key saved.", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("krdict-key-saved")).toContainText("never shown again");
   await expect(provider).toHaveText("KRDict");
+
   const replacement = "fedcba9876543210fedcba9876543210";
   await key.fill(replacement);
   await key.press("Enter");
-  await expect(key).toHaveValue(replacement);
+  await expect(key).toHaveValue("");
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(provider).toHaveText("KRDict");
+
   await page.evaluate(() => {
     (window as any).settingsMutationFail = true;
   });
-  await key.fill("");
-  await key.press("Enter");
+  await page.getByTestId("remove-krdict-key").click();
   await expect(page.getByRole("alert")).toContainText("Could not save");
   await expect(provider).toHaveText("KRDict");
-  await expect(key).toHaveValue("");
+  await expect(page.getByTestId("krdict-key-saved")).toBeVisible();
   await page.evaluate(() => {
     (window as any).settingsMutationFail = false;
   });
-  await key.press("Enter");
+  await page.getByTestId("remove-krdict-key").click();
   await expect(provider).toHaveText("Wiktionary");
   await expect(key).toHaveCount(0);
   await expect(page.getByText("KRDict key removed.", { exact: true })).toBeVisible();

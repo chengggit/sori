@@ -77,6 +77,9 @@ added in **Settings**:
 
 Custom dictionaries need a name and an HTTPS link, with `{word}` where the word goes.
 
+The saved KRDict key is write-only: Sori never shows it again. Enter a new key
+to replace it, or use **Remove key** to delete it.
+
 We recommend KRDict as your main dictionary.
 Request a key through the
 [KRDict API application page](https://krdict.korean.go.kr/eng/openApi/openApiRegister),

@@ -100,6 +100,10 @@ fn input(payload: &Value) -> Result<Value, String> {
         .ok_or_else(|| "Provide input.".to_string())
 }
 
+fn dictionary_settings(has_key: bool, provider: String) -> Value {
+    json!({ "provider": provider, "hasKey": has_key })
+}
+
 /// Single entry point for the Node addon. Uses the same `{ok, data, error}`
 /// envelope as the Qt bridge so the renderer contract does not change.
 pub fn invoke(command: &str, payload: &Value) -> Value {
@@ -281,7 +285,7 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
         })()),
         "dictionary:settings" => bridge::reply((|| {
             let (key, provider) = krdict::read_settings(&library()?.connection()?)?;
-            Ok(json!({ "provider": provider, "hasKey": key.is_some(), "key": key }))
+            Ok(dictionary_settings(key.is_some(), provider))
         })()),
         "dictionary:saveKey" => bridge::reply((|| {
             let key = text(payload, "key")?;
@@ -388,6 +392,13 @@ mod tests {
             invoke("app:ping", &json!({})),
             json!({ "ok": true, "data": "pong", "error": "" })
         );
+    }
+
+    #[test]
+    fn dictionary_settings_never_return_the_key() {
+        let value = dictionary_settings(true, "krdict".into());
+        assert_eq!(value, json!({"provider": "krdict", "hasKey": true}));
+        assert!(value.get("key").is_none());
     }
 
     #[test]

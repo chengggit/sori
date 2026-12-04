@@ -10,7 +10,6 @@ import type { Response } from "../../envelope";
 export class SettingsModel {
   provider = $state<DictionaryProvider>("wiktionary");
   krdictKey = $state("");
-  savedKrdictKey = $state("");
   hasKrdictKey = $state(false);
   dictionary = $state({ loading: true, busy: false, ready: false, error: "", message: "" });
   private active = true;
@@ -28,8 +27,7 @@ export class SettingsModel {
       this.dictionary.ready = true;
       this.provider = reply.data.provider;
       this.hasKrdictKey = reply.data.hasKey;
-      this.savedKrdictKey = reply.data.key ?? "";
-      this.krdictKey = this.savedKrdictKey;
+      this.krdictKey = "";
     }
   }
   private async mutate(command: () => Promise<Response<null>>, message: string) {
@@ -52,8 +50,8 @@ export class SettingsModel {
   }
   commitKrdict(selectAfterSave = false) {
     const key = this.krdictKey.trim();
-    if (key === this.savedKrdictKey) return Promise.resolve();
-    return key ? this.saveKrdict(key, selectAfterSave) : this.removeKrdict();
+    if (!key) return Promise.resolve();
+    return this.saveKrdict(key, selectAfterSave);
   }
   private saveKrdict(key: string, selectAfterSave: boolean) {
     return this.mutate(async () => {

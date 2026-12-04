@@ -105,7 +105,9 @@
             aria-label="KRDict API key"
             autocomplete="off"
             spellcheck={false}
-            placeholder="Paste your 32-character KRDict key"
+            placeholder={model.hasKrdictKey
+              ? "Enter a new 32-character key to replace it"
+              : "Paste your 32-character KRDict key"}
             bind:value={model.krdictKey}
             disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
             onkeydown={(event: KeyboardEvent) => {
@@ -116,6 +118,21 @@
             }}
             onblur={commitKrdictKey}
           />
+          {#if model.hasKrdictKey}
+            <p class="hint" data-testid="krdict-key-saved">
+              A key is saved. It is never shown again; enter a new key to replace it.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              class="justify-self-start"
+              data-testid="remove-krdict-key"
+              disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
+              onclick={() => void model.removeKrdict()}
+            >
+              Remove key
+            </Button>
+          {/if}
         </div>
       {/if}
       {#if model.dictionary.error}<p role="alert" class="settings-error">

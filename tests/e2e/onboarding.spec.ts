@@ -19,8 +19,7 @@ async function seed(page: Page) {
           return { ok: false, data: null, error: "Import failed." };
         if (command === "library:state")
           data = { documents: [], videos: [], vocabulary: [], youtubeHistory: [], error: "" };
-        if (command === "dictionary:settings")
-          data = { provider: "wiktionary", hasKey: false, key: null };
+        if (command === "dictionary:settings") data = { provider: "wiktionary", hasKey: false };
         if (command === "youtube:subscriptions") data = channels.map((item) => ({ ...item }));
         if (command === "youtube:addSubscription") {
           if ((window as any).welcomeFailChannel)
