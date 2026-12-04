@@ -480,6 +480,15 @@ test("YouTube overlay fades, wakes on embedded pointer activity and stays in ful
   await page.locator("body").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Space");
   await expect(overlay).toHaveCSS("opacity", "0", { timeout: 5000 });
+  const embedCalls = () =>
+    page.evaluate(
+      () =>
+        (window as any).watchCalls.filter((call: any) => call.name === "youtube:embedSettings").length,
+    );
+  await page.waitForTimeout(600);
+  const settled = await embedCalls();
+  await page.waitForTimeout(1000);
+  expect(await embedCalls()).toBe(settled);
   await page.evaluate(() => {
     const box = document.querySelector('[data-testid="watch-stage"]')!.getBoundingClientRect();
     (window as any).watchEvent({

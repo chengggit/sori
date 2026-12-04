@@ -9,9 +9,20 @@
   let status = $state("loading");
   let error = $state("");
   let retry = $state<() => void>(() => {});
+  let syncNow = $state<((reload?: boolean) => void) | undefined>();
+  $effect(() => {
+    if (!syncNow) return;
+    // Native views do not participate in DOM layout; follow slide, zoom and
+    // dialog changes at a low rate while this tab is active.
+    syncNow();
+    if (!active) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) syncNow?.();
+    }, 250);
+    return () => clearInterval(timer);
+  });
   onMount(() => {
     let alive = true;
-    let frame = 0;
     let last = "";
     let sequence = 0;
     function sync(reload = false) {
@@ -48,13 +59,14 @@
         });
     }
     retry = () => sync(true);
-    // Native views don't participate in DOM layout. Track slide/zoom/scroll geometry,
-    // sending IPC only when bounds, word, or visibility actually change.
-    function update() {
-      sync();
-      frame = requestAnimationFrame(update);
-    }
-    frame = requestAnimationFrame(update);
+    syncNow = sync;
+    const requestSync = () => syncNow?.();
+    const observer = new ResizeObserver(requestSync);
+    observer.observe(host);
+    const body = host.closest(".body");
+    if (body) observer.observe(body);
+    window.addEventListener("resize", requestSync);
+    window.addEventListener("scroll", requestSync, true);
     const stopState = platform.onEvent("dictionary-view-state", (payload) => {
       const data = (payload as { data: { id: string; status: string; error: string } }).data;
       if (data?.id === id) {
@@ -71,7 +83,9 @@
     window.addEventListener("beforeunload", close);
     return () => {
       alive = false;
-      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", requestSync);
+      window.removeEventListener("scroll", requestSync, true);
       stopState();
       stopEscape();
       window.removeEventListener("beforeunload", close);

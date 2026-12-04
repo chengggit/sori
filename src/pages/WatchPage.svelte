@@ -69,19 +69,21 @@
   // inspect that frame for the sheet's class; poll only while it can be open.
   let youtubeSettingsOpen = $state(false);
   $effect(() => {
-    // YouTube's controls and our own can auto-hide independently; keep
-    // checking for as long as the embed is mounted.
+    // YouTube's controls and our own can auto-hide independently. Poll only
+    // while controls can be open, and keep polling while the sheet is open so
+    // closing it is still detected.
     if (!youtubeId) {
       youtubeSettingsOpen = false;
       return;
     }
+    if (!awake && !menuOpen && !selected && !youtubeSettingsOpen) return;
     let active = true;
     const check = async () => {
       const reply = await youtubeEmbedSettings();
       if (active) youtubeSettingsOpen = reply.ok && !!reply.data;
     };
     void check();
-    const timer = setInterval(() => void check(), 400);
+    const timer = setInterval(() => void check(), 500);
     return () => {
       active = false;
       clearInterval(timer);
