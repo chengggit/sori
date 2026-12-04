@@ -9,7 +9,7 @@ mod scrape;
 mod store;
 pub(crate) use parsing::*;
 pub(crate) use scrape::{
-    channel_profiles, feed, resolve_channel, search, search_channels, video_details, Channel,
+    channel_profiles, feed, resolve_channel, search, search_channels, video_details, Channel, Feed,
 };
 pub(crate) use store::*;
 

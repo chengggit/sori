@@ -2,9 +2,11 @@ import { tick } from "svelte";
 import { platform } from "../../platform";
 import { mixSubscriptionFeed } from "../youtube/feed";
 import {
+  feedFailureNotice,
   searchYouTube,
   subscriptionFeed,
   subscriptions,
+  type FeedFailure,
   type YouTubeVideo,
   type Subscription,
 } from "../youtube/commands";
@@ -16,6 +18,7 @@ export class Discovery {
   loadingMore = $state(false);
   error = $state("");
   notice = $state("");
+  partialError = $state("");
   query = $state("");
   nextPage = $state("");
   private generation = 0;
@@ -69,6 +72,7 @@ export class Discovery {
     this.query = nextQuery;
     this.error = "";
     this.notice = "";
+    this.partialError = "";
     this.loading = !append;
     this.loadingMore = append;
     // The refreshed configuration is awaited below through `this.ready`.
@@ -102,7 +106,12 @@ export class Discovery {
       this.error = reply.error || "Could not load videos. Try again.";
       return;
     }
-    const data = reply.data as { videos: YouTubeVideo[]; nextPageToken?: string };
+    const data = reply.data as {
+      videos: YouTubeVideo[];
+      nextPageToken?: string;
+      failures?: FeedFailure[];
+    };
+    this.partialError = !this.query && data.failures?.length ? feedFailureNotice(data.failures) : "";
     // Local deduplication for one reply; not reactive state.
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const seen = new Set<string>();

@@ -207,11 +207,30 @@ pub fn cached(
     Ok(body)
 }
 
+/// Serialize tests that use the process-wide cache and cooldown.
+#[cfg(test)]
+pub fn test_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Clear cached responses and cooldown; used by tests only.
 #[cfg(test)]
 pub fn reset() {
     cache().lock().unwrap_or_else(|e| e.into_inner()).clear();
     *cooldown().lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// Seed a cached response so feed behavior can be tested without network access.
+#[cfg(test)]
+pub fn cache_for_test(key: &str, body: &[u8]) {
+    cache().lock().unwrap_or_else(|e| e.into_inner()).insert(
+        key.to_owned(),
+        CacheEntry {
+            body: body.to_vec(),
+            expires: Instant::now() + Duration::from_secs(60),
+        },
+    );
 }
 
 #[cfg(test)]
@@ -275,6 +294,7 @@ mod tests {
     fn cache_reuses_a_live_entry() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         use std::sync::Arc;
+        let _guard = test_lock();
         reset();
         let calls = Arc::new(AtomicUsize::new(0));
         let count = Arc::clone(&calls);

@@ -323,9 +323,9 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
                     thumbnail: None,
                 })
                 .collect();
-            let videos = youtube::feed(&channels).map_err(|error| error.message())?;
+            let feed: youtube::Feed = youtube::feed(&channels).map_err(|error| error.message())?;
             // One uploads-playlist page per channel; the feed has no pagination.
-            Ok(json!({ "videos": videos }))
+            Ok(feed)
         })()),
         "youtube:addSubscription" => bridge::reply((|| {
             let input = text(payload, "input")?;
