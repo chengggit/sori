@@ -123,7 +123,7 @@
 <div class="library-page">
   <div class="library-toolbar">
     <div class="relative w-full max-w-[440px]">
-      <Search class="pointer-events-none absolute left-3 top-3 text-muted-foreground" size={15} />
+      <Search class="pointer-events-none absolute top-3 left-3 text-muted-foreground" size={15} />
       <Input
         bind:ref={searchField}
         class="h-[38px] bg-card pl-9 text-[13px]"
@@ -262,7 +262,7 @@
         <span>Text</span>
         <textarea
           aria-label="Text"
-          class="min-h-16 max-h-none flex-1 [field-sizing:fixed] rounded-xl border border-input bg-transparent p-3 font-[family-name:var(--font-mixed)] text-[15px] font-normal outline-none placeholder:text-muted-foreground"
+          class="[field-sizing:fixed] max-h-none min-h-16 flex-1 rounded-xl border border-input bg-transparent p-3 font-[family-name:var(--font-mixed)] text-[15px] font-normal outline-none placeholder:text-muted-foreground"
           placeholder="Paste or type Korean text"
           bind:value={draftText}
           disabled={library.busy}></textarea>
@@ -302,7 +302,7 @@
 >
   <Sheet.Content
     onCloseAutoFocus={restoreFocus}
-    class="max-w-[500px] rounded-2xl border-0 gap-0 pb-0"
+    class="max-w-[500px] gap-0 rounded-2xl border-0 pb-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
     data-testid={removal?.video ? "delete-video-confirm" : "delete-confirm"}
   >

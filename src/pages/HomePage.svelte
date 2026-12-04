@@ -106,7 +106,7 @@
           </span>
           {#if recent.duration > 0}
             <span
-              class="shrink-0 whitespace-nowrap text-xs text-muted-foreground"
+              class="shrink-0 text-xs whitespace-nowrap text-muted-foreground"
               data-testid="resume-remaining"
             >
               {formatTime(Math.max(0, recent.duration - recent.seconds))} left

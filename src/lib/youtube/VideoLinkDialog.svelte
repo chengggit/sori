@@ -26,7 +26,7 @@
 <Sheet.Root bind:open>
   <Sheet.Content
     overlayProps={{ style: "backdrop-filter: none;" }}
-    class="max-w-md rounded-2xl border-transparent gap-0 pb-0"
+    class="max-w-md gap-0 rounded-2xl border-transparent pb-0"
   >
     <Sheet.Header>
       <Sheet.Title class="text-base font-semibold">Open a YouTube video</Sheet.Title><Sheet.Description>

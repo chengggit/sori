@@ -172,7 +172,7 @@
   <Sheet.Content
     showCloseButton={!vocabulary.busy}
     onCloseAutoFocus={restoreDialogFocus}
-    class="max-w-[500px] rounded-2xl border-transparent gap-0 pb-0"
+    class="max-w-[500px] gap-0 rounded-2xl border-transparent pb-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
     onEscapeKeydown={(event: Event) => {
       if (vocabulary.busy) event.preventDefault();
@@ -203,7 +203,7 @@
   <Sheet.Content
     showCloseButton={!vocabulary.busy}
     onCloseAutoFocus={restoreDialogFocus}
-    class="max-w-[380px] rounded-2xl border-transparent gap-0 pb-0"
+    class="max-w-[380px] gap-0 rounded-2xl border-transparent pb-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
     onEscapeKeydown={(event: Event) => {
       if (vocabulary.busy) event.preventDefault();

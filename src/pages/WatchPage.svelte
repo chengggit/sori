@@ -579,7 +579,7 @@
             </Button>
             <Popover.Root bind:open={optionsOpen}>
               <Popover.Trigger
-                class="p-2 rounded-md hover:bg-neutral-hover"
+                class="rounded-md p-2 hover:bg-neutral-hover"
                 aria-label="Transcript options"
               >
                 <MoreVertical size={16} />

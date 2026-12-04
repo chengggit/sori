@@ -68,6 +68,7 @@
     "postcss-html": "^2.0.1",
     "prettier": "^3.10.1",
     "prettier-plugin-svelte": "^4.2.0",
+    "prettier-plugin-tailwindcss": "^0.8.1",
     "proper-lockfile": "^4.1.2",
     "shadcn-svelte": "^1.8.2",
     "stylelint": "^17.16.0",

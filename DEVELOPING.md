@@ -90,7 +90,7 @@ npm run test:unit        # Vitest helpers
 npm run test:electron    # Electron IPC/security regressions (no display)
 npm run test:e2e         # Playwright renderer tests
 npm run knip             # unused files, exports and dependencies (advisory)
-npm run format:check             # Prettier (with Svelte plugin)
+npm run format:check             # Prettier (Svelte and Tailwind plugins)
 ```
 
 Knip reads `knip.jsonc` and covers the Vite renderer, Electron main/preload,
@@ -102,6 +102,10 @@ Stylelint uses `stylelint-config-recommended` for correctness only; Prettier
 owns formatting. `stylelint.config.js` parses Svelte `<style>` blocks with
 `postcss-html` and allows Svelte `:global()` plus the Tailwind v4 directives
 used in `src/app.css`.
+
+Prettier uses `prettier-plugin-svelte` and `prettier-plugin-tailwindcss`. The
+Tailwind plugin sorts utility classes in `class` attributes and inside `cn()` and
+`tv()` calls, with `src/app.css` as the Tailwind v4 stylesheet.
 
 Script tests cover packaging file filters; the `minimatch` override keeps them
 compatible with electron-builder. Verify packaging changes with

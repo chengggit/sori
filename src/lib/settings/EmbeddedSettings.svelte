@@ -149,7 +149,7 @@
         onlostpointercapture={() => (drag = null)}
       >
         <Checkbox label={label(id)} checked={enabled} showLabel={false} onchange={() => toggle(id)} />
-        <span class="min-w-0 flex-1 break-words text-[13px]">{label(id)}</span>
+        <span class="min-w-0 flex-1 text-[13px] break-words">{label(id)}</span>
         {#if id.startsWith("custom-")}
           <Button
             variant="ghost"
@@ -207,7 +207,7 @@
       <Plus size={15} />
     </Button>
   </form>
-  {#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
+  {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
   <p class="hint">Use {"{word}"} for the selected word. HTTPS URLs are supported.</p>
 </section>
 

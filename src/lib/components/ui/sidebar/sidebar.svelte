@@ -38,7 +38,7 @@
       data-slot="sidebar"
       data-mobile="true"
       class={cn(
-        "data-[side=left]:w-(--sidebar-width) data-[side=right]:w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden",
+        "bg-sidebar p-0 text-sidebar-foreground data-[side=left]:w-(--sidebar-width) data-[side=right]:w-(--sidebar-width) [&>button]:hidden",
         className,
       )}
       style="--sidebar-width: {SIDEBAR_WIDTH_MOBILE};"
@@ -67,7 +67,7 @@
     <div
       data-slot="sidebar-gap"
       class={cn(
-        "transition-[width] duration-200 ease-linear relative w-(--sidebar-width) bg-transparent",
+        "relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear",
         "group-data-[collapsible=offcanvas]:w-0",
         "group-data-[side=right]:rotate-180",
         variant === "floating" || variant === "inset"
@@ -91,7 +91,7 @@
       <div
         data-sidebar="sidebar"
         data-slot="sidebar-inner"
-        class="bg-sidebar group-data-[variant=floating]:ring-sidebar-border group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:shadow-sm group-data-[variant=floating]:ring-1 flex size-full flex-col"
+        class="flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:shadow-sm group-data-[variant=floating]:ring-1 group-data-[variant=floating]:ring-sidebar-border"
       >
         {@render children?.()}
       </div>

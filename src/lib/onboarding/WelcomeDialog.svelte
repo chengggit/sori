@@ -102,7 +102,7 @@
   }}
 >
   <Sheet.Content
-    class="max-w-[600px] rounded-2xl border-0 gap-0 pb-0"
+    class="max-w-[600px] gap-0 rounded-2xl border-0 pb-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
     showCloseButton={false}
     onEscapeKeydown={(event: Event) => {
@@ -165,7 +165,7 @@
           <div class="grid gap-3 px-6 pb-4 sm:grid-cols-2">
             <Button
               variant="outline"
-              class="h-auto min-h-28 flex-col items-start whitespace-normal p-4 text-left"
+              class="h-auto min-h-28 flex-col items-start p-4 text-left whitespace-normal"
               disabled={model.busy || moving}
               onclick={() => {
                 model.importError = "";
@@ -180,7 +180,7 @@
             </Button>
             <Button
               variant="outline"
-              class="h-auto min-h-28 flex-col items-start whitespace-normal p-4 text-left"
+              class="h-auto min-h-28 flex-col items-start p-4 text-left whitespace-normal"
               disabled={model.busy || moving}
               onclick={() => model.importContent("video")}
             >

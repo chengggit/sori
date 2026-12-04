@@ -16,7 +16,7 @@
   }}
 >
   <Sheet.Content
-    class="w-[560px] max-w-[calc(100vw-32px)] rounded-2xl border-transparent gap-0 pb-0"
+    class="w-[560px] max-w-[calc(100vw-32px)] gap-0 rounded-2xl border-transparent pb-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
   >
     <Sheet.Header>
