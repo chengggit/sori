@@ -19,36 +19,44 @@
   let blocks = $state<TokenBlock[]>();
   let error = $state("");
   let loading = $state(false);
-  let disposed = false;
-  async function analyze() {
-    if (loading || disposed) return;
+  let visible = $state(false);
+  let request = 0;
+  async function analyze(currentText = text) {
+    const generation = ++request;
     loading = true;
     error = "";
     try {
-      const tokens = await tokenizeText(text);
-      if (!disposed) blocks = tokenBlocks(text, tokens);
+      const tokens = await tokenizeText(currentText);
+      if (generation === request) blocks = tokenBlocks(currentText, tokens);
     } catch (cause) {
-      if (!disposed) error = String(cause);
+      if (generation === request) error = String(cause);
     } finally {
-      if (!disposed) loading = false;
+      if (generation === request) loading = false;
     }
   }
   $effect(() => {
     if (!element || !root) return;
-    disposed = false;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
           observer.disconnect();
-          void analyze();
+          visible = true;
         }
       },
       { root, rootMargin: "200px" },
     );
     observer.observe(element);
+    return () => observer.disconnect();
+  });
+  $effect(() => {
+    // Text can change in place when a subtitle track is replaced.
+    const currentText = text;
+    if (!visible) return;
+    blocks = undefined;
+    error = "";
+    void analyze(currentText);
     return () => {
-      disposed = true;
-      observer.disconnect();
+      request++;
     };
   });
 </script>
@@ -75,7 +83,7 @@
       role="alert"
     >
       {error}
-      <button type="button" class="underline" disabled={loading} onclick={analyze}>
+      <button type="button" class="underline" disabled={loading} onclick={() => void analyze()}>
         Retry token analysis
       </button>
     </span>{/if}
