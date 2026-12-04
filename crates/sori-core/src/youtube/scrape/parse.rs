@@ -300,17 +300,29 @@ pub fn avatar_url(value: &Value) -> Option<String> {
 
 fn views_from_text(value: Option<&Value>) -> Option<u64> {
     let text = renderer_text(value?)?;
-    parse_views(text.split_whitespace().next()?)
+    text.split_whitespace().find_map(parse_views)
 }
 
-/// Parse compact view counts such as `254`, `3.1K` or `2.6M`.
+/// Parse compact view counts such as `254`, `3.1K`, `2.6M`, `1.1만회` or
+/// `조회수 1.1만회` from localized page text.
 fn parse_views(text: &str) -> Option<u64> {
-    let text = text.trim().replace(',', "");
-    let (number, multiplier) = match text.chars().last()? {
+    let compact = text.trim().replace([',', ' '], "");
+    let start = compact.find(|character: char| character.is_ascii_digit())?;
+    let mut text = &compact[start..];
+    for suffix in ["views", "view", "회"] {
+        if let Some(stripped) = text.strip_suffix(suffix) {
+            text = stripped;
+        }
+    }
+    let (number, multiplier): (&str, u64) = match text.chars().last()? {
         'K' | 'k' => (&text[..text.len() - 1], 1_000),
         'M' | 'm' => (&text[..text.len() - 1], 1_000_000),
         'B' | 'b' => (&text[..text.len() - 1], 1_000_000_000),
-        _ => (text.as_str(), 1),
+        '천' => (&text[..text.len() - '천'.len_utf8()], 1_000),
+        '만' => (&text[..text.len() - '만'.len_utf8()], 10_000),
+        '억' => (&text[..text.len() - '억'.len_utf8()], 100_000_000),
+        '조' => (&text[..text.len() - '조'.len_utf8()], 1_000_000_000_000),
+        _ => (text, 1),
     };
     let value = number.parse::<f64>().ok()?;
     (!value.is_sign_negative()).then(|| (value * multiplier as f64).round() as u64)
@@ -570,7 +582,31 @@ mod tests {
         assert_eq!(parse_views("3.1K"), Some(3100));
         assert_eq!(parse_views("2.6M"), Some(2_600_000));
         assert_eq!(parse_views("1,200"), Some(1200));
+        assert_eq!(parse_views("1.1만회"), Some(11_000));
+        assert_eq!(parse_views("조회수 1.1만회"), Some(11_000));
+        assert_eq!(parse_views("1.2천"), Some(1_200));
+        assert_eq!(parse_views("3억"), Some(300_000_000));
+        assert_eq!(parse_views("9,300 views"), Some(9_300));
         assert_eq!(parse_views("views"), None);
+    }
+
+    #[test]
+    fn parses_korean_localized_video_renderers() {
+        let data = json!({
+            "contents": {"section": {"contents": [
+                {"videoRenderer": {
+                    "videoId": "dQw4w9WgXcQ",
+                    "title": {"simpleText": "한국어 영상"},
+                    "ownerText": {"simpleText": "채널"},
+                    "publishedTimeText": {"simpleText": "5일 전"},
+                    "viewCountText": {"simpleText": "조회수 1.1만회"}
+                }}
+            ]}}
+        });
+        let videos = parse_videos(&data);
+        assert_eq!(videos.len(), 1);
+        assert_eq!(videos[0].view_count, Some(11_000));
+        assert_eq!(videos[0].published_at.as_deref(), Some("5일 전"));
     }
 
     #[test]
@@ -594,7 +630,7 @@ mod tests {
                     }}}}},
                     "metadata": {"contentMetadataViewModel": {"metadataRows": [
                         {"metadataParts": [{"text": {"content": "Channel"}}]},
-                        {"metadataParts": [{"text": {"content": "9300"}}, {"text": {"content": "5d ago"}}]}
+                        {"metadataParts": [{"text": {"content": "조회수 9,300회"}}, {"text": {"content": "5일 전"}}]}
                     ]}}
                 }},
                 "contentImage": {"thumbnailViewModel": {"overlays": [
@@ -622,7 +658,7 @@ mod tests {
         assert_eq!(videos.len(), 1);
         assert_eq!(videos[0].id, "dQw4w9WgXcQ");
         assert_eq!(videos[0].channel, "Channel");
-        assert_eq!(videos[0].published_at.as_deref(), Some("5d ago"));
+        assert_eq!(videos[0].published_at.as_deref(), Some("5일 전"));
         assert_eq!(videos[0].view_count, Some(9300));
         assert_eq!(videos[0].duration_seconds, Some(2058));
         assert_eq!(
