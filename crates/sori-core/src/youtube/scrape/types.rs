@@ -41,8 +41,6 @@ pub struct Channel {
     pub channel_id: String,
     pub title: String,
     pub uploads_playlist_id: String,
-    pub handle: Option<String>,
-    pub thumbnail: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
@@ -51,9 +49,6 @@ pub struct VideoDetails {
     pub channel_thumbnail: Option<String>,
     pub view_count: Option<u64>,
     pub published_at: Option<String>,
-    /// Used internally to filter Shorts; not part of the renderer payload.
-    #[serde(skip)]
-    pub duration: Option<u64>,
 }
 
 pub type Profiles = HashMap<String, String>;

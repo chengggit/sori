@@ -22,8 +22,6 @@
   );
   onMount(() => {
     scroller = document.querySelector<HTMLElement>('[data-testid="page-content"]');
-    const oldId = new URLSearchParams(location.hash.split("?")[1] ?? "").get("v");
-    if (oldId && /^[\w-]{11}$/.test(oldId)) location.hash = `#/watch?v=${oldId}&from=explore`;
     void model.initialize().then(async () => {
       if (!active) return;
       query = model.selection?.kind === "search" ? model.selection.query : "";

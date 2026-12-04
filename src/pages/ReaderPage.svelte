@@ -27,7 +27,7 @@
 
   let workspace: HTMLDivElement | null = $state(null);
 
-  type Passage = { text: string; start: number; tokens: KoreanToken[] };
+  type Passage = { text: string; start: number };
 
   let document = $state<DocumentView | null>(null);
   let passages = $state<Passage[]>([]);
@@ -83,8 +83,7 @@
     document = result.data;
     if (result.data.pdfPath) return;
 
-    const parts = readingPassages(result.data.content);
-    passages = parts.map((part) => ({ ...part, tokens: [] as KoreanToken[] }));
+    passages = readingPassages(result.data.content);
     await tick();
     if (!active) return;
 
