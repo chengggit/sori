@@ -1,6 +1,6 @@
 import type { KoreanToken } from "../nlp/tokenization";
 
-export function dictionaryForm(token: KoreanToken) {
+function dictionaryForm(token: KoreanToken) {
   const tag = token.tag.split("-")[0];
   if (/^[JE]/.test(tag) || ["XSN", "XSV", "XSA"].includes(tag)) return `-${token.form}`;
   return ["VV", "VA", "VX", "VCP", "VCN"].includes(tag) ? `${token.form}다` : token.form;

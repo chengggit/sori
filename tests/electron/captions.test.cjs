@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { createCaptions } = require("../../electron/main/captions.cjs");
+const { createCaptions } = require("../../electron/main/captions-core.cjs");
 
 const ID = "dQw4w9WgXcQ";
 

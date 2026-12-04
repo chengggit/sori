@@ -89,8 +89,14 @@ npm run test:migration   # database upgrade compatibility (temporary DB)
 npm run test:unit        # Vitest helpers
 npm run test:electron    # Electron IPC/security regressions (no display)
 npm run test:e2e         # Playwright renderer tests
+npm run knip             # unused files, exports and dependencies (advisory)
 npm run format:check             # Prettier (with Svelte plugin)
 ```
+
+Knip reads `knip.jsonc` and covers the Vite renderer, Electron main/preload,
+scripts, tests and the shadcn-svelte barrels. Run `npx knip --production` to
+focus on shipped code. The OpenCode Knip MCP server is configured in
+`.opencode/opencode.json`.
 
 Stylelint uses `stylelint-config-recommended` for correctness only; Prettier
 owns formatting. `stylelint.config.js` parses Svelte `<style>` blocks with

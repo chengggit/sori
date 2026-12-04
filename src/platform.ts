@@ -75,7 +75,7 @@ const desktopPlatform: Platform = {
 };
 
 /** Browser implementation placeholder: native-only commands stay unavailable. */
-export const webPlatform: Platform = {
+const webPlatform: Platform = {
   invoke() {
     return Promise.resolve({
       ok: false,

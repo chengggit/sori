@@ -170,4 +170,3 @@ module.exports = function registerDictionaryView(handle) {
     }
   });
 };
-module.exports.allowed = allowed;

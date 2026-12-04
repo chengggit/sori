@@ -19,7 +19,7 @@ export type DictionarySettings = {
   key: string | null;
 };
 
-export function lookupWord(term: string, provider: DictionaryProvider) {
+function lookupWord(term: string, provider: DictionaryProvider) {
   return platform.invoke<DictionaryDefinition[]>("dictionary:lookup", { term, provider });
 }
 

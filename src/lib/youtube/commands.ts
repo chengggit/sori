@@ -11,11 +11,6 @@ export type YouTubeVideo = {
   durationSeconds?: number | null;
 };
 
-export type YouTubeSearchPage = {
-  videos: YouTubeVideo[];
-  nextPageToken?: string;
-};
-
 export type Subscription = {
   channelId: string;
   title: string;
