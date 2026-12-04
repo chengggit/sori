@@ -16,6 +16,7 @@ crates/sori-core/vendor
 
 # Binary assets
 src/assets/fonts
+package.json
 package-lock.json
 *.png
 *.webp

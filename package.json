@@ -7,38 +7,46 @@
   "private": true,
   "type": "module",
   "main": "electron/main/index.cjs",
-  "scripts": {
+"scripts": {
     "dev": "npm run native && npm run dev:electron",
-    "dev:vite": "vite --host 127.0.0.1 --port 5173",
     "build": "vite build",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
-    "test:unit": "vitest run",
-    "test:e2e": "playwright test",
     "package": "npm run native:release && npm run build && electron-builder --publish never",
-    "test:electron": "node --test tests/electron/*.test.cjs",
-    "native": "node scripts/build-native.mjs",
-    "native:release": "node scripts/build-native.mjs --release",
+    "check": "npm run typecheck && npm run lint && npm run lint:css && npm run lint:rust && npm run format:check && npm run format:rust:check && npm run knip",
+    "test": "npm run test:unit && npm run test:electron && npm run test:core && npm run test:setup",
+    "test:smoke": "npm run test:native && npm run test:persistence && npm run test:migration && npm run test:http-bridge && npm run test:thumbnail",
+
+    "dev:vite": "vite --host 127.0.0.1 --port 5173",
     "dev:electron": "concurrently -k -n vite,electron -c cyan,green \"npm:dev:vite\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "format:rust": "cargo fmt --manifest-path crates/Cargo.toml --all",
+    "format:rust:check": "cargo fmt --manifest-path crates/Cargo.toml --all --check",
+
+    "lint": "eslint .",
+    "lint:css": "stylelint \"src/**/*.{svelte,css}\"",
+    "lint:rust": "cargo clippy --manifest-path crates/Cargo.toml --workspace --all-targets -- -D warnings",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
+    "knip": "knip",
+
+    "test:unit": "vitest run",
+    "test:electron": "node --test tests/electron/*.test.cjs",
     "test:core": "cargo test --manifest-path crates/Cargo.toml",
+    "test:setup": "node --test tests/scripts/*.test.mjs",
+    "test:e2e": "playwright test",
+    "test:youtube-live": "node scripts/smoke-youtube-live.mjs",
     "test:native": "node scripts/smoke-native.mjs",
     "test:persistence": "node scripts/smoke-persistence.mjs",
     "test:migration": "node scripts/smoke-migration.mjs",
-    "checksums": "node scripts/checksums.mjs",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
     "test:http-bridge": "node scripts/smoke-http-bridge.mjs",
-    "test:youtube-live": "node scripts/smoke-youtube-live.mjs",
-    "setup:kiwi": "node scripts/setup-kiwi.mjs",
-    "test:setup": "node --test tests/scripts/*.test.mjs",
     "test:thumbnail": "node scripts/smoke-thumbnail.mjs",
-    "lint:rust": "cargo clippy --manifest-path crates/Cargo.toml --workspace --all-targets -- -D warnings",
-    "lint": "eslint .",
-    "lint:css": "stylelint \"src/**/*.{svelte,css}\"",
-    "knip": "knip",
+
+    "native": "node scripts/build-native.mjs",
+    "native:release": "node scripts/build-native.mjs --release",
+
     "audit:rust": "cargo audit --file crates/Cargo.lock",
-    "format:rust": "cargo fmt --manifest-path crates/Cargo.toml --all",
-    "format:rust:check": "cargo fmt --manifest-path crates/Cargo.toml --all --check",
-    "check": "npm run typecheck && npm run lint && npm run lint:css && npm run lint:rust"
+    "checksums": "node scripts/checksums.mjs",
+    "setup:kiwi": "node scripts/setup-kiwi.mjs"
   },
   "dependencies": {
     "youtube-transcript-plus": "^2.0.5"
