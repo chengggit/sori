@@ -69,7 +69,12 @@ mod windows_tests {
     fn background_process_has_no_console() {
         let script = r#"Add-Type 'using System; using System.Runtime.InteropServices; public class ConsoleWindow { [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow(); }'; [ConsoleWindow]::GetConsoleWindow().ToInt64()"#;
         let bytes = output(
-            Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script]),
+            Command::new("powershell.exe").args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                script,
+            ]),
             "console check",
             1024,
             Duration::from_secs(30),

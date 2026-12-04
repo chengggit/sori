@@ -342,18 +342,20 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             youtube::remove_subscription(&library()?.connection()?, &id)
         })()),
         "youtube:videoDetails" => bridge::reply((|| {
-            let ids: Vec<String> = serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
-                .map_err(|_| "Provide video IDs.".to_string())?;
+            let ids: Vec<String> =
+                serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
+                    .map_err(|_| "Provide video IDs.".to_string())?;
             youtube::video_details(&ids).map_err(|error| error.message())
         })()),
         "youtube:channelProfiles" => bridge::reply((|| {
-            let ids: Vec<String> = serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
-                .map_err(|_| "Provide channel IDs.".to_string())?;
+            let ids: Vec<String> =
+                serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
+                    .map_err(|_| "Provide channel IDs.".to_string())?;
             youtube::channel_profiles(&ids).map_err(|error| error.message())
         })()),
-        "youtube:subscriptions" => bridge::reply((|| {
-            youtube::subscriptions(&library()?.connection()?)
-        })()),
+        "youtube:subscriptions" => {
+            bridge::reply((|| youtube::subscriptions(&library()?.connection()?))())
+        }
         "youtube:saveProgress" => bridge::reply((|| {
             let id = text(payload, "id")?;
             let title = text(payload, "title")?;
@@ -390,9 +392,12 @@ mod tests {
 
     #[test]
     fn unknown_commands_fail_visibly() {
-        assert_eq!(invoke("no:such:command", &json!({})), json!({
-            "ok": false, "data": null, "error": "Unknown command: no:such:command"
-        }));
+        assert_eq!(
+            invoke("no:such:command", &json!({})),
+            json!({
+                "ok": false, "data": null, "error": "Unknown command: no:such:command"
+            })
+        );
     }
 
     #[test]
@@ -401,7 +406,10 @@ mod tests {
             invoke("analyzeText", &json!({})),
             json!({ "ok": false, "data": null, "error": "Provide text to analyze." })
         );
-        assert_eq!(invoke("analyzeText", &json!({"text": "한국어"}))["ok"], false);
+        assert_eq!(
+            invoke("analyzeText", &json!({"text": "한국어"}))["ok"],
+            false
+        );
     }
 
     #[test]

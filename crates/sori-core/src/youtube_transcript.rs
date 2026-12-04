@@ -49,7 +49,9 @@ pub fn validate(data: Value) -> Result<Value, String> {
 fn valid_language(language: &str) -> bool {
     !language.is_empty()
         && language.len() <= 35
-        && language.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+        && language
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-')
 }
 
 pub fn read(connection: &Connection, id: &str) -> Result<Value, String> {

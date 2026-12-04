@@ -87,9 +87,11 @@ fn insert(database: &Connection, title: &str, content: &str) -> Result<i64, Stri
 
 pub fn read_pdf_path(database: &Connection, id: i64) -> Result<Option<String>, String> {
     database
-        .query_row("SELECT pdf_path FROM documents WHERE id = ?1", [id], |row| {
-            row.get(0)
-        })
+        .query_row(
+            "SELECT pdf_path FROM documents WHERE id = ?1",
+            [id],
+            |row| row.get(0),
+        )
         .optional()
         .map_err(|error| error.to_string())
         .map(|path| path.flatten())

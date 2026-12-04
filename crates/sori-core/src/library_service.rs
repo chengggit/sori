@@ -163,7 +163,10 @@ impl LibraryService {
         }
     }
 
-    pub fn refresh_video_metadata(&mut self, id: i64) -> Result<video_library::VideoSummary, String> {
+    pub fn refresh_video_metadata(
+        &mut self,
+        id: i64,
+    ) -> Result<video_library::VideoSummary, String> {
         self.refresh_videos()?;
         video_library::summary(&self.connection()?, id)
     }
