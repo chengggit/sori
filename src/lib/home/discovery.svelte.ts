@@ -71,7 +71,8 @@ export class Discovery {
     this.notice = "";
     this.loading = !append;
     this.loadingMore = append;
-    if (refreshConfiguration) this.refreshConfiguration();
+    // The refreshed configuration is awaited below through `this.ready`.
+    if (refreshConfiguration) void this.refreshConfiguration();
     // Flush the busy state before a fast reply can clear it, so the spinner is visible.
     await tick();
     await this.ready;
@@ -102,6 +103,8 @@ export class Discovery {
       return;
     }
     const data = reply.data as { videos: YouTubeVideo[]; nextPageToken?: string };
+    // Local deduplication for one reply; not reactive state.
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const seen = new Set<string>();
     this.videos = [...(append ? this.videos : []), ...data.videos].filter(
       (video) => !seen.has(video.id) && !!seen.add(video.id),

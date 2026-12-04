@@ -3,42 +3,41 @@ import { expect, test, type Page } from "./fixtures";
 test.use({ showWelcome: true });
 
 async function seed(page: Page) {
-  await page.addInitScript(
-    () => {
-      let channels: any[] = [];
-      (window as any).welcomeFailChannel = false;
-      (window as any).welcomeCalls = [];
-      (window as any).sori = {
-        onEvent: () => () => {},
-        invoke: async (channel: string, command: string, payload: any) => {
-          (window as any).welcomeCalls.push({ channel, command, payload });
-          let data: any = null;
-          if (channel === "dialog:openVideo") return (window as any).welcomeVideoPath ?? null;
-          if (channel === "dialog:openDocument") return "/sample.pdf";
-          if (command === "document:import" && (window as any).welcomeFailImport)
-            return { ok: false, data: null, error: "Import failed." };
-          if (command === "library:state")
-            data = { documents: [], videos: [], vocabulary: [], youtubeHistory: [], error: "" };
-          if (command === "dictionary:settings")
-            data = { provider: "wiktionary", hasKey: false, key: null };
-          if (command === "youtube:subscriptions") data = channels.map((item) => ({ ...item }));
-          if (command === "youtube:addSubscription") {
-            if ((window as any).welcomeFailChannel)
-              return { ok: false, data: null, error: "Channel could not be added." };
-            channels.push({
-              channelId: "UCwelcome",
-              title: "My channel",
-              uploadsPlaylistId: "UUwelcome",
-            });
-          }
-          if (command === "youtube:removeSubscription") channels = [];
-          if (command === "youtube:feed") data = { videos: [] };
-          if (command === "youtube:channelProfiles") data = {};
-          return { ok: true, data, error: "" };
-        },
-      };
-    },
-  );
+  await page.addInitScript(() => {
+    let channels: any[] = [];
+    (window as any).welcomeFailChannel = false;
+    (window as any).welcomeCalls = [];
+    (window as any).sori = {
+      onEvent: () => () => {},
+      // eslint-disable-next-line @typescript-eslint/require-await -- mirrors the async bridge contract
+      invoke: async (channel: string, command: string, payload: any) => {
+        (window as any).welcomeCalls.push({ channel, command, payload });
+        let data: any = null;
+        if (channel === "dialog:openVideo") return (window as any).welcomeVideoPath ?? null;
+        if (channel === "dialog:openDocument") return "/sample.pdf";
+        if (command === "document:import" && (window as any).welcomeFailImport)
+          return { ok: false, data: null, error: "Import failed." };
+        if (command === "library:state")
+          data = { documents: [], videos: [], vocabulary: [], youtubeHistory: [], error: "" };
+        if (command === "dictionary:settings")
+          data = { provider: "wiktionary", hasKey: false, key: null };
+        if (command === "youtube:subscriptions") data = channels.map((item) => ({ ...item }));
+        if (command === "youtube:addSubscription") {
+          if ((window as any).welcomeFailChannel)
+            return { ok: false, data: null, error: "Channel could not be added." };
+          channels.push({
+            channelId: "UCwelcome",
+            title: "My channel",
+            uploadsPlaylistId: "UUwelcome",
+          });
+        }
+        if (command === "youtube:removeSubscription") channels = [];
+        if (command === "youtube:feed") data = { videos: [] };
+        if (command === "youtube:channelProfiles") data = {};
+        return { ok: true, data, error: "" };
+      },
+    };
+  });
   await page.goto("/#/home");
 }
 
@@ -100,9 +99,7 @@ test("optional subscription step retries failures, adds a channel and finishes s
   });
   await subscriptions.getByRole("button", { name: "Add channel", exact: true }).click();
   await expect(subscriptions.getByRole("alert")).toContainText("Channel could not be added");
-  await expect(subscriptions.getByLabel("YouTube channel", { exact: true })).toHaveValue(
-    "@mychannel",
-  );
+  await expect(subscriptions.getByLabel("YouTube channel", { exact: true })).toHaveValue("@mychannel");
   await page.evaluate(() => {
     (window as any).welcomeFailChannel = false;
   });
@@ -188,9 +185,7 @@ test("Next and Back slide in opposite directions while preserving the channel dr
   expect(exitTransform).toBe("translateX(-20px)");
   const channel = page.getByLabel("YouTube channel", { exact: true });
   await expect(channel).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Build your video feed", exact: true }),
-  ).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Build your video feed", exact: true })).toBeFocused();
   await channel.fill("@draft-channel");
   const backTransform = await page
     .getByRole("button", { name: "Back", exact: true })
@@ -214,9 +209,7 @@ test("welcome changes steps immediately with reduced motion", async ({ page }) =
       return document.querySelector('[data-testid="welcome-step"]')!.getAnimations().length;
     });
   expect(animations).toBe(0);
-  await expect(
-    page.getByRole("heading", { name: "Build your video feed", exact: true }),
-  ).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Build your video feed", exact: true })).toBeFocused();
 });
 
 test("welcome and its backdrop remain mounted during their closing fade", async ({ page }) => {
@@ -253,9 +246,7 @@ test("welcome requires Skip or Finish instead of Escape or outside clicks", asyn
   await expect(dialog).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("sori-welcome-seen"))).toBe(null);
   await dialog.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Build your video feed", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Build your video feed", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.mouse.click(5, 5);
   await expect(page.getByRole("dialog", { name: "Build your video feed", exact: true })).toBeVisible();

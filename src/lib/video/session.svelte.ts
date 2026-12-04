@@ -53,6 +53,8 @@ export class WatchSession {
   private fetching = $state(false);
   youtubeTracks = $state<CaptionTrack[]>([]);
   captionsError = $state("");
+  // Cache of parsed captions; it never drives rendering directly.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   private captionCache = new Map<string, CaptionData>();
   private cachedCaption: CaptionData | null = null;
   get trackLoading() {

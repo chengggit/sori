@@ -1,4 +1,4 @@
-import { loadAppearance, loadPageScale, type Appearance } from "./appearance";
+import { loadAppearance, loadPageScale } from "./appearance";
 
 function loadNumber(key: string, fallback: number, min: number, max: number) {
   const value = Number(localStorage.getItem(key));
@@ -7,13 +7,12 @@ function loadNumber(key: string, fallback: number, min: number, max: number) {
 
 /** Shared UI preferences, persisted by the root component. */
 export const ui = $state({
-  appearance: loadAppearance() as Appearance,
+  appearance: loadAppearance(),
   pageScale: loadPageScale(),
   readerTextSize: loadNumber("sori-reader-size", 16, 12, 28),
   readerLineHeight: loadNumber("sori-reader-line", 40, 20, 64),
   transcriptLineHeight: loadNumber("sori-transcript-line", 28, 18, 48),
-  readingFont: (localStorage.getItem("sori-reading-font") === "inter" ? "inter" : "noto") as
-    "noto" | "inter",
+  readingFont: localStorage.getItem("sori-reading-font") === "inter" ? "inter" : "noto",
 });
 
 export function persistUi() {

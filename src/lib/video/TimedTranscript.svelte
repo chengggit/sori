@@ -132,7 +132,7 @@
             start={0}
             {root}
             selectedStart={undefined}
-            onToken={(block) => onAnalyze(block, cue.text)}
+            onToken={(block: TokenBlock) => onAnalyze(block, cue.text)}
           />
         </div>
       </div>

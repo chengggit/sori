@@ -76,8 +76,12 @@ const desktopPlatform: Platform = {
 
 /** Browser implementation placeholder: native-only commands stay unavailable. */
 export const webPlatform: Platform = {
-  async invoke() {
-    return { ok: false, data: null, error: "Desktop bridge unavailable in browser mode." };
+  invoke() {
+    return Promise.resolve({
+      ok: false,
+      data: null,
+      error: "Desktop bridge unavailable in browser mode.",
+    });
   },
   onEvent() {
     return () => {};

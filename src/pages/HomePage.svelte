@@ -40,10 +40,7 @@
       const reply = await loadLibraryState();
       if (!active) return;
       libraryError = reply.error || reply.data?.error || "";
-      recent = recentVideo(
-        (reply.data?.videos ?? []) as ResumeEntry[],
-        (reply.data?.youtubeHistory ?? []) as ResumeEntry[],
-      );
+      recent = recentVideo(reply.data?.videos ?? [], reply.data?.youtubeHistory ?? []);
       thumbnailFailed = false;
       if (recent?.id) {
         const result = await platform.invoke<ResumeEntry>("video:thumbnail", { id: recent.id });

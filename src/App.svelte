@@ -77,7 +77,7 @@
     {page}
     discovery={homeDiscovery}
     pageScale={ui.pageScale}
-    onScale={(value) => (ui.pageScale = value)}
+    onScale={(value: number) => (ui.pageScale = value)}
     titleOverride={page === "reader"
       ? "Reader"
       : page === "watch"
@@ -94,7 +94,7 @@
         <span class="truncate font-semibold" lang="ko">{normalizeDisplayText(readerTitle)}</span>
       {/if}
       {#if page === "home"}<HomeSearch
-          onSearch={(query) => {
+          onSearch={(query: string) => {
             homeRequest = { query, sequence: homeRequest.sequence + 1 };
           }}
         />{/if}
@@ -106,7 +106,7 @@
     {:else if page === "reader"}
       {#key readerId}<ReaderPage
           documentId={readerId}
-          onTitle={(title) => (readerTitle = title)}
+          onTitle={(title: string) => (readerTitle = title)}
         />{/key}
     {:else if page === "vocabulary"}
       <VocabularyPage />

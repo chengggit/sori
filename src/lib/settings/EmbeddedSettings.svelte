@@ -9,7 +9,7 @@
     customUrl = $state(""),
     error = $state("");
   const installed = $derived([
-    ...embeddedProviders.map((p) => ({ id: p.value as string, label: p.label as string })),
+    ...embeddedProviders.map((p) => ({ id: p.value, label: p.label })),
     ...$embedSettings.custom.map((p) => ({
       id: p.id,
       label: p.label || new URL(p.url).hostname,

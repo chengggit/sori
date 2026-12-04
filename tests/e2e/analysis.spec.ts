@@ -14,6 +14,7 @@ async function seed(page: Page, offline = false, provider = "wiktionary") {
       (window as any).analysisCalls = [];
       (window as any).failSave = false;
       (window as any).sori = {
+        // eslint-disable-next-line @typescript-eslint/require-await -- mirrors the async bridge contract
         invoke: async (channel: string, command: any, payload: any) => {
           if (channel === "dictionary:view") {
             ((window as any).dictionaryViews ??= []).push(command);

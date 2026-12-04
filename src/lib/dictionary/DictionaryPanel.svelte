@@ -11,6 +11,8 @@
   } = $props();
   let expanded = $state(false);
   $effect(() => {
+    // Re-read definitions so a new result set collapses the list.
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     definitions;
     expanded = false;
   });
@@ -35,6 +37,7 @@
     {/each}
   </ul>
   {#if definitions.length > 3}<button
+      type="button"
       class="mt-3 text-xs text-muted-foreground underline"
       onclick={() => (expanded = !expanded)}
     >

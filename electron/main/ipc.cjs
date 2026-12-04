@@ -204,6 +204,7 @@ module.exports = function registerIpc(handle, native) {
         error.code === "ENOENT"
           ? "Install FFmpeg to extract embedded subtitles."
           : "FFmpeg could not extract this text track.",
+        { cause: error },
       );
     }
   });

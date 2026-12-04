@@ -2,123 +2,120 @@ import { expect, test, type Page } from "./fixtures";
 
 async function seed(page: Page) {
   await page.setViewportSize({ width: 1908, height: 720 });
-  await page.addInitScript(
-    () => {
-      const titles = [
-        "한국의 집들이 문화 · Korean housewarming",
-        "젠틀몬스터 AI 안경?",
-        "한국 일상 인터뷰",
-        "우리 친구 가능?",
-        "최고의 생일 선물은?",
-        "집콕 · 비 오는 날",
-        "함께하는 한국 생활",
-        "한국어로 이야기해요",
-        "한국 여행 이야기",
-      ];
-      const videos = titles.map((title, index) => ({
-        id: `abcdefghij${index}`,
-        title,
-        channel: index % 2 ? "한국 일상" : "Korean Culture Podcast",
-      }));
-      (window as any).homeRequests = [];
-      (window as any).sori = {
-        invoke: async (_channel: string, command: string, payload: any) => {
-          (window as any).homeRequests.push({ command, payload });
-          let data: any = null;
-          if (command === "library:state")
-            data = {
-              documents: [],
-              videos: [
-                {
-                  id: 3,
-                  title: "Take Charge of My Heart S01E03",
-                  seconds: 348,
-                  duration: 3873,
-                  watchedAt: 100,
-                },
-              ],
-              vocabulary: [],
-              youtubeHistory: [],
-              error: "",
-            };
-          if (command === "library:state" && (window as any).homeHistoryOverride)
-            data = (window as any).homeHistoryOverride;
-          if (command === "youtube:videoDetails")
-            data = Object.fromEntries(
-              (payload.ids ?? []).map((id: string) => [
-                id,
-                {
-                  channelThumbnail: (window as any).homeDetailsNoAvatar
-                    ? null
-                    : `https://yt3.ggpht.com/${id}`,
-                  viewCount: 9300,
-                  publishedAt: "2026-11-29T00:00:00Z",
-                },
-              ]),
-            );
-          if (command === "youtube:subscriptions") {
-            if ((window as any).homeSubscriptionsFails)
-              return { ok: false, data: null, error: "Could not read subscriptions." };
-            data = [{ channelId: "channel", title: "Korean culture" }];
-          }
-          if (command === "youtube:feed") {
-            await new Promise((resolve) => setTimeout(resolve, (window as any).homeDelay ?? 0));
-            const updated = (window as any).homeUpdated;
-            const feedVideos = videos.map((video) => ({
-              ...video,
-              ...((window as any).homeFeedAvatars
-                ? { channelThumbnail: "https://yt3.ggpht.com/feed-avatar" }
-                : {}),
-              ...((window as any).homeFeedDurations ? { durationSeconds: 2058 } : {}),
-              ...((window as any).homeFeedStats
-                ? { viewCount: 9300, publishedAt: "2026-11-29T00:00:00Z" }
-                : {}),
+  await page.addInitScript(() => {
+    const titles = [
+      "한국의 집들이 문화 · Korean housewarming",
+      "젠틀몬스터 AI 안경?",
+      "한국 일상 인터뷰",
+      "우리 친구 가능?",
+      "최고의 생일 선물은?",
+      "집콕 · 비 오는 날",
+      "함께하는 한국 생활",
+      "한국어로 이야기해요",
+      "한국 여행 이야기",
+    ];
+    const videos = titles.map((title, index) => ({
+      id: `abcdefghij${index}`,
+      title,
+      channel: index % 2 ? "한국 일상" : "Korean Culture Podcast",
+    }));
+    (window as any).homeRequests = [];
+    (window as any).sori = {
+      invoke: async (_channel: string, command: string, payload: any) => {
+        (window as any).homeRequests.push({ command, payload });
+        let data: any = null;
+        if (command === "library:state")
+          data = {
+            documents: [],
+            videos: [
+              {
+                id: 3,
+                title: "Take Charge of My Heart S01E03",
+                seconds: 348,
+                duration: 3873,
+                watchedAt: 100,
+              },
+            ],
+            vocabulary: [],
+            youtubeHistory: [],
+            error: "",
+          };
+        if (command === "library:state" && (window as any).homeHistoryOverride)
+          data = (window as any).homeHistoryOverride;
+        if (command === "youtube:videoDetails")
+          data = Object.fromEntries(
+            (payload.ids ?? []).map((id: string) => [
+              id,
+              {
+                channelThumbnail: (window as any).homeDetailsNoAvatar
+                  ? null
+                  : `https://yt3.ggpht.com/${id}`,
+                viewCount: 9300,
+                publishedAt: "2026-11-29T00:00:00Z",
+              },
+            ]),
+          );
+        if (command === "youtube:subscriptions") {
+          if ((window as any).homeSubscriptionsFails)
+            return { ok: false, data: null, error: "Could not read subscriptions." };
+          data = [{ channelId: "channel", title: "Korean culture" }];
+        }
+        if (command === "youtube:feed") {
+          await new Promise((resolve) => setTimeout(resolve, (window as any).homeDelay ?? 0));
+          const updated = (window as any).homeUpdated;
+          const feedVideos = videos.map((video) => ({
+            ...video,
+            ...((window as any).homeFeedAvatars
+              ? { channelThumbnail: "https://yt3.ggpht.com/feed-avatar" }
+              : {}),
+            ...((window as any).homeFeedDurations ? { durationSeconds: 2058 } : {}),
+            ...((window as any).homeFeedStats
+              ? { viewCount: 9300, publishedAt: "2026-11-29T00:00:00Z" }
+              : {}),
+          }));
+          data = {
+            videos: updated
+              ? feedVideos.map((video) => ({ ...video, title: `Refreshed ${video.title}` }))
+              : feedVideos,
+          };
+        }
+        if (command === "youtube:search") {
+          await new Promise((resolve) => setTimeout(resolve, payload.query === "slow" ? 400 : 10));
+          if (payload.query === "error")
+            return { ok: false, data: null, error: "YouTube is unavailable. Try again." };
+          if (payload.query === "rows") {
+            if (payload.page && (window as any).homeMoreFails)
+              return { ok: false, data: null, error: "Could not load more videos." };
+            const uploads = Array.from({ length: 17 }, (_, index) => ({
+              id: `rowvideo${index}`,
+              title: `Upload ${index}`,
+              channel: "Korean Culture Podcast",
             }));
+            const page = Number(payload.page || "0");
+            const bounds = [
+              [0, 8],
+              [8, 14],
+              [14, 16],
+              [16, 17],
+            ][page];
             data = {
-              videos: updated
-                ? feedVideos.map((video) => ({ ...video, title: `Refreshed ${video.title}` }))
-                : feedVideos,
+              videos: uploads.slice(...bounds),
+              nextPage: page < 3 ? String(page + 1) : "",
+            };
+          } else {
+            data = {
+              videos: payload.query === "ranked" ? videos : [{ ...videos[0], title: payload.query }],
+              nextPage: "",
             };
           }
-          if (command === "youtube:search") {
-            await new Promise((resolve) => setTimeout(resolve, payload.query === "slow" ? 400 : 10));
-            if (payload.query === "error")
-              return { ok: false, data: null, error: "YouTube is unavailable. Try again." };
-            if (payload.query === "rows") {
-              if (payload.page && (window as any).homeMoreFails)
-                return { ok: false, data: null, error: "Could not load more videos." };
-              const uploads = Array.from({ length: 17 }, (_, index) => ({
-                id: `rowvideo${index}`,
-                title: `Upload ${index}`,
-                channel: "Korean Culture Podcast",
-              }));
-              const page = Number(payload.page || "0");
-              const bounds = [
-                [0, 8],
-                [8, 14],
-                [14, 16],
-                [16, 17],
-              ][page];
-              data = {
-                videos: uploads.slice(...bounds),
-                nextPage: page < 3 ? String(page + 1) : "",
-              };
-            } else {
-              data = {
-                videos:
-                  payload.query === "ranked" ? videos : [{ ...videos[0], title: payload.query }],
-                nextPage: "",
-              };
-            }
-          }
-          if (command === "youtube:metadata") data = { title: "Pasted video", channel: "Channel" };
-          if (command === "video:thumbnail") return { ok: false, data: null, error: "No thumbnail" };
-          return { ok: true, data, error: "" };
-        },
-        onEvent: () => () => {},
-      };
-    },
-  );
+        }
+        if (command === "youtube:metadata") data = { title: "Pasted video", channel: "Channel" };
+        if (command === "video:thumbnail") return { ok: false, data: null, error: "No thumbnail" };
+        return { ok: true, data, error: "" };
+      },
+      onEvent: () => () => {},
+    };
+  });
   await page.route("https://yt3.ggpht.com/**", (route) =>
     route.fulfill({
       contentType: "image/svg+xml",
@@ -288,9 +285,8 @@ test("complete discovery metadata skips per-video watch page requests", async ({
   await page.waitForTimeout(300);
   const calls = await page.evaluate(
     () =>
-      (window as any).homeRequests.filter(
-        (request: any) => request.command === "youtube:videoDetails",
-      ).length,
+      (window as any).homeRequests.filter((request: any) => request.command === "youtube:videoDetails")
+        .length,
   );
   expect(calls).toBe(0);
 });
@@ -468,9 +464,8 @@ test("automatic discovery pages buffer incomplete rows and release the final vid
   await expect(page.locator(".video-card")).toHaveCount(17);
   const calls = await page.evaluate(
     () =>
-      (window as any).homeRequests.filter(
-        (r: any) => r.command === "youtube:search" && r.payload.page,
-      ).length,
+      (window as any).homeRequests.filter((r: any) => r.command === "youtube:search" && r.payload.page)
+        .length,
   );
   await page.getByTestId("discovery-pagination").scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
@@ -503,9 +498,8 @@ test("automatic loading stops on failure and retries without losing buffered upl
   await expect(page.locator(".video-card")).toHaveCount(8);
   const count = await page.evaluate(
     () =>
-      (window as any).homeRequests.filter(
-        (r: any) => r.command === "youtube:search" && r.payload.page,
-      ).length,
+      (window as any).homeRequests.filter((r: any) => r.command === "youtube:search" && r.payload.page)
+        .length,
   );
   await page.getByTestId("discovery-pagination").scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);

@@ -29,6 +29,8 @@
     video && media.thumbnailUrl ? `sori-thumbnail://video/${item.id}.jpg` : "",
   );
   $effect(() => {
+    // Re-read the thumbnail so a changed source resets the fallback.
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     thumbnail;
     failed = false;
   });

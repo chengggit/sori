@@ -107,15 +107,15 @@ fallback; IPC and resource origins stay restricted.
 
 ## Reading and media
 
-| Topic          | Constraint                                                                                                                                                         |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Import         | TXT is UTF-8, at most 2 MiB; PDF at most 50 MiB, stored page-only in `pdfs/`.                                                                                      |
-| PDF display    | pdf.js Book and Scroll views; clickable words need an embedded text layer. Scroll evicts distant pages; analysis uses bounded passages with UTF-16 offsets.        |
-| Analysis input | At most 16 KiB, no null characters. Kiwi loads lazily on a dedicated thread with pinned local models.                                                              |
-| Local playback | Chromium `<video>` via the privileged `sori-media://` Range protocol.                                                                                              |
-| Thumbnails     | `sori-thumbnail://video/<id>.jpg` serves managed JPEGs only; Rust prepares missing metadata through `video:thumbnail`.                                             |
-| Subtitles      | FFprobe inspects tracks; FFmpeg extracts text subtitles. SRT/VTT attachments keep their original text through Rust, including a native TXT picker for transcripts. |
-| Watch session  | Owns source, track generations, captions and attached text. Superseded or disposed jobs cannot apply results.                                                      |
+| Topic          | Constraint                                                                                                                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Import         | TXT is UTF-8, at most 2 MiB; PDF at most 50 MiB, stored page-only in `pdfs/`.                                                                                                                                     |
+| PDF display    | pdf.js Book and Scroll views; clickable words need an embedded text layer. Scroll evicts distant pages; analysis uses bounded passages with UTF-16 offsets.                                                       |
+| Analysis input | At most 16 KiB, no null characters. Kiwi loads lazily on a dedicated thread with pinned local models.                                                                                                             |
+| Local playback | Chromium `<video>` via the privileged `sori-media://` Range protocol.                                                                                                                                             |
+| Thumbnails     | `sori-thumbnail://video/<id>.jpg` serves managed JPEGs only; Rust prepares missing metadata through `video:thumbnail`.                                                                                            |
+| Subtitles      | FFprobe inspects tracks; FFmpeg extracts text subtitles. SRT/VTT attachments keep their original text through Rust, including a native TXT picker for transcripts.                                                |
+| Watch session  | Owns source, track generations, captions and attached text. Superseded or disposed jobs cannot apply results.                                                                                                     |
 | YouTube        | IFrame player; keyless scraper in Rust owns search, channel and uploads-playlist discovery (RSS fallback); caption listing/fetching runs in Electron main. Online features are never required for core workflows. |
 
 Playback and reading checkpoints are debounced and flushed on leave.

@@ -151,7 +151,8 @@
       data-testid="library-error"
       role="alert"
     >
-      {library.error} <button class="underline" onclick={() => library.load()}>Retry</button>
+      {library.error}
+      <button type="button" class="underline" onclick={() => library.load()}>Retry</button>
     </p>{/if}
   {#if library.loading}<p role="status" class="text-sm text-muted-foreground">
       Loading library…
@@ -213,7 +214,7 @@
   }}
 >
   <Sheet.Content
-    onOpenAutoFocus={(event) => {
+    onOpenAutoFocus={(event: Event) => {
       event.preventDefault();
       titleField?.focus();
     }}

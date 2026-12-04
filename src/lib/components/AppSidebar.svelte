@@ -23,7 +23,7 @@
   <Sidebar.Header class="p-4 group-data-[collapsible=icon]:p-2">
     <div class="flex h-9 items-center justify-between group-data-[collapsible=icon]:justify-center">
       <a
-        href={"#/home"}
+        href="#/home"
         class="flex items-center gap-2 px-2 text-lg font-bold group-data-[collapsible=icon]:hidden"
         aria-label="Sori home"
       >

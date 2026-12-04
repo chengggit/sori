@@ -263,9 +263,7 @@ test("Mobile drawer hands Settings focus to the sheet without navigating or losi
   await expect(page.getByRole("button", { name: "Toggle Sidebar" })).toBeFocused();
 });
 
-test("Settings captures General, Dictionaries, dark, narrow and zoomed layouts", async ({
-  page,
-}) => {
+test("Settings captures General, Dictionaries, dark, narrow and zoomed layouts", async ({ page }) => {
   await seed(page, "/#/library");
   await page.getByTestId("nav-settings").click();
   await page.screenshot({ path: "test-results/settings-baseline/general.png", animations: "disabled" });

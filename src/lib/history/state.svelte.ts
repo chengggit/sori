@@ -19,6 +19,8 @@ export class HistoryModel {
   private active = true;
   private generation = 0;
   private openingGeneration = 0;
+  // Tracks work already attempted; it never drives rendering.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   private attempted = new Set<number>();
   private queue: number[] = [];
   private preparing = false;

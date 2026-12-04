@@ -80,8 +80,7 @@ async function seed(page: Page, youtube = false) {
         const dataIn = native ? command : payload;
         (window as any).watchCalls.push({ name, channel, payload: dataIn });
         let data: any = null;
-        if (name === "youtube:embedSettings")
-          data = (window as any).watchEmbedSettings ?? false;
+        if (name === "youtube:embedSettings") data = (window as any).watchEmbedSettings ?? false;
         if (name === "video:read")
           data = { path: `/movie-${dataIn.id}.webm`, seconds: 2, sidecar: null };
         if (name === "video:expose" && (window as any).slowExposure)
@@ -374,9 +373,7 @@ test("YouTube lists captions, defaults to Korean and lazily fetches selected lan
   await expect(page.getByTestId("primary-caption")).toContainText("학교에");
   await expect(page.getByTestId("secondary-caption")).toHaveCount(0);
   const requests = () =>
-    page.evaluate(() =>
-      (window as any).watchCalls.filter((c: any) => c.name === "captions:fetch"),
-    );
+    page.evaluate(() => (window as any).watchCalls.filter((c: any) => c.name === "captions:fetch"));
   expect(await requests()).toHaveLength(0);
   await page.getByRole("button", { name: "Subtitle settings", exact: true }).click();
   await expect(

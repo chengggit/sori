@@ -11,6 +11,8 @@ export class LibraryModel {
   private active = true;
   private generation = 0;
   private preparing = false;
+  // Tracks work already attempted; it never drives rendering.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   private attempted = new Set<number>();
   dispose() {
     this.active = false;

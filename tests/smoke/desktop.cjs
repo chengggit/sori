@@ -603,7 +603,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         return panel.textContent.includes('단어 스모크') && panel.textContent.includes('안녕하세요');
       })()`);
         await window.webContents.executeJavaScript(
-          'document.querySelector("[aria-label=\"Close word details\"]").click()',
+          'document.querySelector("[aria-label="Close word details"]").click()',
         );
         await window.webContents.executeJavaScript(`(() => {
         document.querySelector('[aria-label="More actions for 안녕"]').click();
@@ -629,14 +629,14 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         return state.data.vocabulary[0];
       })()`);
         await window.webContents.executeJavaScript(
-          'document.querySelector("[aria-label=\"Open details for 안녕\"]").click()',
+          'document.querySelector("[aria-label="Open details for 안녕"]").click()',
         );
         await new Promise((resolve) => setTimeout(resolve, 300));
         const detailsUpdated = await window.webContents.executeJavaScript(
           'document.querySelector("[data-testid=vocabulary-details]").textContent.includes("hello")',
         );
         await window.webContents.executeJavaScript(
-          'document.querySelector("[aria-label=\"Close word details\"]").click()',
+          'document.querySelector("[aria-label="Close word details"]").click()',
         );
         await window.webContents.executeJavaScript(`(() => {
         document.querySelector('[aria-label="More actions for 안녕"]').click();

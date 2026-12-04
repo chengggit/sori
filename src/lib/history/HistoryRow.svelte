@@ -33,7 +33,10 @@
     entry.duration > 0 ? Math.min(100, Math.max(0, (entry.seconds / entry.duration) * 100)) : 0,
   );
   $effect(() => {
+    // Re-read artwork inputs so a changed thumbnail resets the fallback.
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     thumbnail;
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     artworkVersion;
     failed = false;
   });

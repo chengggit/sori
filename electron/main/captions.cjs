@@ -159,7 +159,7 @@ function createCaptions(library = { fetchTranscript, listLanguages }) {
         const list = await library.listLanguages(id, requestConfig());
         return { tracks: normalizeTracks(list) };
       } catch (error) {
-        throw new Error(friendlyError(error));
+        throw new Error(friendlyError(error), { cause: error });
       }
     },
     async fetch(id, language, generated) {
@@ -172,7 +172,7 @@ function createCaptions(library = { fetchTranscript, listLanguages }) {
         const segments = await library.fetchTranscript(id, config);
         return normalizeCues(segments, language);
       } catch (error) {
-        throw new Error(friendlyError(error));
+        throw new Error(friendlyError(error), { cause: error });
       }
     },
   };

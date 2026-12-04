@@ -115,6 +115,7 @@
       </p>
       {#if entry.definition?.note}<p class="note">{entry.definition.note}</p>{/if}
       {#if entry.definition?.sourceUrl?.startsWith("https://")}<button
+          type="button"
           class="mt-3 text-xs text-muted-foreground underline"
           onclick={openSource}
         >

@@ -9,16 +9,18 @@ beforeEach(() => {
 
 it("chunks dense Unicode pages within the native limit and restores page-wide UTF-16 offsets", async () => {
   const text = "😀 학교 ".repeat(4000);
-  analyze.mockImplementation(async (passage) =>
-    [...passage.matchAll(/학교/g)].map((match, wordIndex) => ({
-      form: "학교",
-      surface: "학교",
-      tag: "NNG",
-      start: match.index,
-      end: match.index + 2,
-      wordIndex,
-      sentenceIndex: 0,
-    })),
+  analyze.mockImplementation((passage) =>
+    Promise.resolve(
+      [...passage.matchAll(/학교/g)].map((match, wordIndex) => ({
+        form: "학교",
+        surface: "학교",
+        tag: "NNG",
+        start: match.index,
+        end: match.index + 2,
+        wordIndex,
+        sentenceIndex: 0,
+      })),
+    ),
   );
   const ranges = await pdfWordRanges(text);
   expect(ranges).toEqual(

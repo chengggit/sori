@@ -12,6 +12,7 @@
   import SaveWordPanel from "$lib/analysis/SaveWordPanel.svelte";
   import KrdictPanel from "$lib/dictionary/KrdictPanel.svelte";
   import DictionaryPanel from "$lib/dictionary/DictionaryPanel.svelte";
+  import type { DictionaryDefinition } from "$lib/dictionary/lookup";
   import { embedSettings, loadEmbedSettings } from "$lib/dictionary/embed-settings";
   import {
     embeddedLookupUrl,
@@ -59,10 +60,13 @@
   let suppressTabClick = false;
 
   let bookmark: HTMLButtonElement | null = $state(null);
+  // Pending dismissal timers; they never drive rendering.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const parts = $derived(wordBreakdown(analysis.tokens));
   const terms = $derived(analysis.lookupTerms ?? wholeWordTerms(analysis.word, analysis.tokens));
   const sources = $derived([
+    // Deduplicates the derived list; the Map itself is not reactive state.
     ...new Map(
       [
         ...model.definitions,
@@ -259,7 +263,7 @@
 </script>
 
 <svelte:window
-  onkeydown={(event) => {
+  onkeydown={(event: KeyboardEvent) => {
     if (active && panel?.contains(document.activeElement)) onKey(event);
   }}
 />
@@ -348,13 +352,14 @@
           data-testid="dictionary-error"
           class="mb-3 text-sm text-destructive"
         >
-          {model.error} <button class="underline" onclick={() => model.lookup()}>Retry</button>
+          {model.error}
+          <button type="button" class="underline" onclick={() => model.lookup()}>Retry</button>
         </p>{/if}
       {#if !model.loading && displayedDefinitions.length}
         <DictionaryPanel
           definitions={displayedDefinitions}
           selected={model.selected}
-          onSelect={(definition) => (model.selected = definition)}
+          onSelect={(definition: DictionaryDefinition) => (model.selected = definition)}
         />
         {#if !model.definitions.length && model.saved}<p class="mt-3 text-xs text-muted-foreground">
             Saved meaning · available offline
@@ -408,6 +413,7 @@
       >
         <div class="browser-link">
           <button
+            type="button"
             class="text-xs text-muted-foreground underline"
             onclick={() => void openExternal(url(id))}
           >
@@ -449,7 +455,7 @@
       saved={!!model.saved}
       saving={model.saving}
       error={model.saveError}
-      onSave={(draft) => model.save(draft)}
+      onSave={(draft: WordDraft) => model.save(draft)}
       onRemove={() => model.remove()}
       onClose={closeEditor}
     />

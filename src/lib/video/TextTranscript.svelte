@@ -46,7 +46,7 @@
       start={passage.start}
       {root}
       selectedStart={undefined}
-      onToken={(block) => onAnalyze(block, passage.text)}
+      onToken={(block: TokenBlock) => onAnalyze(block, passage.text)}
     />{/each}
 </div>
 

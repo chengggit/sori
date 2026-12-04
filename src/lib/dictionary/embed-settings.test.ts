@@ -46,7 +46,7 @@ it("adds Papago once for older saved defaults and preserves later disabling", ()
   });
   const stop = loadEmbedSettings();
   expect(get(embedSettings).enabled).toContain("papago");
-  expect(JSON.parse(stored).defaultsVersion).toBe(1);
+  expect((JSON.parse(stored) as { defaultsVersion?: unknown }).defaultsVersion).toBe(1);
   stop();
   stored = JSON.stringify({ ...JSON.parse(stored), enabled: ["naver-ko", "krdict"] });
   const stopAgain = loadEmbedSettings();

@@ -30,7 +30,10 @@
     `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/mqdefault.jpg`,
   ]);
   $effect(() => {
+    // Re-read video identity so a changed card resets artwork and fallback state.
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     video.thumbnail;
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     video.id;
     artwork = 0;
     failed = false;
@@ -74,7 +77,7 @@
       hasMetadata={!!video.channelThumbnail && video.viewCount != null && !!video.publishedAt}
       size={38}
       avatarOnly
-      onDetails={(value) => (displayDetails = value)}
+      onDetails={(value: VideoDisplayDetails | null) => (displayDetails = value)}
     />
     <div class="min-w-0 flex-1">
       <h3 class="line-clamp-2 text-sm font-medium" title={video.title} lang="ko">

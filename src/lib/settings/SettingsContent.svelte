@@ -18,6 +18,9 @@
     initialCategory?: SettingsCategory;
   } = $props();
   const model = new SettingsModel();
+  // Optimistic local choice while an async provider change settles; a pure
+  // derived value cannot be written before the model confirms the choice.
+  // eslint-disable-next-line svelte/prefer-writable-derived
   let providerChoice = $state(model.provider);
   const showKrdictFields = $derived(providerChoice === "krdict");
   $effect(() => {
@@ -105,7 +108,7 @@
             placeholder="Paste your 32-character KRDict key"
             bind:value={model.krdictKey}
             disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
-            onkeydown={(event) => {
+            onkeydown={(event: KeyboardEvent) => {
               if (event.key === "Enter") {
                 event.preventDefault();
                 commitKrdictKey();

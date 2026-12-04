@@ -2,6 +2,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("../../platform", () => ({ platform: { invoke: vi.fn() } }));
 import { platform } from "../../platform";
 import { searchYouTube, subscriptionFeed } from "./commands";
+// The mocked bridge is a function property, not a method that needs a receiver.
+// eslint-disable-next-line @typescript-eslint/unbound-method
 const invoke = vi.mocked(platform.invoke);
 beforeEach(() => invoke.mockReset());
 

@@ -24,6 +24,7 @@ async function seed(page: Page, empty = false) {
       (window as any).libraryCalls = [];
       (window as any).failNextSave = false;
       (window as any).sori = {
+        // eslint-disable-next-line @typescript-eslint/require-await -- mirrors the async bridge contract
         invoke: async (channel: string, command: string, payload: any) => {
           if (channel === "dialog:openDocument") return "/sample.pdf";
           if (channel === "dialog:openVideo") return "/sample.mkv";

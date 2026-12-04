@@ -14,6 +14,8 @@
   let content: HTMLDivElement | null = $state(null);
   let moving = $state(false);
   let alive = true;
+  // Tracks Web Animations for cancel-on-destroy; it never drives rendering.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   const animations = new Set<Animation>();
   onDestroy(() => {
     alive = false;
@@ -103,10 +105,10 @@
     class="max-w-[600px] rounded-2xl border-0 gap-0 pb-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
     showCloseButton={false}
-    onEscapeKeydown={(event) => {
+    onEscapeKeydown={(event: Event) => {
       event.preventDefault();
     }}
-    onInteractOutside={(event) => {
+    onInteractOutside={(event: Event) => {
       event.preventDefault();
     }}
     data-testid="welcome-dialog"

@@ -23,10 +23,10 @@
   data-slot="sidebar-trigger"
   variant="ghost"
   size="icon-sm"
-  class={cn(className)}
+  class={cn(typeof className === "string" ? className : undefined)}
   type="button"
-  onclick={(e) => {
-    onclick?.(e);
+  onclick={(e: MouseEvent) => {
+    if (typeof onclick === "function") onclick(e);
     sidebar.toggle();
   }}
   {...restProps}

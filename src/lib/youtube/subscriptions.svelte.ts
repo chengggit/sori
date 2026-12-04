@@ -2,6 +2,8 @@ import type { Discovery } from "$lib/home/discovery.svelte";
 import { channelProfiles, addSubscription, removeSubscription, type Subscription } from "./commands";
 import { searchChannels, type ChannelSuggestion } from "./commands";
 
+// Module-level picture cache; it never drives rendering directly.
+// eslint-disable-next-line svelte/prefer-svelte-reactivity
 const profileCache = new Map<string, string>();
 
 export class Subscriptions {
@@ -17,6 +19,8 @@ export class Subscriptions {
   searched = $state(false);
   private searchGeneration = 0;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  // Debounced search cache; it never drives rendering directly.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   private searchCache = new Map<string, { at: number; results: ChannelSuggestion[] }>();
   cancelSuggestions() {
     clearTimeout(this.searchTimer);
@@ -44,22 +48,27 @@ export class Subscriptions {
       return;
     }
     this.searching = true;
-    this.searchTimer = setTimeout(async () => {
-      const reply = await searchChannels(query);
-      if (!this.alive || generation !== this.searchGeneration) return;
-      this.searching = false;
-      this.searched = true;
-      if (!reply.ok) this.searchError = reply.error;
-      else {
-        this.suggestions = reply.data ?? [];
-        this.searchCache.set(query, { at: Date.now(), results: this.suggestions });
-        if (this.searchCache.size > 40) this.searchCache.delete(this.searchCache.keys().next().value!);
-      }
+    this.searchTimer = setTimeout(() => {
+      void (async () => {
+        const reply = await searchChannels(query);
+        if (!this.alive || generation !== this.searchGeneration) return;
+        this.searching = false;
+        this.searched = true;
+        if (!reply.ok) this.searchError = reply.error;
+        else {
+          this.suggestions = reply.data ?? [];
+          this.searchCache.set(query, { at: Date.now(), results: this.suggestions });
+          if (this.searchCache.size > 40)
+            this.searchCache.delete(this.searchCache.keys().next().value!);
+        }
+      })();
     }, 500);
   }
   channelInput = $state("");
   profileUrls = $state<Record<string, string>>({});
   profileError = $state("");
+  // Tracks in-flight picture requests; it never drives rendering.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   private profilePending = new Set<string>();
   async loadChannelProfiles(channels: Subscription[]) {
     const missing: string[] = [];

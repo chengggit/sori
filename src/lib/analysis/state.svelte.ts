@@ -100,6 +100,8 @@ export class AnalysisModel {
   }
   private async lookupPartMeanings(provider: DictionaryProvider, request: number) {
     const parts = [
+      // Temporary deduplication inside one lookup; not reactive state.
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity
       ...new Map(wordBreakdown(this.analysis.tokens).map((part) => [part.term, part])).values(),
     ];
     this.partsLoading = true;

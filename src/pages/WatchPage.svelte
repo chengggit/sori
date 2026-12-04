@@ -286,7 +286,7 @@
           label="Primary subtitle track"
           value={session.primary}
           options={session.options}
-          onValueChange={(value) => void session.selectTrack("primary", value)}
+          onValueChange={(value: string) => void session.selectTrack("primary", value)}
         />
       </div>
       <div class="track-field">
@@ -295,7 +295,7 @@
           label="Secondary subtitle track"
           value={session.secondary}
           options={session.options}
-          onValueChange={(value) => void session.selectTrack("secondary", value)}
+          onValueChange={(value: string) => void session.selectTrack("secondary", value)}
         />
       </div>
       <Checkbox label="Show subtitles" bind:checked={captionsVisible} />
@@ -370,6 +370,7 @@
         >
           <div class="youtube-caption-position">{@render captionMenu(true)}</div>
           <button
+            type="button"
             class="youtube-captions-button youtube-fullscreen-button"
             aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
             onclick={() => void toggleFullscreen()}
@@ -383,15 +384,15 @@
           title={session.title}
           start={session.start}
           events={{
-            onTime: (time, total) => onTime(time, total),
-            onState: (value) => {
+            onTime: (time: number, total?: number) => onTime(time, total),
+            onState: (value: boolean) => {
               const wasPlaying = playing;
               playing = value;
               if (value && !wasPlaying) wake();
             },
-            onError: (message) => (session.error = message),
-            onSave: (time, total) => void session.save(time, total ?? duration),
-            onControls: (next) => {
+            onError: (message: string) => (session.error = message),
+            onSave: (time: number, total?: number) => void session.save(time, total ?? duration),
+            onControls: (next: PlaybackControls | undefined) => {
               controls = next;
               ready = !!next;
             },
@@ -464,7 +465,7 @@
                   start={0}
                   root={stage}
                   selectedStart={selectedCaption?.cue === cue ? selectedCaption.start : undefined}
-                  onToken={(block) => {
+                  onToken={(block: TokenBlock) => {
                     analyze(block, cue.text, true);
                     selectedCaption = { cue, start: block.start };
                   }}
@@ -505,6 +506,7 @@
           />
           <div class="control-row">
             <button
+              type="button"
               class="player-button"
               aria-label={playing ? "Pause" : "Play"}
               disabled={!ready}
@@ -516,6 +518,7 @@
               {formatTime(seconds)} / {formatTime(duration)}
             </span>
             <button
+              type="button"
               class="player-button ml-auto"
               aria-label={muted ? "Unmute" : "Mute"}
               onclick={() => {
@@ -542,6 +545,7 @@
             />
             {@render captionMenu(false)}
             <button
+              type="button"
               class="player-button"
               aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
               onclick={() => void toggleFullscreen()}
@@ -581,6 +585,7 @@
                 <MoreVertical size={16} />
               </Popover.Trigger><Popover.Content side="bottom" align="end" class="transcript-options">
                 <button
+                  type="button"
                   onclick={() => {
                     optionsOpen = false;
                     void session.attachText();
@@ -588,6 +593,7 @@
                 >
                   Replace transcript (.txt)
                 </button><button
+                  type="button"
                   onclick={() => {
                     optionsOpen = false;
                     void session.removeText();
@@ -622,7 +628,7 @@
             isCurrent={(text) => text === session.text}
             source={lookupSource}
             onAnalyze={analyze}
-            onError={(message) => (session.transcriptError = message)}
+            onError={(message: string) => (session.transcriptError = message)}
           />{/key}
       {:else if session.primaryCues.length && session.primary !== "off"}<TimedTranscript
           cues={session.primaryCues}

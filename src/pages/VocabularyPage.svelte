@@ -72,7 +72,7 @@
 </script>
 
 <svelte:window
-  onkeydown={(event) => {
+  onkeydown={(event: KeyboardEvent) => {
     if (
       event.key === "Escape" &&
       !event.defaultPrevented &&
@@ -102,7 +102,7 @@
       value={vocabulary.typeFilter}
       options={vocabulary.types.map((type) => ({ value: type, label: type }))}
       style="width: 132px"
-      onValueChange={(value) => (vocabulary.typeFilter = value)}
+      onValueChange={(value: string) => (vocabulary.typeFilter = value)}
     >
       {#snippet icon()}<Filter size={14} aria-hidden="true" />{/snippet}
     </Select>
@@ -136,12 +136,12 @@
           <WordCard
             {entry}
             busy={vocabulary.busy}
-            onDetails={(event) => {
+            onDetails={(event: MouseEvent) => {
               detailTrigger = event.currentTarget as HTMLElement;
               vocabulary.selectedId = entry.id;
             }}
-            onEdit={(trigger) => edit(entry, trigger)}
-            onRemove={(trigger) => remove(entry, trigger)}
+            onEdit={(trigger: HTMLButtonElement | null) => edit(entry, trigger)}
+            onRemove={(trigger: HTMLButtonElement | null) => remove(entry, trigger)}
           />
         </li>{/each}
     </ul>
@@ -174,10 +174,10 @@
     onCloseAutoFocus={restoreDialogFocus}
     class="max-w-[500px] rounded-2xl border-transparent gap-0 pb-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
-    onEscapeKeydown={(event) => {
+    onEscapeKeydown={(event: Event) => {
       if (vocabulary.busy) event.preventDefault();
     }}
-    onInteractOutside={(event) => {
+    onInteractOutside={(event: Event) => {
       if (vocabulary.busy) event.preventDefault();
     }}
   >
@@ -193,7 +193,7 @@
             initial={initial(editing)}
             saving={vocabulary.busy}
             error={vocabulary.editError}
-            onSave={(draft) => vocabulary.save(editing!.id, draft)}
+            onSave={(draft: WordDraft) => vocabulary.save(editing!.id, draft)}
             onClose={() => (editorOpen = false)}
           />{/key}{/if}
     </div>
@@ -205,10 +205,10 @@
     onCloseAutoFocus={restoreDialogFocus}
     class="max-w-[380px] rounded-2xl border-transparent gap-0 pb-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
-    onEscapeKeydown={(event) => {
+    onEscapeKeydown={(event: Event) => {
       if (vocabulary.busy) event.preventDefault();
     }}
-    onInteractOutside={(event) => {
+    onInteractOutside={(event: Event) => {
       if (vocabulary.busy) event.preventDefault();
     }}
   >

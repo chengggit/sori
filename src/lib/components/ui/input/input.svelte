@@ -11,7 +11,9 @@
 
   let {
     ref = $bindable(null),
-    value = $bindable(),
+    // $bindable() is typed by the Svelte compiler; TypeScript reports it as `any`.
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    value = $bindable<string | number | undefined>(),
     type,
     files = $bindable(),
     class: className,

@@ -92,6 +92,7 @@ test("changing document IDs remounts the reader and ignores a pending old load",
 test("captures shell baselines in both themes and a narrow window", async ({ page }) => {
   await page.addInitScript(() => {
     (window as any).sori = {
+      // eslint-disable-next-line @typescript-eslint/require-await -- mirrors the async bridge contract
       invoke: async () => ({
         ok: true,
         data: { documents: [], videos: [], vocabulary: [], youtubeHistory: [], error: "" },
