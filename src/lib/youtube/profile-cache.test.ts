@@ -30,6 +30,16 @@ it("batches visible videos, deduplicates requests and reuses session results", a
   expect((await first)?.viewCount).toBe(9300);
   expect(await second).toBeNull();
   expect(await videoDetails("one")).toBe(await first);
+
+  vi.mocked(fetchVideoDetails).mockResolvedValue({
+    ok: true,
+    data: { two: { viewCount: 42 } },
+    error: "",
+  });
+  const retry = videoDetails("two");
+  await vi.runAllTimersAsync();
+  expect((await retry)?.viewCount).toBe(42);
+  expect(fetchVideoDetails).toHaveBeenLastCalledWith(["two"]);
 });
 
 it("splits large batches and allows retries after failures", async () => {
