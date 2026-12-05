@@ -11,9 +11,9 @@
   import { Subscriptions } from "$lib/youtube/subscriptions.svelte";
   import VideoLinkDialog from "$lib/youtube/VideoLinkDialog.svelte";
   import { loadLibraryState } from "$lib/library/commands";
+  import { loadVideoThumbnail } from "$lib/library/thumbnails";
   import type { Discovery } from "$lib/home/discovery.svelte";
   import { formatTime, recentVideo, watchLink, type ResumeEntry } from "$lib/home/resume";
-  import { platform } from "../platform";
 
   let { discovery }: { discovery: Discovery } = $props();
   const subscriptions = new Subscriptions(untrack(() => discovery));
@@ -43,8 +43,9 @@
       recent = recentVideo(reply.data?.videos ?? [], reply.data?.youtubeHistory ?? []);
       thumbnailFailed = false;
       if (recent?.id) {
-        const result = await platform.invoke<ResumeEntry>("video:thumbnail", { id: recent.id });
-        if (active && result.ok && result.data?.id === recent?.id) recent = result.data;
+        const id = recent.id;
+        const metadata = await loadVideoThumbnail(id);
+        if (active && metadata && recent?.id === id) recent = metadata;
       }
     }
     void refresh();

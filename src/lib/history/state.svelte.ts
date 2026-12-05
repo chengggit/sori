@@ -4,7 +4,7 @@ import {
   type VideoSummary,
   type YouTubeHistoryEntry,
 } from "$lib/library/commands";
-import { platform } from "../../platform";
+import { ThumbnailQueue } from "$lib/library/thumbnails";
 import { historyEntries, historyLink, type HistoryEntry } from "./entries";
 
 export class HistoryModel {
@@ -24,8 +24,18 @@ export class HistoryModel {
   private attempted = new Set<number>();
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   private retried = new Set<number>();
-  private queue: number[] = [];
-  private preparing = false;
+  private readonly thumbnails = new ThumbnailQueue(
+    (id, metadata) => {
+      // Enrichment must not overwrite newer progress received during the job.
+      this.local = this.local.map((item) =>
+        item.id === id
+          ? { ...item, duration: metadata.duration, thumbnailUrl: metadata.thumbnailUrl }
+          : item,
+      );
+      this.artworkVersions[id] = (this.artworkVersions[id] ?? 0) + 1;
+    },
+    (id) => this.local.some((item) => item.id === id && item.watchedAt != null),
+  );
   get entries() {
     return historyEntries(this.local, this.youtube);
   }
@@ -33,7 +43,7 @@ export class HistoryModel {
     this.active = false;
     this.generation++;
     this.openingGeneration++;
-    this.queue = [];
+    this.thumbnails.cancel();
   }
   async load() {
     const generation = ++this.generation;
@@ -59,33 +69,7 @@ export class HistoryModel {
       this.retried.add(entry.id);
     } else if (this.attempted.has(entry.id)) return;
     this.attempted.add(entry.id);
-    // A forced retry may arrive while the first job is queued or running.
-    if (force || !this.queue.includes(entry.id)) this.queue.push(entry.id);
-    void this.prepareThumbnails();
-  }
-  private async prepareThumbnails() {
-    if (this.preparing) return;
-    this.preparing = true;
-    try {
-      while (this.active && this.queue.length) {
-        const id = this.queue.shift()!;
-        if (!this.local.some((item) => item.id === id && item.watchedAt != null)) continue;
-        const reply = await platform.invoke<VideoSummary>("video:thumbnail", { id });
-        if (!this.active) return;
-        if (reply.ok && reply.data?.id === id) {
-          const metadata = reply.data;
-          // Enrichment must not overwrite newer progress received during the job.
-          this.local = this.local.map((item) =>
-            item.id === id
-              ? { ...item, duration: metadata.duration, thumbnailUrl: metadata.thumbnailUrl }
-              : item,
-          );
-          this.artworkVersions[id] = (this.artworkVersions[id] ?? 0) + 1;
-        }
-      }
-    } finally {
-      this.preparing = false;
-    }
+    this.thumbnails.request(entry.id, force);
   }
   async open(entry: HistoryEntry) {
     const generation = ++this.openingGeneration;
