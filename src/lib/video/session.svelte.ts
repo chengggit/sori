@@ -116,7 +116,7 @@ export class WatchSession {
         : [];
       const saved = history.find((item) => item.youtubeId === this.youtubeId);
       this.start = saved?.seconds ?? 0;
-      this.title = saved?.title || "YouTube video";
+      this.title = saved?.title || "";
       this.channel = saved?.channel || "";
       void fetchMetadata(this.youtubeId).then((info) => {
         if (!this.alive || !info.ok || !info.data) return;

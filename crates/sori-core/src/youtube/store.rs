@@ -60,7 +60,11 @@ pub(crate) fn save_watch_progress(
     connection.execute(
         "INSERT INTO youtube_watch_history (video_id, title, channel, seconds, duration, watched_at)
          VALUES (?1, ?2, ?3, ?4, ?5, unixepoch())
-         ON CONFLICT(video_id) DO UPDATE SET title = excluded.title, channel = excluded.channel,
+         ON CONFLICT(video_id) DO UPDATE SET
+             title = CASE WHEN trim(excluded.title, char(9) || char(10) || char(13) || ' ') <> ''
+                          THEN excluded.title ELSE title END,
+             channel = CASE WHEN trim(excluded.channel, char(9) || char(10) || char(13) || ' ') <> ''
+                            THEN excluded.channel ELSE channel END,
              seconds = excluded.seconds, watched_at = excluded.watched_at,
              duration = CASE WHEN excluded.duration > 0 THEN excluded.duration ELSE duration END",
         params![id, title, channel, seconds, duration],
