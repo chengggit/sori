@@ -1,7 +1,7 @@
-const { app, BrowserWindow, protocol } = require("electron");
+const { app, BrowserWindow, dialog, protocol } = require("electron");
 const { join } = require("node:path");
 const { APP_ORIGIN, APP_SCHEME, serveApp } = require("./app-protocol.cjs");
-const { libraryDirectory, loadNative } = require("./runtime.cjs");
+const { libraryDirectory, loadNative, nativeStartupError } = require("./runtime.cjs");
 const { setAppOrigins, servePdf, serveMedia, serveThumbnail } = require("./media.cjs");
 const { applyCsp, applyYouTubeReferrer, handle, productionCsp } = require("./security.cjs");
 const registerIpc = require("./ipc.cjs");
@@ -109,6 +109,14 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  if (!native) {
+    dialog.showErrorBox(
+      "Sori could not start",
+      nativeStartupError() || "The local data service is unavailable.",
+    );
+    app.quit();
+    return;
+  }
   protocol.handle(APP_SCHEME, (request) => serveApp(request, distRoot, productionCsp));
   protocol.handle("sori-thumbnail", serveThumbnail);
   protocol.handle("sori-pdf", servePdf);

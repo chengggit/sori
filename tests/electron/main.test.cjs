@@ -27,6 +27,65 @@ function loadMainModule(name, mocks, globals = {}) {
   return module.exports;
 }
 
+test("native startup failure shows an error and quits", () => {
+  let shown = null;
+  let quit = false;
+  let created = false;
+  class Window {
+    constructor() {
+      created = true;
+    }
+  }
+  loadMainModule(
+    "index.cjs",
+    {
+      electron: {
+        app: {
+          isPackaged: true,
+          setPath() {},
+          getAppPath: () => "/app",
+          whenReady: () => ({ then: (callback) => callback() }),
+          on() {},
+          quit() {
+            quit = true;
+          },
+        },
+        BrowserWindow: Window,
+        protocol: { registerSchemesAsPrivileged() {}, handle() {} },
+        dialog: {
+          showErrorBox(title, message) {
+            shown = { title, message };
+          },
+        },
+      },
+      "./runtime.cjs": {
+        libraryDirectory: () => "/tmp/sori-startup-test",
+        loadNative: () => null,
+        nativeStartupError: () => "missing Kiwi resources",
+      },
+      "./app-protocol.cjs": {
+        APP_ORIGIN: "sori-app://app",
+        APP_SCHEME: "sori-app",
+        serveApp() {},
+      },
+      "./media.cjs": { setAppOrigins() {} },
+      "./security.cjs": {
+        applyCsp() {},
+        applyYouTubeReferrer() {},
+        productionCsp: "default-src 'none'",
+      },
+      "./ipc.cjs": () => {},
+    },
+    { process: { argv: [], env: {} } },
+  );
+  assert.deepEqual(shown, {
+    title: "Sori could not start",
+    message: "missing Kiwi resources",
+  });
+  assert.equal(quit, true);
+  assert.equal(created, false);
+});
+
 test("development and packaged windows remove the native menu bar", () => {
   for (const isPackaged of [false, true]) {
     let removed = false;
@@ -51,8 +110,13 @@ test("development and packaged windows remove the native menu bar", () => {
           },
           BrowserWindow: Window,
           protocol: { registerSchemesAsPrivileged() {}, handle() {} },
+          dialog: { showErrorBox() {} },
         },
-        "./runtime.cjs": { libraryDirectory: () => "/tmp/sori-menu-test", loadNative: () => null },
+        "./runtime.cjs": {
+          libraryDirectory: () => "/tmp/sori-menu-test",
+          loadNative: () => ({}),
+          nativeStartupError: () => "",
+        },
         "./media.cjs": { setAppOrigins() {} },
         "./security.cjs": {
           applyCsp() {},
@@ -96,7 +160,11 @@ test("packaged windows load the renderer through the app scheme", () => {
           },
         },
       },
-      "./runtime.cjs": { libraryDirectory: () => "/tmp/sori-app-test", loadNative: () => null },
+      "./runtime.cjs": {
+        libraryDirectory: () => "/tmp/sori-app-test",
+        loadNative: () => ({}),
+        nativeStartupError: () => "",
+      },
       "./media.cjs": { setAppOrigins() {} },
       "./security.cjs": {
         applyCsp() {},
@@ -146,10 +214,12 @@ test("Ctrl/Cmd+Shift+I toggles DevTools on keydown without restoring a menu bar"
           },
           BrowserWindow: Window,
           protocol: { registerSchemesAsPrivileged() {}, handle() {} },
+          dialog: { showErrorBox() {} },
         },
         "./runtime.cjs": {
           libraryDirectory: () => "/tmp/sori-devtools-test",
-          loadNative: () => null,
+          loadNative: () => ({}),
+          nativeStartupError: () => "",
         },
         "./media.cjs": { setAppOrigins() {} },
         "./security.cjs": {
@@ -388,6 +458,34 @@ test("media probe failures are returned as errors", async () => {
 
   await assert.rejects(handlers.get("video:probe")(event, "id"), /Install FFprobe/);
   await assert.rejects(handlers.get("video:track")(event, "id", 1), /Install FFprobe/);
+});
+
+test("native startup failure is retained for the main process", () => {
+  const addon = {
+    init() {
+      throw new Error("missing Kiwi resources");
+    },
+    initLibrary() {},
+  };
+  const { loadNative, nativeStartupError } = loadMainModule(
+    "runtime.cjs",
+    {
+      electron: {
+        app: {
+          isPackaged: false,
+          setName() {},
+          getAppPath: () => "/repo",
+          getPath: () => "/temp/library",
+        },
+      },
+      "node:path": require("node:path").posix,
+      "/repo/native/sori-node.node": addon,
+    },
+    { process: { platform: "linux", resourcesPath: "/bundle", env: {} }, console: { error() {} } },
+  );
+
+  assert.equal(loadNative(), null);
+  assert.equal(nativeStartupError(), "missing Kiwi resources");
 });
 
 test("thumbnail protocol only serves managed numeric JPEG paths", async (t) => {

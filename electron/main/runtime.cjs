@@ -4,6 +4,7 @@ const { homedir } = require("node:os");
 
 // Avoid a userData directory derived from the package name.
 app.setName("Sori");
+let nativeError = "";
 
 // Library data lives in a plain "Sori" directory under the platform data root.
 // SORI_DATA_DIR overrides it for development and smoke checks.
@@ -32,9 +33,14 @@ function loadNative() {
     addon.initLibrary(app.getPath("userData"));
     return addon;
   } catch (error) {
-    console.error("Native core is unavailable:", error.message);
+    nativeError = error?.message || String(error);
+    console.error("Native core is unavailable:", nativeError);
     return null;
   }
+}
+
+function nativeStartupError() {
+  return nativeError;
 }
 
 function toolPath(name) {
@@ -46,4 +52,4 @@ function toolPath(name) {
   return join(directory, process.platform === "win32" ? `${name}.exe` : name);
 }
 
-module.exports = { libraryDirectory, loadNative, toolPath };
+module.exports = { libraryDirectory, loadNative, nativeStartupError, toolPath };
