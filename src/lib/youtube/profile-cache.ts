@@ -23,8 +23,9 @@ async function flush() {
   try {
     const reply = await fetchVideoDetails(batch.map(([id]) => id));
     for (const [id, resolve] of batch) {
-      if (!reply.ok) cache.delete(id);
-      resolve(reply.ok ? (reply.data?.[id] ?? null) : null);
+      const details = reply.ok ? reply.data?.[id] : null;
+      if (!details) cache.delete(id);
+      resolve(details ?? null);
     }
   } catch {
     for (const [id, resolve] of batch) {
