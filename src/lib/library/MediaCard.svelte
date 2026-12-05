@@ -23,10 +23,13 @@
   let failed = $state(false);
   let menuOpen = $state(false);
   let openingDialog = false;
-  const media = $derived(item as VideoSummary);
-  const title = $derived(normalizeDisplayText(video ? media.displayTitle || item.title : item.title));
+  const isVideoSummary = (value: DocumentSummary | VideoSummary): value is VideoSummary =>
+    "displayTitle" in value;
+  const media = $derived(isVideoSummary(item) ? item : null);
+  const document = $derived(isVideoSummary(item) ? null : item);
+  const title = $derived(normalizeDisplayText(media?.displayTitle || item.title));
   const thumbnail = $derived(
-    video && media.thumbnailUrl ? `sori-thumbnail://video/${item.id}.jpg` : "",
+    video && media?.thumbnailUrl ? `sori-thumbnail://video/${item.id}.jpg` : "",
   );
   $effect(() => {
     // Re-read the thumbnail so a changed source resets the fallback.
@@ -35,7 +38,9 @@
     failed = false;
   });
   const progress = $derived(
-    media.duration > 0 ? Math.min(100, Math.max(0, (media.seconds / media.duration) * 100)) : 0,
+    media && media.duration > 0
+      ? Math.min(100, Math.max(0, (media.seconds / media.duration) * 100))
+      : 0,
   );
 </script>
 
@@ -59,10 +64,10 @@
           <span class="watermark" aria-hidden="true">
             {Array.from(title.trim())[0]?.toLocaleUpperCase()}
           </span>
-          <span class="type-badge">{(item as DocumentSummary).pdf ? "PDF" : "TEXT"}</span>
+          <span class="type-badge">{document?.pdf ? "PDF" : "TEXT"}</span>
         {/if}
       </MediaHover>
-      {#if video && media.duration > 0}<span
+      {#if video && media && media.duration > 0}<span
           class="progress-track"
           role="progressbar"
           aria-label={`Progress for ${title}`}
@@ -74,7 +79,7 @@
         </span>{/if}
     </div>
     <h3 {title}><MediaTitle text={title} /></h3>
-    {#if video}<p class="metadata">
+    {#if video && media}<p class="metadata">
         {media.duration > 0
           ? `${media.seconds > 0 ? `${formatTime(media.seconds)} / ` : ""}${formatTime(media.duration)}`
           : media.seconds > 0

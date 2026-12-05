@@ -9,16 +9,10 @@ import {
   type DictionaryProvider,
 } from "../dictionary/lookup";
 import { editWord, findWord, removeWord, saveWord } from "../library/commands";
+import type { VocabularyEntry } from "../vocabulary/types";
 
 export type WordSource =
   { kind: "document" | "local"; id: number } | { kind: "youtube"; id: string; title: string };
-export type SavedWord = {
-  id: number;
-  word: string;
-  normalizedForm: string | null;
-  definition: DictionaryDefinition | null;
-  tags: string[];
-};
 export type { WordDraft } from "../vocabulary/types";
 import type { WordDraft } from "../vocabulary/types";
 
@@ -26,7 +20,7 @@ export class AnalysisModel {
   constructor(private cache?: DictionarySessionCache) {}
   definitions = $state<DictionaryDefinition[]>([]);
   selected = $state<DictionaryDefinition | null>(null);
-  saved = $state<SavedWord | null>(null);
+  saved = $state<VocabularyEntry | null>(null);
   loading = $state(false);
   error = $state("");
   saveError = $state("");
@@ -56,7 +50,7 @@ export class AnalysisModel {
       void findWord(source.kind, source.id, analysis.word, analysis.context || analysis.word).then(
         (reply) => {
           if (selection !== this.selection) return;
-          if (reply.ok) this.saved = reply.data as SavedWord | null;
+          if (reply.ok) this.saved = reply.data;
           else this.saveError = reply.error;
         },
       );
@@ -175,7 +169,7 @@ export class AnalysisModel {
       this.saveError = found.error;
       return false;
     }
-    this.saved = found.data as SavedWord | null;
+    this.saved = found.data;
     return true;
   }
   async remove() {
