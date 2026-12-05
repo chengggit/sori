@@ -266,8 +266,6 @@ mod tests {
             channel_id: id.into(),
             title: title.into(),
             uploads_playlist_id: playlist.into(),
-            handle: None,
-            thumbnail: None,
         }
     }
 
