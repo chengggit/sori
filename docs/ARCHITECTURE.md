@@ -99,12 +99,12 @@ Rust keeps only bounded subprocess output.
 
 ## Renderer-owned state
 
-| Area                | Owner                                                                 | Boundary                                                                                                                |
-| ------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Settings / welcome  | `SettingsContent.svelte`, `lib/onboarding`                            | Keys stay in Rust `app_settings`; only UI preferences are persisted in the renderer. Mutations emit `settings-changed`. |
-| Analysis            | `AnalysisPanel.svelte`, `analysis/state.svelte.ts`, `WordForm.svelte` | Superseded requests discarded; KRDict falls back to Wiktionary. Storage rules stay in Rust.                             |
-| Explore / discovery | Subscriptions and Discovery models                                    | Search results are in-memory; SQLite writes go through Rust commands. Feed ordering lives in `lib/youtube/feed.ts`.     |
-| History             | `lib/history`                                                         | Sorts native watch timestamps; Rust batch lookups enrich display only. Missing local media stays listed with an error.  |
+| Area                | Owner                                                                 | Boundary                                                                                                                                                             |
+| ------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings / welcome  | `SettingsContent.svelte`, `lib/onboarding`                            | Keys stay in Rust `app_settings`; the renderer only learns whether one exists. Only UI preferences are persisted in the renderer. Mutations emit `settings-changed`. |
+| Analysis            | `AnalysisPanel.svelte`, `analysis/state.svelte.ts`, `WordForm.svelte` | Superseded requests discarded; KRDict falls back to Wiktionary. Storage rules stay in Rust.                                                                          |
+| Explore / discovery | Subscriptions and Discovery models                                    | Search results are in-memory; SQLite writes go through Rust commands. Feed ordering lives in `lib/youtube/feed.ts`.                                                  |
+| History             | `lib/history`                                                         | Sorts native watch timestamps; Rust batch lookups enrich display only. Missing local media stays listed with an error.                                               |
 
 The KRDict website view keeps a separate session; other embedded dictionary
 frames are HTTPS iframes with an Open in browser fallback. IPC and managed

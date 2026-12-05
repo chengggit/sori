@@ -16,7 +16,6 @@ export type DictionaryDefinition = {
 export type DictionarySettings = {
   provider: DictionaryProvider;
   hasKey: boolean;
-  key: string | null;
 };
 
 function lookupWord(term: string, provider: DictionaryProvider) {

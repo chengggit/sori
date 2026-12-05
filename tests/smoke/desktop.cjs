@@ -89,7 +89,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
             if (await js(code)) return true;
             await new Promise((resolve) => setTimeout(resolve, 100));
           }
-          throw new Error("Settings UI did not reach the expected state.");
+          throw new Error(`Settings UI did not reach the expected state: ${code}`);
         };
         const click = (label) =>
           js(`(() => {
@@ -135,12 +135,9 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         await waitFor(
           `document.querySelector('[data-testid=dictionary-settings] [role=combobox]').textContent.includes('KRDict')`,
         );
-        await waitFor(
-          `document.querySelector('[aria-label="KRDict API key"]').value === '0123456789abcdef0123456789abcdef'`,
-        );
+        await waitFor(`document.querySelector('[aria-label="KRDict API key"]').value === ''`);
         const dictionary = await js(`window.sori.invoke('core:invoke', 'dictionary:settings', {})`);
-        await fill("KRDict API key", "");
-        await js(`document.activeElement.blur()`);
+        await js(`document.querySelector('[data-testid=remove-krdict-key]').click()`);
         await waitFor(
           `document.querySelector('[data-testid=dictionary-settings] [role=combobox]').textContent.includes('Wiktionary')`,
         );
@@ -154,7 +151,8 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
             state.sections === 3 &&
             !state.connections &&
             dictionary.data.provider === "krdict" &&
-            dictionary.data.hasKey
+            dictionary.data.hasKey &&
+            !("key" in dictionary.data)
             ? 0
             : 1,
           `Settings: ${JSON.stringify({
@@ -210,7 +208,13 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         });
         const current = await window.sori.invoke('core:invoke', 'dictionary:settings', {});
         await window.sori.invoke('core:invoke', 'dictionary:removeKey', {});
-        return { badOk: bad.ok, goodOk: good.ok, provider: current.data.provider, hasKey: current.data.hasKey };
+        return {
+          badOk: bad.ok,
+          goodOk: good.ok,
+          provider: current.data.provider,
+          hasKey: current.data.hasKey,
+          keyAbsent: !("key" in current.data),
+        };
       })()`);
         await window.webContents.executeJavaScript(`(async () => {
         await window.sori.invoke('core:invoke', 'document:add', { title: '사전 스모크', content: '학교에 갔어요.' });
@@ -243,6 +247,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
             settings.goodOk &&
             settings.provider === "wiktionary" &&
             settings.hasKey &&
+            settings.keyAbsent &&
             panel &&
             tabs >= 3
             ? 0
