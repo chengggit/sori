@@ -136,7 +136,9 @@ async function seed(page: Page, youtube = false) {
           saved = { id: 1, ...dataIn.input };
           data = saved;
         }
-        if (name === "library:state")
+        if (name === "library:state") {
+          if ((window as any).libraryStateFails)
+            return { ok: false, data: null, error: "Could not read the library." };
           data = {
             documents: [],
             videos: [],
@@ -144,6 +146,7 @@ async function seed(page: Page, youtube = false) {
             error: "",
             youtubeHistory: [{ youtubeId: "dQw4w9WgXcQ", seconds: 2, title: "YouTube sample" }],
           };
+        }
         if (name === "youtube:metadata") data = { title: "YouTube sample", channel: "Korean" };
         if (name === "captions:tracks" && (window as any).captionListFails)
           throw new Error("Caption list unavailable");
@@ -364,6 +367,16 @@ test("YouTube destination shares transcript and saves source-specific words", as
       ),
     )
     .toMatchObject({ kind: "youtube", id: "dQw4w9WgXcQ", title: "YouTube sample" });
+});
+
+test("YouTube watch reports a saved-position failure without blocking playback", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).libraryStateFails = true;
+  });
+  await seed(page, true);
+  await page.goto("/#/watch?v=dQw4w9WgXcQ");
+  await expect(page.getByTestId("watch-error")).toContainText("Could not read the library.");
+  await expect(page.getByTestId("youtube-player")).toBeVisible();
 });
 
 test("YouTube lists captions, defaults to Korean and lazily fetches selected languages", async ({

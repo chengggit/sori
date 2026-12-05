@@ -114,6 +114,9 @@ export class WatchSession {
             channel: string;
           }[])
         : [];
+      if (!state.ok) {
+        this.error = state.error || "Could not load your saved playback position.";
+      }
       const saved = history.find((item) => item.youtubeId === this.youtubeId);
       this.start = saved?.seconds ?? 0;
       this.title = saved?.title || "YouTube video";
