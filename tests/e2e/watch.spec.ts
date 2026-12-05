@@ -58,12 +58,12 @@ async function seed(page: Page, youtube = false) {
       end: i + 1,
       text: "학교에 갔어요.",
     }));
-    const vtt = (english = false) =>
+    const vtt = (body = "학교에 갔어요.") =>
       "WEBVTT\n\n" +
       cues
         .map(
           (c, i) =>
-            `00:00:${String(i).padStart(2, "0")}.000 --> 00:00:${String(i + 1).padStart(2, "0")}.000\n${english ? "We went to school." : c.text}`,
+            `00:00:${String(i).padStart(2, "0")}.000 --> 00:00:${String(i + 1).padStart(2, "0")}.000\n${body}`,
         )
         .join("\n\n");
     const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -102,7 +102,13 @@ async function seed(page: Page, youtube = false) {
           };
         if (name === "video:track") {
           if (payload === 3) await delay(250);
-          data = vtt(payload === 2);
+          data = vtt(
+            payload === 2
+              ? "We went to school."
+              : payload === 3
+                ? "대안 자막입니다."
+                : "학교에 갔어요.",
+          );
         }
         if (name === "video:attach")
           data = { path: "/captions.srt", name: "captions.srt", text: vtt() };
@@ -239,6 +245,17 @@ test("Qt Watch column, overlay controls, tracks, captions, seek and progress", a
       ),
     )
     .toBe(true);
+});
+
+test("switching local subtitle tracks refreshes tokenized text", async ({ page }) => {
+  await seed(page);
+  await expect(page.getByTestId("primary-caption")).toContainText("학교에");
+  await page.getByRole("button", { name: "Subtitle and audio settings" }).click();
+  await chooseTrack(page, "Primary subtitle track", "3 · Alternative");
+  await expect(page.getByTestId("primary-caption")).toContainText("대안 자막입니다.");
+  await expect(page.getByTestId("primary-caption")).not.toContainText("학교에");
+  await expect(page.getByTestId("transcript")).toContainText("대안 자막입니다.");
+  await expect(page.getByTestId("transcript")).not.toContainText("학교에");
 });
 
 test("caption lookup pauses and resumes playback; full sidebar saves video context", async ({
