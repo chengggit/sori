@@ -22,6 +22,8 @@ export class HistoryModel {
   // Tracks work already attempted; it never drives rendering.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   private attempted = new Set<number>();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  private retried = new Set<number>();
   private queue: number[] = [];
   private preparing = false;
   get entries() {
@@ -49,15 +51,16 @@ export class HistoryModel {
     this.error = reply.data.error || "";
   }
   requestThumbnail(entry: HistoryEntry, force = false) {
-    if (
-      entry.kind !== "local" ||
-      !entry.id ||
-      (!force && entry.thumbnailUrl && entry.duration > 0) ||
-      this.attempted.has(entry.id)
-    )
-      return;
+    if (entry.kind !== "local" || !entry.id) return;
+    if (!force && entry.thumbnailUrl && entry.duration > 0) return;
+    if (force) {
+      // An artwork error gets one retry, even if the first job already ran.
+      if (this.retried.has(entry.id)) return;
+      this.retried.add(entry.id);
+    } else if (this.attempted.has(entry.id)) return;
     this.attempted.add(entry.id);
-    this.queue.push(entry.id);
+    // A forced retry may arrive while the first job is queued or running.
+    if (force || !this.queue.includes(entry.id)) this.queue.push(entry.id);
     void this.prepareThumbnails();
   }
   private async prepareThumbnails() {
