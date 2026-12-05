@@ -323,8 +323,6 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
                     channel_id: channel.channel_id.clone(),
                     title: channel.title.clone(),
                     uploads_playlist_id: channel.uploads_playlist_id.clone(),
-                    handle: None,
-                    thumbnail: None,
                 })
                 .collect();
             let feed: youtube::Feed = youtube::feed(&channels).map_err(|error| error.message())?;

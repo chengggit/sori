@@ -110,15 +110,6 @@ pub fn parse_channel(data: &Value) -> Result<Channel, ScrapeError> {
         .ok_or(ScrapeError::Malformed)?
         .to_owned();
     let title = text_or_string(metadata.get("title")).ok_or(ScrapeError::Malformed)?;
-    let handle = metadata
-        .get("vanityChannelUrl")
-        .and_then(Value::as_str)
-        .and_then(|url| Url::parse(url).ok())
-        .and_then(|url| {
-            url.path_segments()
-                .and_then(|mut segments| segments.next_back().map(str::to_owned))
-        })
-        .filter(|value| value.starts_with('@'));
     // Stored so the feed can read the channel's uploads playlist. Channel
     // pages sometimes omit relatedPlaylists; YouTube's uploads playlist is the
     // channel id with UC replaced by UU.
@@ -128,15 +119,10 @@ pub fn parse_channel(data: &Value) -> Result<Channel, ScrapeError> {
         .filter(|id| !id.is_empty())
         .map(str::to_owned)
         .unwrap_or_else(|| format!("UU{}", &channel_id[2..]));
-    let thumbnail = first_value(data, "avatar")
-        .and_then(avatar_url)
-        .or_else(|| metadata.get("thumbnail").and_then(avatar_url));
     Ok(Channel {
         channel_id,
         title,
         uploads_playlist_id,
-        handle,
-        thumbnail,
     })
 }
 
@@ -212,9 +198,7 @@ mod tests {
         let data = json!({
             "metadata": {"channelMetadataRenderer": {
                 "externalId": "UCaaaaaaaaaaaaaaaaaaaaaa",
-                "title": "Channel &amp; friends",
-                "vanityChannelUrl": "http://www.youtube.com/@handle",
-                "thumbnail": {"thumbnails": [{"url": "https://yt3.ggpht.com/avatar"}]}
+                "title": "Channel &amp; friends"
             }},
             "sidebar": {"relatedPlaylists": {"uploads": "UUaaaaaaaaaaaaaaaaaaaaaa"}}
         });
@@ -222,11 +206,6 @@ mod tests {
         assert_eq!(channel.channel_id, "UCaaaaaaaaaaaaaaaaaaaaaa");
         assert_eq!(channel.title, "Channel & friends");
         assert_eq!(channel.uploads_playlist_id, "UUaaaaaaaaaaaaaaaaaaaaaa");
-        assert_eq!(channel.handle.as_deref(), Some("@handle"));
-        assert_eq!(
-            channel.thumbnail.as_deref(),
-            Some("https://yt3.ggpht.com/avatar")
-        );
     }
 
     #[test]

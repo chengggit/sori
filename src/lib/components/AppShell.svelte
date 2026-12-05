@@ -5,7 +5,7 @@
   import type { Discovery } from "$lib/home/discovery.svelte";
   import AppSidebar from "./AppSidebar.svelte";
   import SettingsDialog from "$lib/settings/SettingsDialog.svelte";
-  import { setOpenSettings, type SettingsCategory } from "$lib/settings/dialog-context";
+  import type { SettingsCategory } from "$lib/settings/dialog-context";
   import * as Sidebar from "$lib/components/ui/sidebar";
   import { clampPageScale } from "$lib/appearance";
   import { pdfViewActive } from "$lib/reader/pdf-view";
@@ -39,7 +39,6 @@
     settingsCategory = category;
     settingsOpen = true;
   }
-  setOpenSettings(openSettings);
   const titles: Record<string, string> = {
     home: "Home",
     explore: "Explore",

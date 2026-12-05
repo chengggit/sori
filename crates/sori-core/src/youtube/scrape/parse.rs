@@ -446,10 +446,6 @@ pub fn player_details(player: &Value, page: Option<&Value>) -> Option<VideoDetai
             .filter(|date| !date.is_empty())
             .map(str::to_owned)
             .or_else(|| player.get("dateText").and_then(renderer_text)),
-        duration: details
-            .get("lengthSeconds")
-            .and_then(Value::as_str)
-            .and_then(|value| value.parse().ok()),
     })
 }
 
@@ -564,7 +560,6 @@ mod tests {
         let details = player_details(&player, Some(&page)).unwrap();
         assert_eq!(details.view_count, Some(1234));
         assert_eq!(details.published_at.as_deref(), Some("2025-01-02"));
-        assert_eq!(details.duration, Some(213));
         // Video artwork is never a channel icon.
         assert_eq!(
             details.channel_thumbnail.as_deref(),
