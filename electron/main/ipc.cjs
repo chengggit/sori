@@ -15,6 +15,15 @@ const {
 } = require("./media.cjs");
 const run = promisify(execFile);
 
+function ffprobeError(error) {
+  return new Error(
+    error?.code === "ENOENT"
+      ? "Install FFprobe to inspect embedded tracks."
+      : "FFprobe could not read this file’s track information.",
+    { cause: error },
+  );
+}
+
 module.exports = function registerIpc(handle, native) {
   require("./dictionary-view.cjs")(handle);
   const captions = require("./captions.cjs");
@@ -143,34 +152,33 @@ module.exports = function registerIpc(handle, native) {
           })),
       };
     } catch (error) {
-      return {
-        error:
-          error.code === "ENOENT"
-            ? "Install FFprobe to inspect embedded tracks."
-            : "FFprobe could not read this file’s track information.",
-      };
+      throw ffprobeError(error);
     }
   });
   handle("video:track", async (_event, id, index) => {
     const selected = currentMedia(id);
-    const probe = await run(
-      toolPath("ffprobe"),
-      [
-        "-v",
-        "error",
-        "-protocol_whitelist",
-        "file",
-        "-show_entries",
-        "stream=index,codec_type,codec_name",
-        "-of",
-        "json",
-        "-i",
-        selected.local,
-      ],
-      { maxBuffer: 1024 * 1024, timeout: 30000, windowsHide: true },
-    )
-      .then(({ stdout }) => JSON.parse(stdout))
-      .catch(() => ({ streams: [] }));
+    let probe;
+    try {
+      const { stdout } = await run(
+        toolPath("ffprobe"),
+        [
+          "-v",
+          "error",
+          "-protocol_whitelist",
+          "file",
+          "-show_entries",
+          "stream=index,codec_type,codec_name",
+          "-of",
+          "json",
+          "-i",
+          selected.local,
+        ],
+        { maxBuffer: 1024 * 1024, timeout: 30000, windowsHide: true },
+      );
+      probe = JSON.parse(stdout);
+    } catch (error) {
+      throw ffprobeError(error);
+    }
     const track = (probe.streams ?? []).find(
       (stream) => stream.index === index && stream.codec_type === "subtitle",
     );

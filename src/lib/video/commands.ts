@@ -8,7 +8,6 @@ export type ProbeResult = {
   video?: string;
   audio?: string[];
   tracks?: { index: number; language: string; label: string }[];
-  error?: string;
 };
 
 export function exposeVideo(path: string) {
