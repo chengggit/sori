@@ -15,4 +15,9 @@ it("formats relative publish times and omits invalid dates", () => {
   expect(postedLabel(null, now)).toBe("");
   expect(postedLabel("47 min ago", now)).toBe("47 min ago");
   expect(postedLabel("2d ago", now)).toBe("2d ago");
+  expect(postedLabel("5일 전", now)).toBe("5 days ago");
+  expect(postedLabel("2개월 전", now)).toBe("2 months ago");
+  expect(postedLabel("1시간 전", now)).toBe("1 hour ago");
+  expect(postedLabel("방금 전", now)).toBe("Just now");
+  expect(postedLabel("어제", now)).toBe("Yesterday");
 });
