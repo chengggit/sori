@@ -19,7 +19,6 @@ export type YouTubeHistoryEntry = {
   seconds: number;
   duration: number;
   watchedAt: number;
-  thumbnailUrl: string;
 };
 export type LibraryState = {
   documents: DocumentSummary[];

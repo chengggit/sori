@@ -1,4 +1,5 @@
 import { platform } from "../../platform";
+import { youtubeThumbnail } from "./artwork";
 
 export type YouTubeVideo = {
   id: string;
@@ -35,7 +36,7 @@ type VideoResult = Omit<YouTubeVideo, "thumbnail">;
 function withThumbnail(video: VideoResult): YouTubeVideo {
   return {
     ...video,
-    thumbnail: `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/maxresdefault.jpg`,
+    thumbnail: youtubeThumbnail(video.id, "maxresdefault"),
   };
 }
 

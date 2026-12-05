@@ -60,7 +60,6 @@ async function seed(page: Page, mode = "normal") {
                         seconds: 35,
                         duration: 600,
                         watchedAt: 250,
-                        thumbnailUrl: "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg",
                       },
                       {
                         youtubeId: "zeroprogr00",
@@ -69,7 +68,6 @@ async function seed(page: Page, mode = "normal") {
                         seconds: 0,
                         duration: 0,
                         watchedAt: 100,
-                        thumbnailUrl: null,
                       },
                     ],
             };

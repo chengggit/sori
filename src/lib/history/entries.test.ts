@@ -16,7 +16,6 @@ const youtube = (id: string, watchedAt: number, seconds = 20): YouTubeHistoryEnt
   seconds,
   duration: 100,
   watchedAt,
-  thumbnailUrl: "https://i.ytimg.com/test.jpg",
 });
 describe("combined viewing history", () => {
   it("sorts native Unix timestamps together and excludes unplayed imports", () => {

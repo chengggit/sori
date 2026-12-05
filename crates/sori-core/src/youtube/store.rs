@@ -26,7 +26,6 @@ pub(crate) fn watch_entry_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value
         "seconds": row.get::<_, f64>(3)?,
         "duration": row.get::<_, f64>(4)?,
         "watchedAt": row.get::<_, i64>(5)?,
-        "thumbnailUrl": format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg"),
     }))
 }
 

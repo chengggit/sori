@@ -15,6 +15,7 @@
   import type { Discovery } from "$lib/home/discovery.svelte";
   import { formatTime, recentVideo, watchLink, type ResumeEntry } from "$lib/home/resume";
   import { displayTitle } from "$lib/text";
+  import { youtubeThumbnail } from "$lib/youtube/artwork";
 
   let { discovery }: { discovery: Discovery } = $props();
   const subscriptions = new Subscriptions(untrack(() => discovery));
@@ -29,7 +30,7 @@
   );
   const thumbnail = $derived(
     recent?.youtubeId
-      ? recent.thumbnailUrl
+      ? youtubeThumbnail(recent.youtubeId, "mqdefault")
       : recent?.thumbnailUrl && recent.id
         ? `sori-thumbnail://video/${recent.id}.jpg`
         : "",

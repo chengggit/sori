@@ -1,4 +1,5 @@
 import type { VideoSummary, YouTubeHistoryEntry } from "$lib/library/commands";
+import { youtubeThumbnail } from "../youtube/artwork";
 import type { ResumeEntry } from "../home/resume";
 import { watchLink } from "../home/resume";
 
@@ -18,7 +19,7 @@ export function historyLink(entry: HistoryEntry) {
 }
 export function historyThumbnail(entry: HistoryEntry) {
   return entry.kind === "youtube"
-    ? `https://i.ytimg.com/vi/${encodeURIComponent(entry.youtubeId!)}/mqdefault.jpg`
+    ? youtubeThumbnail(entry.youtubeId!, "mqdefault")
     : entry.thumbnailUrl
       ? `sori-thumbnail://video/${entry.id}.jpg`
       : "";
