@@ -69,8 +69,6 @@ export class VocabularyModel {
       this.editError = reply.error;
       return false;
     }
-    await this.load();
-    if (!this.active) return false;
     this.busy = false;
     return true;
   }
@@ -87,8 +85,6 @@ export class VocabularyModel {
     }
     this.entries = this.entries.filter((entry) => entry.id !== id);
     if (this.selectedId === id) this.selectedId = null;
-    await this.load();
-    if (!this.active) return false;
     this.busy = false;
     return true;
   }

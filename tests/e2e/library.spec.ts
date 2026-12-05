@@ -21,6 +21,8 @@ async function seed(page: Page, empty = false) {
             watchedAt: 100 - i,
           }));
       const contents: Record<number, string> = { 2: "한국어를 공부해요." };
+      let listeners: ((payload: any) => void)[] = [];
+      const changed = () => listeners.forEach((fn) => fn({ name: "library-changed" }));
       (window as any).libraryCalls = [];
       (window as any).failNextSave = false;
       (window as any).sori = {
@@ -49,19 +51,28 @@ async function seed(page: Page, empty = false) {
             const id = 10;
             documents.push({ id, title: payload.title || "Pasted text", pdf: false });
             contents[id] = payload.content;
+            changed();
           }
           if (command === "document:update") {
             documents = documents.map((item) =>
               item.id === payload.id ? { ...item, title: payload.title } : item,
             );
             contents[payload.id] = payload.content;
+            changed();
           }
-          if (command === "document:remove")
+          if (command === "document:remove") {
             documents = documents.filter((item) => item.id !== payload.id);
-          if (command === "video:remove") videos = videos.filter((item) => item.id !== payload.id);
-          if (command === "document:import")
+            changed();
+          }
+          if (command === "video:remove") {
+            videos = videos.filter((item) => item.id !== payload.id);
+            changed();
+          }
+          if (command === "document:import") {
             documents.push({ id: 11, title: "Imported PDF", pdf: true });
-          if (command === "video:import")
+            changed();
+          }
+          if (command === "video:import") {
             videos.push({
               id: 12,
               title: "Imported video",
@@ -71,10 +82,15 @@ async function seed(page: Page, empty = false) {
               thumbnailUrl: null,
               watchedAt: 0,
             });
+            changed();
+          }
           if (command === "video:thumbnail") return { ok: false, data: null, error: "No thumbnail" };
           return { ok: true, data: null, error: "" };
         },
-        onEvent: () => () => {},
+        onEvent: (_channel: string, fn: (payload: any) => void) => {
+          listeners.push(fn);
+          return () => (listeners = listeners.filter((item) => item !== fn));
+        },
       };
     },
     { empty },
@@ -131,8 +147,14 @@ test("paste, edit, save errors, cancel and delete work through item menus", asyn
   await page.getByTestId("save-document").click();
   await expect(page.getByRole("alert")).toContainText("Could not save");
   await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveValue("안녕하세요");
+  const stateLoads = () =>
+    page.evaluate(
+      () => (window as any).libraryCalls.filter((call: any) => call.command === "library:state").length,
+    );
+  const loadsBeforeSave = await stateLoads();
   await page.getByTestId("save-document").click();
   await expect(page.getByTestId("open-document-10")).toBeVisible();
+  await expect.poll(stateLoads).toBe(loadsBeforeSave + 1);
   await actions(page, "New text");
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("Edited text");
