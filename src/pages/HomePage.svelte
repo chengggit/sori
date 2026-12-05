@@ -149,6 +149,20 @@
       </Button>
     </div>
   </div>
+  {#if discovery.partialError && discovery.videos.length}<div
+      class="mb-4 flex flex-wrap items-center gap-3"
+      data-testid="feed-partial-notice"
+    >
+      <p role="status" class="text-sm text-muted-foreground">{discovery.partialError}</p>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={discovery.loading || discovery.loadingMore}
+        onclick={() => discovery.refresh()}
+      >
+        Retry
+      </Button>
+    </div>{/if}
   {#if discovery.error && !discovery.videos.length}<div class="mb-4 flex flex-wrap items-center gap-3">
       <p role="alert" class="text-sm text-destructive">{discovery.error}</p>
       <Button

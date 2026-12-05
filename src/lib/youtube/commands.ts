@@ -18,6 +18,12 @@ export type Subscription = {
   uploadsPlaylistId: string;
 };
 
+export type FeedFailure = {
+  channelId: string;
+  channelTitle: string;
+  message: string;
+};
+
 export function fetchMetadata(id: string) {
   return platform.invoke<{ title: string; channel: string }>("youtube:metadata", { id });
 }
@@ -61,11 +67,32 @@ export function searchChannels(query: string) {
 }
 
 export async function subscriptionFeed() {
-  const reply = await platform.invoke<{ videos: VideoResult[] }>("youtube:feed");
+  const reply = await platform.invoke<{ videos: VideoResult[]; failures?: FeedFailure[] }>(
+    "youtube:feed",
+  );
   return {
     ...reply,
-    data: reply.data ? { ...reply.data, videos: reply.data.videos.map(withThumbnail) } : null,
+    data: reply.data
+      ? {
+          ...reply.data,
+          videos: reply.data.videos.map(withThumbnail),
+          failures: reply.data.failures ?? [],
+        }
+      : null,
   };
+}
+
+/** A single, non-blocking summary for channels that could not be refreshed at all. */
+export function feedFailureNotice(failures: FeedFailure[]) {
+  const first = failures[0];
+  if (!first) return "";
+  const subject =
+    failures.length === 1
+      ? `${first.channelTitle || "A subscribed channel"} could not be refreshed.`
+      : `${failures.length} subscribed channels could not be refreshed.${
+          first.channelTitle ? ` ${first.channelTitle}:` : ""
+        }`;
+  return `${subject} ${first.message}`.trim();
 }
 
 export function addSubscription(input: string) {

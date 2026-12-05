@@ -77,6 +77,7 @@ async function seed(page: Page) {
             videos: updated
               ? feedVideos.map((video) => ({ ...video, title: `Refreshed ${video.title}` }))
               : feedVideos,
+            failures: (window as any).homeFeedFailures ?? [],
           };
         }
         if (command === "youtube:search") {
@@ -202,6 +203,36 @@ test("home shows stored progress and subscription videos", async ({ page }) => {
         .evaluate((img: HTMLImageElement) => img.naturalWidth),
     )
     .toBeGreaterThan(0);
+});
+
+test("partial feed failures keep successful videos and show a retry notice", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).homeFeedFailures = [
+      {
+        channelId: "missing",
+        channelTitle: "Quiet channel",
+        message: "YouTube is limiting requests.",
+      },
+    ];
+  });
+  await seed(page);
+  await page.goto("/#/home");
+  await expect(page.locator(".video-card")).toHaveCount(9);
+  const notice = page.getByTestId("feed-partial-notice");
+  await expect(notice).toContainText("Quiet channel could not be refreshed.");
+  await expect(notice).toContainText("YouTube is limiting requests.");
+  const feedCount = () =>
+    page.evaluate(
+      () => (window as any).homeRequests.filter((r: any) => r.command === "youtube:feed").length,
+    );
+  const before = await feedCount();
+  await page.evaluate(() => {
+    (window as any).homeFeedFailures = [];
+  });
+  await notice.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect.poll(feedCount).toBe(before + 1);
+  await expect(page.getByTestId("feed-partial-notice")).toHaveCount(0);
+  await expect(page.locator(".video-card")).toHaveCount(9);
 });
 
 test("Home retains its feed across page switches and refreshes only on request", async ({ page }) => {

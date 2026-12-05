@@ -45,7 +45,9 @@ their recent uploads in the Home feed. No API key or account is needed.
   responses and can include a next page of more videos.
 - **Subscriptions use each channel's uploads playlist.** The feed shows a full
   page of recent uploads, with Shorts and live streams removed. There is no
-  older-history pagination. Public RSS remains a fallback.
+  older-history pagination. Public RSS remains a fallback. If some channels fail
+  while others load, the feed stays visible and shows a non-blocking notice with
+  Retry.
 - **Video metadata and captions** use separate public endpoints, so they can
   keep working when search is unavailable.
 

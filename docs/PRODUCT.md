@@ -51,8 +51,10 @@ Recent lookup results are cached only for the open document session.
 - Show subscribed uploads on Home from each channel's public `UU...` uploads
   playlist, with Shorts and live streams filtered out by duration and title;
   search and browse topics in Explore. The stored uploads playlist ID drives the
-  feed. Public RSS is a fallback when a playlist page is unavailable. There is
-  no older-history pagination.
+  feed. Public RSS is a fallback when a playlist page is unavailable. If both
+  fail for some channels while others load, the feed keeps the successful videos
+  and shows a non-blocking notice with Retry. There is no older-history
+  pagination.
 - Show channel avatars, views and posting dates on discovery cards when available.
   Continue Watching omits completed latest history and excludes its current video
   from Home discovery; History keeps channel names and metadata without avatars.

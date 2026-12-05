@@ -14,6 +14,7 @@ mod types;
 
 pub use types::{Channel, ChannelSuggestion, Details, Profiles, ScrapeError, SearchPage, Video};
 
+use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::time::Duration;
@@ -21,6 +22,23 @@ use url::Url;
 
 const CACHE_TTL: Duration = Duration::from_secs(15 * 60);
 const MAX_BATCH: usize = 50;
+
+/// A channel that could not be refreshed by either playlist or RSS.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FeedFailure {
+    channel_id: String,
+    channel_title: String,
+    message: String,
+}
+
+/// Successful feed videos plus the channels that failed completely.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Feed {
+    videos: Vec<Video>,
+    failures: Vec<FeedFailure>,
+}
 
 /// Search page JSON plus the public web key/client version it publishes.
 pub(super) fn search_page(
@@ -132,11 +150,15 @@ pub fn resolve_channel(input: &str) -> Result<Channel, ScrapeError> {
 /// The playlist page carries duration badges, so Shorts are removed while
 /// leaving many more long-form rows than the 15-entry RSS feed. RSS is a
 /// fallback when a playlist is unavailable. One page per channel; no pagination.
-pub fn feed(channels: &[Channel]) -> Result<Vec<Video>, ScrapeError> {
+pub fn feed(channels: &[Channel]) -> Result<Feed, ScrapeError> {
     if channels.is_empty() {
-        return Ok(Vec::new());
+        return Ok(Feed {
+            videos: Vec::new(),
+            failures: Vec::new(),
+        });
     }
     let mut videos = Vec::new();
+    let mut failures = Vec::new();
     let mut seen = HashSet::new();
     let mut first_error = None;
     for channel in channels {
@@ -155,7 +177,13 @@ pub fn feed(channels: &[Channel]) -> Result<Vec<Video>, ScrapeError> {
                     })
                     .collect(),
                 Err(error) => {
+                    let message = error.message();
                     first_error.get_or_insert(error);
+                    failures.push(FeedFailure {
+                        channel_id: channel.channel_id.clone(),
+                        channel_title: channel.title.clone(),
+                        message,
+                    });
                     continue;
                 }
             },
@@ -171,7 +199,7 @@ pub fn feed(channels: &[Channel]) -> Result<Vec<Video>, ScrapeError> {
             return Err(error);
         }
     }
-    Ok(videos)
+    Ok(Feed { videos, failures })
 }
 
 /// Optional per-video display metadata, capped like the previous API batch.
@@ -229,14 +257,91 @@ mod tests {
         assert!(channels.contains("sp=EgIQAg%253D%253D"));
     }
 
+    const GOOD_CHANNEL: &str = "UCaaaaaaaaaaaaaaaaaaaaaa";
+    const BAD_PLAYLIST: &str = "not-a-playlist";
+    const RSS_VIDEO: &str = r#"<feed><entry><videoId>dQw4w9WgXcQ</videoId><title>RSS video</title><author><name>Channel</name></author></entry></feed>"#;
+
+    fn test_channel(id: &str, title: &str, playlist: &str) -> Channel {
+        Channel {
+            channel_id: id.into(),
+            title: title.into(),
+            uploads_playlist_id: playlist.into(),
+            handle: None,
+            thumbnail: None,
+        }
+    }
+
     #[test]
     fn facade_validates_batches_before_network() {
         assert!(video_details(&["bad".into()]).is_err());
         assert!(video_details(&vec!["dQw4w9WgXcQ".into(); MAX_BATCH + 1]).is_err());
         assert!(channel_profiles(&["bad".into()]).is_err());
-        assert!(feed(&[]).unwrap().is_empty());
+        assert!(feed(&[]).unwrap().videos.is_empty());
         assert!(search(" ", "").unwrap().videos.is_empty());
         assert!(search_channels(" ").unwrap().is_empty());
+    }
+
+    #[test]
+    fn partial_feed_returns_successful_videos_and_channel_failures() {
+        let _guard = http::test_lock();
+        http::reset();
+        http::cache_for_test(&format!("rss:{GOOD_CHANNEL}"), RSS_VIDEO.as_bytes());
+
+        let result = feed(&[
+            test_channel(GOOD_CHANNEL, "Healthy", BAD_PLAYLIST),
+            test_channel("bad", "Broken", BAD_PLAYLIST),
+        ])
+        .unwrap();
+
+        assert_eq!(result.videos.len(), 1);
+        assert_eq!(result.videos[0].id, "dQw4w9WgXcQ");
+        assert_eq!(result.failures.len(), 1);
+        assert_eq!(result.failures[0].channel_id, "bad");
+        assert_eq!(result.failures[0].channel_title, "Broken");
+        assert!(result.failures[0].message.contains("Invalid channel ID"));
+
+        let value = serde_json::to_value(&result).unwrap();
+        assert_eq!(value["videos"][0]["id"], "dQw4w9WgXcQ");
+        assert_eq!(value["failures"][0]["channelId"], "bad");
+        assert_eq!(value["failures"][0]["channelTitle"], "Broken");
+        assert!(value["failures"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("Invalid channel ID"));
+    }
+
+    #[test]
+    fn rss_fallback_success_is_not_reported_as_a_failure() {
+        let _guard = http::test_lock();
+        http::reset();
+        http::cache_for_test(&format!("rss:{GOOD_CHANNEL}"), RSS_VIDEO.as_bytes());
+
+        let result = feed(&[test_channel(GOOD_CHANNEL, "Healthy", BAD_PLAYLIST)]).unwrap();
+
+        assert_eq!(result.videos.len(), 1);
+        assert!(result.failures.is_empty());
+    }
+
+    #[test]
+    fn empty_successful_channel_is_not_reported_as_a_failure() {
+        let _guard = http::test_lock();
+        http::reset();
+        http::cache_for_test(&format!("rss:{GOOD_CHANNEL}"), b"<feed></feed>");
+
+        let result = feed(&[test_channel(GOOD_CHANNEL, "Empty", BAD_PLAYLIST)]).unwrap();
+
+        assert!(result.videos.is_empty());
+        assert!(result.failures.is_empty());
+    }
+
+    #[test]
+    fn all_failing_channels_keep_the_existing_error_behavior() {
+        let _guard = http::test_lock();
+        http::reset();
+
+        let error = feed(&[test_channel("bad", "Broken", BAD_PLAYLIST)]).unwrap_err();
+
+        assert!(matches!(error, ScrapeError::InvalidInput(_)));
     }
 
     #[test]
