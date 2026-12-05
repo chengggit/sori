@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
 const COOLDOWN: Duration = Duration::from_secs(120);
 const CACHE_LIMIT: usize = 200;
+const CACHE_BYTES_LIMIT: usize = 64 * 1024 * 1024;
 
 struct CacheEntry {
     body: Vec<u8>,
@@ -170,6 +171,22 @@ pub fn post_json(url: &str, payload: &Value) -> Result<Vec<u8>, ScrapeError> {
     read_response(response)
 }
 
+fn trim_cache(cache: &mut HashMap<String, CacheEntry>, bytes_limit: usize) {
+    let now = Instant::now();
+    cache.retain(|_, entry| entry.expires > now);
+    let mut bytes: usize = cache.values().map(|entry| entry.body.len()).sum();
+    while cache.len() > CACHE_LIMIT || bytes > bytes_limit {
+        let oldest = cache
+            .iter()
+            .min_by_key(|(_, entry)| entry.expires)
+            .map(|(key, _)| key.clone());
+        let Some(key) = oldest else { break };
+        if let Some(removed) = cache.remove(&key) {
+            bytes = bytes.saturating_sub(removed.body.len());
+        }
+    }
+}
+
 /// Serve a bounded, short-lived response from memory so one card render does
 /// not turn into a request per video or channel.
 pub fn cached(
@@ -186,17 +203,6 @@ pub fn cached(
     drop(guard);
     let body = fetch()?;
     let mut guard = cache().lock().unwrap_or_else(|e| e.into_inner());
-    if guard.len() >= CACHE_LIMIT {
-        let stale = guard
-            .iter()
-            .find(|(_, entry)| entry.expires <= Instant::now())
-            .map(|(key, _)| key.clone());
-        if let Some(key) = stale {
-            guard.remove(&key);
-        } else if guard.len() >= CACHE_LIMIT {
-            guard.clear();
-        }
-    }
     guard.insert(
         key.to_owned(),
         CacheEntry {
@@ -204,6 +210,7 @@ pub fn cached(
             expires: Instant::now() + ttl,
         },
     );
+    trim_cache(&mut guard, CACHE_BYTES_LIMIT);
     Ok(body)
 }
 
@@ -269,6 +276,47 @@ mod tests {
         assert!(ScrapeError::Network
             .message()
             .contains("Check your connection"));
+    }
+
+    #[test]
+    fn cache_evicts_oldest_entries_under_a_byte_budget() {
+        let now = Instant::now();
+        let mut cache = HashMap::new();
+        cache.insert(
+            "old".into(),
+            CacheEntry {
+                body: vec![0; 4],
+                expires: now + Duration::from_secs(10),
+            },
+        );
+        cache.insert(
+            "new".into(),
+            CacheEntry {
+                body: vec![0; 4],
+                expires: now + Duration::from_secs(20),
+            },
+        );
+
+        trim_cache(&mut cache, 5);
+
+        assert!(!cache.contains_key("old"));
+        assert!(cache.contains_key("new"));
+    }
+
+    #[test]
+    fn cache_drops_expired_entries() {
+        let mut cache = HashMap::new();
+        cache.insert(
+            "expired".into(),
+            CacheEntry {
+                body: vec![0; 4],
+                expires: Instant::now() - Duration::from_secs(1),
+            },
+        );
+
+        trim_cache(&mut cache, 64);
+
+        assert!(cache.is_empty());
     }
 
     #[test]
