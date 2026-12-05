@@ -56,12 +56,47 @@ fn valid_language(language: &str) -> bool {
 
 pub fn read(connection: &Connection, id: &str) -> Result<Value, String> {
     validate_id(id)?;
-    connection.query_row("SELECT timed_json, language, title, content, position FROM youtube_transcripts WHERE video_id=?1", [id], |row| {
-        let cues: Option<String> = row.get(0)?;
-        Ok(json!({"cues": cues.and_then(|data| serde_json::from_str::<Value>(&data).ok()).unwrap_or(json!([])),
-            "language": row.get::<_, Option<String>>(1)?, "title": row.get::<_, Option<String>>(2)?,
-            "content": row.get::<_, Option<String>>(3)?, "position": row.get::<_, f64>(4)?}))
-    }).optional().map(|data| data.unwrap_or(json!({}))).map_err(|e| e.to_string())
+    let stored = connection
+        .query_row(
+            "SELECT timed_json, language, title, content, position FROM youtube_transcripts WHERE video_id=?1",
+            [id],
+            |row| {
+                Ok((
+                    row.get::<_, Option<String>>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, f64>(4)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|error| error.to_string())?;
+    let Some((timed_json, language, title, content, position)) = stored else {
+        return Ok(json!({}));
+    };
+    let (cues, language) = match timed_json {
+        Some(data) => match serde_json::from_str::<Value>(&data) {
+            Ok(Value::Array(cues)) => (Value::Array(cues), language),
+            _ => {
+                // A damaged cache entry is a miss, not a transcript with no cues.
+                // Keep attached text and its position; only drop the timed data.
+                let _ = connection.execute(
+                    "UPDATE youtube_transcripts SET timed_json=NULL, language=NULL WHERE video_id=?1",
+                    [id],
+                );
+                (json!([]), None)
+            }
+        },
+        None => (json!([]), language),
+    };
+    Ok(json!({
+        "cues": cues,
+        "language": language,
+        "title": title,
+        "content": content,
+        "position": position,
+    }))
 }
 
 pub fn cache(connection: &Connection, id: &str, data: Value) -> Result<(), String> {
@@ -114,6 +149,35 @@ pub fn remove_text(connection: &Connection, id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn damaged_timed_cache_is_cleared_without_losing_attached_text() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("schema.sql")).unwrap();
+        let id = "dQw4w9WgXcQ";
+        db.execute(
+            "INSERT INTO youtube_transcripts(video_id,timed_json,language,title,content,position)
+             VALUES(?1,'not-json','ko','text.txt','공부',0.4)",
+            [id],
+        )
+        .unwrap();
+
+        let data = read(&db, id).unwrap();
+
+        assert_eq!(data["cues"], json!([]));
+        assert!(data["language"].is_null());
+        assert_eq!(data["title"], "text.txt");
+        assert_eq!(data["content"], "공부");
+        assert_eq!(data["position"], 0.4);
+        let timed: Option<String> = db
+            .query_row(
+                "SELECT timed_json FROM youtube_transcripts WHERE video_id=?1",
+                [id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(timed.is_none());
+    }
+
     #[test]
     fn validates_cues_and_caches_without_destroying_attached_text() {
         let db = Connection::open_in_memory().unwrap();
