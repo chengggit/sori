@@ -14,7 +14,7 @@ async function seed(page: Page, mode = "normal") {
         seconds: (window as any).historyPosition,
         duration: 3873,
         watchedAt,
-        thumbnailUrl: "file:///managed/thumbnail.jpg",
+        thumbnailUrl: (window as any).historyThumbnailMissing ? null : "file:///managed/thumbnail.jpg",
       });
       let listeners: ((payload: any) => void)[] = [];
       (window as any).emitHistoryChange = () =>
@@ -189,6 +189,29 @@ test("History merges real watch records in timestamp order and displays progress
       ),
     ),
   ).toBe(false);
+});
+
+test("artwork failure retries a thumbnail once after the first job", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).historyThumbnailMissing = true;
+  });
+  await seed(page);
+  await page.goto("/#/history");
+  const calls = () =>
+    page.evaluate(
+      () =>
+        (window as any).historyCalls.filter(
+          (call: any) => call.name === "video:thumbnail" && call.payload.id === 1,
+        ).length,
+    );
+  await expect.poll(calls).toBe(1);
+  await page.evaluate(() => {
+    (window as any).historyThumbnailMissing = false;
+    (window as any).emitHistoryChange();
+  });
+  await expect.poll(calls).toBe(2);
+  await page.waitForTimeout(400);
+  expect(await calls()).toBe(2);
 });
 
 test("History retains channel statistics without channel avatars", async ({ page }) => {
