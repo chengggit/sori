@@ -10,7 +10,7 @@ const videos: YouTubeVideo[] = Array.from({ length: 6 }, (_, i) => ({
   thumbnail: "",
 }));
 
-describe("Qt subscription feed ordering", () => {
+describe("subscription feed ordering", () => {
   it("pins the newest upload and mixes the tail across subscribed channels without modifying source data", () => {
     const original = videos.map((video) => video.id);
     const first = mixSubscriptionFeed(videos, () => 0);

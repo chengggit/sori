@@ -135,7 +135,7 @@ async function search(page: Page, query: string) {
   await input.press("Enter");
 }
 
-test("Qt topics, shared cards, Watch links and return context", async ({ page }) => {
+test("topics, shared cards, Watch links and return context", async ({ page }) => {
   await seed(page);
   await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.locator(".video-card")).toHaveCount(16);

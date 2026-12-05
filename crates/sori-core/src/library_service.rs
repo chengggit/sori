@@ -492,7 +492,7 @@ mod tests {
     }
 
     #[test]
-    fn local_workflow_and_errors_are_independent_of_qt() {
+    fn local_workflow_and_errors_preserve_state() {
         let mut fixture = Fixture::new();
         let service = &mut fixture.service;
         service

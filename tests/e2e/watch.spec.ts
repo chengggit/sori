@@ -212,7 +212,7 @@ async function seed(page: Page, youtube = false) {
   await expect(page.getByTestId("transcript")).toBeVisible();
 }
 
-test("Qt Watch column, overlay controls, tracks, captions, seek and progress", async ({ page }) => {
+test("Watch column, overlay controls, tracks, captions, seek and progress", async ({ page }) => {
   await seed(page);
   await expect(page.getByTestId("watch-title")).toHaveText("Take Charge of My Heart S01E03");
   const stage = (await page.getByTestId("watch-stage").boundingBox())!;

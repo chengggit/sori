@@ -270,7 +270,7 @@
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const clickable = new Map<HTMLElement, WordRange[]>();
     const pageText = textLayer.textDivs.map((span) => span.textContent ?? "").join("\n");
-    // Match the Qt reader's Korean ranges, including attached numeric prefixes.
+    // Include attached numeric prefixes in the clickable Korean ranges.
     void pdfWordRanges(pageText, isCurrent)
       .then((ranges) => {
         if (!isCurrent()) return;

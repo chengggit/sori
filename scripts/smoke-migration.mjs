@@ -15,7 +15,7 @@ try {
   // A pre-release library: no pdf_path, duration or thumbnail columns, and
   // none of the newer tables. CREATE TABLE IF NOT EXISTS alone cannot add them.
   const old = new DatabaseSync(databasePath);
-  // Mirrors src-tauri/src/schema.sql from the pre-Qt Sori release.
+  // Mirrors the pre-release text-only schema.
   old.exec(`
     CREATE TABLE documents (id INTEGER PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL);
     INSERT INTO documents VALUES (7, '한국어', '안녕하세요');

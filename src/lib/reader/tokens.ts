@@ -57,7 +57,7 @@ function attachedNumberStart(units: Uint16Array, end: number) {
 }
 
 /**
- * Clickable ranges for Korean runs, matching Qt's `reader.rs::word_ranges`.
+ * Clickable ranges for Korean runs.
  * Offsets are UTF-16 code units, so they can be used directly with slice().
  */
 export function wordRanges(text: string, tokens: KoreanToken[]): WordRange[] {
