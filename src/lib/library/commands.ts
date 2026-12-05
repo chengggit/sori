@@ -7,7 +7,6 @@ export type DocumentSummary = { id: number; title: string; pdf: boolean };
 export type VideoSummary = {
   id: number;
   title: string;
-  displayTitle: string;
   seconds: number;
   duration: number;
   thumbnailUrl: string | null;

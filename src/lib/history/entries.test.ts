@@ -4,7 +4,6 @@ import type { VideoSummary, YouTubeHistoryEntry } from "$lib/library/commands";
 const local = (id: number, watchedAt: number | null, seconds = 10): VideoSummary => ({
   id,
   title: `Local ${id}`,
-  displayTitle: `Local ${id}`,
   seconds,
   duration: 100,
   thumbnailUrl: "file:///managed/thumbnail.jpg",

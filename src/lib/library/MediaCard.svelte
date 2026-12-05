@@ -5,7 +5,7 @@
   import { DropdownMenu } from "bits-ui";
   import { Button } from "$lib/components/ui/button";
   import type { DocumentSummary, VideoSummary } from "./commands";
-  import { normalizeDisplayText } from "$lib/text";
+  import { displayTitle, normalizeDisplayText } from "$lib/text";
   import { formatTime } from "$lib/video/time";
   let {
     item,
@@ -24,10 +24,10 @@
   let menuOpen = $state(false);
   let openingDialog = false;
   const isVideoSummary = (value: DocumentSummary | VideoSummary): value is VideoSummary =>
-    "displayTitle" in value;
+    "duration" in value;
   const media = $derived(isVideoSummary(item) ? item : null);
   const document = $derived(isVideoSummary(item) ? null : item);
-  const title = $derived(normalizeDisplayText(media?.displayTitle || item.title));
+  const title = $derived(normalizeDisplayText(media ? displayTitle(item.title) : item.title));
   const thumbnail = $derived(
     video && media?.thumbnailUrl ? `sori-thumbnail://video/${item.id}.jpg` : "",
   );

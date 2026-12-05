@@ -14,6 +14,7 @@
   import { loadVideoThumbnail } from "$lib/library/thumbnails";
   import type { Discovery } from "$lib/home/discovery.svelte";
   import { formatTime, recentVideo, watchLink, type ResumeEntry } from "$lib/home/resume";
+  import { displayTitle } from "$lib/text";
 
   let { discovery }: { discovery: Discovery } = $props();
   const subscriptions = new Subscriptions(untrack(() => discovery));
@@ -82,7 +83,7 @@
         <div class="min-w-0">
           <div class="resume-title-row">
             <h3 id="resume-title" class="min-w-0 truncate font-medium">
-              <MediaTitle text={recent.displayTitle || recent.title} />
+              <MediaTitle text={recent.youtubeId ? recent.title : displayTitle(recent.title)} />
             </h3>
             <span class="resume-cue" aria-hidden="true">
               {recent.seconds > 0 ? "Resume" : "Watch again"}<ArrowRight size={14} />

@@ -1572,7 +1572,6 @@ name = "sori-core"
 version = "0.1.0"
 dependencies = [
  "kiwi-rs",
- "regex",
  "reqwest",
  "roxmltree",
  "rusqlite",

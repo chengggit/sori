@@ -10,7 +10,6 @@ async function seed(page: Page, mode = "normal") {
       const local = (id: number, watchedAt: number | null) => ({
         id,
         title: "Take Charge of My Heart S01E03",
-        displayTitle: "Take Charge of My Heart S01E03",
         seconds: (window as any).historyPosition,
         duration: 3873,
         watchedAt,
@@ -45,7 +44,6 @@ async function seed(page: Page, mode = "normal") {
                       {
                         ...local(2, 300),
                         title: "한국 생활",
-                        displayTitle: "한국 생활",
                         seconds: 0,
                         duration: 0,
                         thumbnailUrl: null,
