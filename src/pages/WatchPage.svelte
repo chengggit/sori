@@ -383,7 +383,7 @@
       {#if youtubeId && !session.loading}
         <YouTubePlayer
           id={youtubeId}
-          title={session.title}
+          title={session.title || "YouTube video"}
           start={session.start}
           events={{
             onTime: (time: number, total?: number) => onTime(time, total),

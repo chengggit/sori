@@ -63,7 +63,7 @@ mod tests {
     use rusqlite::Connection;
 
     #[test]
-    fn updates_youtube_history_and_keeps_known_duration() {
+    fn updates_youtube_history_and_keeps_known_metadata_and_duration() {
         let connection = Connection::open_in_memory().unwrap();
         connection
             .execute_batch(include_str!("schema.sql"))
@@ -71,12 +71,16 @@ mod tests {
         let id = "jNQXAC9IVRw";
         save_watch_progress(&connection, id, "Video", "Channel", 5.0, 19.0).unwrap();
         save_watch_progress(&connection, id, "Video", "Channel", 7.0, 0.0).unwrap();
+        save_watch_progress(&connection, id, "", "", 9.0, 0.0).unwrap();
+        save_watch_progress(&connection, id, "  ", "\t", 10.0, 0.0).unwrap();
         assert!(save_watch_progress(&connection, id, "", "", f64::NAN, 0.0).is_err());
         assert!(save_watch_progress(&connection, "bad", "", "", 0.0, 0.0).is_err());
         let entries = watch_history(&connection).unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0]["youtubeId"], id);
-        assert_eq!(entries[0]["seconds"], 7.0);
+        assert_eq!(entries[0]["title"], "Video");
+        assert_eq!(entries[0]["channel"], "Channel");
+        assert_eq!(entries[0]["seconds"], 10.0);
         assert_eq!(entries[0]["duration"], 19.0);
         assert_eq!(watch_entry(&connection, id).unwrap(), entries[0]);
     }
