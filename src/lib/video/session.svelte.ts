@@ -165,7 +165,7 @@ export class WatchSession {
       if (!info.ok) this.trackError = info.error;
       else {
         this.probe = info.data;
-        this.trackError = info.data?.error || "";
+        this.trackError = "";
       }
       const korean = this.probe?.tracks?.find((t) =>
         /\b(ko|kor|korean)\b/i.test(`${t.language} ${t.label}`),

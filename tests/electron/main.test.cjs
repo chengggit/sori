@@ -370,6 +370,26 @@ test("app protocol serves bundled files with CSP and rejects traversal", async (
   assert.deepEqual(fetched, []);
 });
 
+test("media probe failures are returned as errors", async () => {
+  const handlers = new Map();
+  const registerIpc = loadMainModule("ipc.cjs", {
+    electron: {},
+    "./runtime.cjs": { toolPath: () => "ffprobe" },
+    "./media.cjs": { currentMedia: () => ({ local: "/tmp/video.mkv" }) },
+    "./captions.cjs": { tracks: async () => ({}), fetch: async () => ({}) },
+    "node:child_process": {
+      execFile: (_file, _args, _options, callback) => {
+        callback(Object.assign(new Error("missing"), { code: "ENOENT" }));
+      },
+    },
+  });
+  registerIpc((channel, handler) => handlers.set(channel, handler), null);
+  const event = { sender: {} };
+
+  await assert.rejects(handlers.get("video:probe")(event, "id"), /Install FFprobe/);
+  await assert.rejects(handlers.get("video:track")(event, "id", 1), /Install FFprobe/);
+});
+
 test("thumbnail protocol only serves managed numeric JPEG paths", async (t) => {
   const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require("node:fs");
   const { tmpdir } = require("node:os");
