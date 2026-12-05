@@ -89,10 +89,11 @@ fn entry(row: &Row<'_>) -> rusqlite::Result<VocabularyEntry> {
 
 pub fn save(database: &Connection, input: SaveVocabulary) -> Result<VocabularyEntry, String> {
     let word = input.word.trim();
+    let context = input.context.trim();
     if word.is_empty() {
         return Err("Select a word to save.".into());
     }
-    if input.context.trim().is_empty() {
+    if context.is_empty() {
         return Err("Include the original context for this word.".into());
     }
     let normalized_form = input.normalized_form.as_deref().map(str::trim);
@@ -112,7 +113,7 @@ pub fn save(database: &Connection, input: SaveVocabulary) -> Result<VocabularyEn
          SELECT ?1, ?2, id, title, ?3 FROM documents WHERE id = ?4
          ON CONFLICT (document_id, word, context) DO UPDATE SET word = excluded.word
          RETURNING id",
-            params![word, normalized_form, input.context, input.document_id],
+            params![word, normalized_form, context, input.document_id],
             |row| row.get(0),
         )
         .optional()
@@ -487,7 +488,7 @@ mod tests {
     }
 
     #[test]
-    fn saves_selection_with_original_context_and_source_snapshot() {
+    fn saves_selection_with_trimmed_context_and_source_snapshot() {
         let database = database();
         let mut input = selection();
         input.word = "  갔어요  ".into();
@@ -497,8 +498,13 @@ mod tests {
         assert_eq!(saved.normalized_form.as_deref(), Some("가다"));
         assert_eq!(saved.document_id, Some(1));
         assert_eq!(saved.source_title, "이야기");
-        assert_eq!(saved.context, "  학교에 갔어요.\n");
+        assert_eq!(saved.context, "학교에 갔어요.");
         assert!(saved.created_at > 0);
+        assert!(
+            find_document_entry(&database, 1, "갔어요", "학교에 갔어요.")
+                .unwrap()
+                .is_some()
+        );
         let listed = list(&database).unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].id, saved.id);
