@@ -19,8 +19,9 @@ describe("breakdown", () => {
   it("forms dictionary entries for particles and verbs", () => {
     const term = (form: string, tag: string) => wordBreakdown([token(form, tag)])[0].term;
     expect(term("은", "JX")).toBe("-은");
-    expect(term("가다", "VV")).toBe("가다다");
+    expect(term("가다", "VV")).toBe("가다");
     expect(term("학교", "NNG")).toBe("학교");
+    expect(wholeWordTerms("가다", [token("가다", "VV")])).toEqual(["가다"]);
   });
 
   it("derives lookup terms up to the first particle", () => {
