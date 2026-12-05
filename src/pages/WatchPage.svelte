@@ -89,7 +89,6 @@
       clearInterval(timer);
     };
   });
-  const controlOffset = $derived(showControls ? (youtubeId ? 104 : 82) : 32);
   const activePrimary = $derived(
     captionsVisible && session.primary !== "off"
       ? activeSubtitleCues(session.primaryCues, seconds)
@@ -350,6 +349,8 @@
     <div
       bind:this={stage}
       class="stage"
+      class:controls-visible={showControls}
+      class:youtube-embed={!!youtubeId}
       class:cursor-hidden={fullscreen && !showControls}
       data-testid="watch-stage"
       onpointermove={wake}
@@ -449,8 +450,6 @@
         </p>{/if}
       <div
         class="captions"
-        class:raised={showControls && !youtubeId}
-        class:youtube-raised={showControls && !!youtubeId}
         class:settings-open={youtubeSettingsOpen}
         bind:clientHeight={captionHeight}
         data-testid="subtitle-overlay"
@@ -484,7 +483,7 @@
       </div>
       {#if selected && compact}<div
           class="caption-popup"
-          style:bottom={`${captionHeight + controlOffset + 12}px`}
+          style:bottom={`calc(${captionHeight}px + var(--watch-controls-offset) + 12px)`}
         >
           <CaptionDefinition
             analysis={selected}
@@ -703,12 +702,12 @@
   }
   .youtube-caption-position {
     position: absolute;
-    bottom: 104px;
+    bottom: var(--watch-controls-offset);
     right: 62px;
   }
   .youtube-fullscreen-button {
     position: absolute;
-    bottom: 104px;
+    bottom: var(--watch-controls-offset);
     right: 16px;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -733,6 +732,7 @@
     background: #000c;
   }
   .stage {
+    --watch-controls-offset: 32px;
     position: relative;
     flex-shrink: 0;
     width: 100%;
@@ -740,6 +740,12 @@
     background: black;
     border-radius: 14px;
     overflow: hidden;
+  }
+  .stage.controls-visible {
+    --watch-controls-offset: 82px;
+  }
+  .stage.youtube-embed.controls-visible {
+    --watch-controls-offset: 104px;
   }
   video {
     width: 100%;
@@ -863,19 +869,13 @@
   }
   .captions {
     position: absolute;
-    bottom: 32px;
+    bottom: var(--watch-controls-offset);
     left: 14px;
     right: 14px;
     display: flex;
     flex-direction: column;
     align-items: center;
     pointer-events: none;
-  }
-  .captions.raised {
-    bottom: 82px;
-  }
-  .captions.youtube-raised {
-    bottom: 104px;
   }
   .captions.settings-open {
     opacity: 0;

@@ -30,8 +30,8 @@ export function fetchMetadata(id: string) {
 
 type VideoResult = Omit<YouTubeVideo, "thumbnail">;
 
-// Rust returns video identity/metadata. Artwork URLs are derived by the UI,
-// as in the Qt client; they are not fields in SearchVideo or FeedVideo.
+// Rust returns video identity/metadata. Artwork URLs are derived by the UI;
+// they are not fields in SearchVideo or FeedVideo.
 function withThumbnail(video: VideoResult): YouTubeVideo {
   return {
     ...video,

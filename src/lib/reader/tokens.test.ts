@@ -30,7 +30,7 @@ describe("tokenBlocks", () => {
 });
 
 describe("wordRanges", () => {
-  it("matches the Qt reader.rs vector for attached numbers", () => {
+  it("includes attached numbers in clickable ranges", () => {
     const text = "😀 Hello, 학교에! KAIST는. 3000회, 2년, 3,000회, 1.5년, 20.";
     const at = (value: string) => text.indexOf(value);
     const grouped = (form: string, start: number, group: number): KoreanToken => ({

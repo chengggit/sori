@@ -18,7 +18,7 @@ function expect(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-// Test vectors from core/src/nlp.rs in the Qt codebase.
+// Analyzer test vectors.
 const basic = await analyze("마음만큼은");
 expect(
   JSON.stringify(basic.map((token) => token.form)) === JSON.stringify(["마음", "만큼", "은"]),

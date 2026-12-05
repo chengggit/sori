@@ -104,8 +104,8 @@ fn dictionary_settings(has_key: bool, provider: String) -> Value {
     json!({ "provider": provider, "hasKey": has_key })
 }
 
-/// Single entry point for the Node addon. Uses the same `{ok, data, error}`
-/// envelope as the Qt bridge so the renderer contract does not change.
+/// Single entry point for the Node addon. Uses the shared `{ok, data, error}`
+/// envelope.
 pub fn invoke(command: &str, payload: &Value) -> Value {
     match command {
         "app:ping" => bridge::reply(Ok("pong")),

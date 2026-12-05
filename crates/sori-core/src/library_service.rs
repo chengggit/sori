@@ -371,20 +371,21 @@ impl LibraryService {
             .connect()
     }
 
+    fn mutate(
+        &mut self,
+        operation: impl FnOnce(&Connection) -> Result<(), String>,
+        refresh: fn(&mut Self) -> Result<(), String>,
+    ) -> Result<(), String> {
+        self.connection()
+            .and_then(|connection| operation(&connection))?;
+        refresh(self)
+    }
+
     pub fn change(
         &mut self,
         operation: impl FnOnce(&Connection) -> Result<(), String>,
     ) -> Result<(), String> {
-        match self
-            .connection()
-            .and_then(|connection| operation(&connection))
-        {
-            Ok(()) => {
-                self.refresh()?;
-                Ok(())
-            }
-            Err(error) => Err(error),
-        }
+        self.mutate(operation, Self::refresh)
     }
 
     pub fn refresh(&mut self) -> Result<(), String> {
@@ -403,16 +404,7 @@ impl LibraryService {
         &mut self,
         operation: impl FnOnce(&Connection) -> Result<(), String>,
     ) -> Result<(), String> {
-        match self
-            .connection()
-            .and_then(|connection| operation(&connection))
-        {
-            Ok(()) => {
-                self.refresh_videos()?;
-                Ok(())
-            }
-            Err(error) => Err(error),
-        }
+        self.mutate(operation, Self::refresh_videos)
     }
 
     pub fn refresh_youtube_history(&mut self) -> Result<(), String> {
@@ -443,16 +435,7 @@ impl LibraryService {
         &mut self,
         operation: impl FnOnce(&Connection) -> Result<(), String>,
     ) -> Result<(), String> {
-        match self
-            .connection()
-            .and_then(|connection| operation(&connection))
-        {
-            Ok(()) => {
-                self.refresh_vocabulary()?;
-                Ok(())
-            }
-            Err(error) => Err(error),
-        }
+        self.mutate(operation, Self::refresh_vocabulary)
     }
 
     pub fn refresh_vocabulary(&mut self) -> Result<(), String> {
@@ -509,7 +492,7 @@ mod tests {
     }
 
     #[test]
-    fn local_workflow_and_errors_are_independent_of_qt() {
+    fn local_workflow_and_errors_preserve_state() {
         let mut fixture = Fixture::new();
         let service = &mut fixture.service;
         service
