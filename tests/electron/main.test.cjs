@@ -15,7 +15,13 @@ function loadMainModule(name, mocks, globals = {}) {
           ? { attach() {} }
           : id === "./dictionary-view.cjs"
             ? () => {}
-            : require(id),
+            : id === "./app-protocol.cjs"
+              ? {
+                  APP_ORIGIN: "sori-app://app",
+                  APP_SCHEME: "sori-app",
+                  serveApp: async () => new Response(null),
+                }
+              : require(id),
     ...globals,
   });
   return module.exports;
@@ -47,14 +53,62 @@ test("development and packaged windows remove the native menu bar", () => {
           protocol: { registerSchemesAsPrivileged() {}, handle() {} },
         },
         "./runtime.cjs": { libraryDirectory: () => "/tmp/sori-menu-test", loadNative: () => null },
-        "./media.cjs": {},
-        "./security.cjs": { applyCsp() {}, applyYouTubeReferrer() {} },
+        "./media.cjs": { setAppOrigins() {} },
+        "./security.cjs": {
+          applyCsp() {},
+          applyYouTubeReferrer() {},
+          productionCsp: "default-src 'none'",
+        },
         "./ipc.cjs": () => {},
       },
       { process: { argv: [], env: {} } },
     );
     assert.equal(removed, true, `menu removed with isPackaged=${isPackaged}`);
   }
+});
+
+test("packaged windows load the renderer through the app scheme", () => {
+  let loaded = "";
+  const handled = new Map();
+  class Window {
+    webContents = { on() {}, setWindowOpenHandler() {} };
+    removeMenu() {}
+    loadURL(url) {
+      loaded = url;
+    }
+  }
+  loadMainModule(
+    "index.cjs",
+    {
+      electron: {
+        app: {
+          isPackaged: true,
+          setPath() {},
+          getAppPath: () => "/app",
+          whenReady: () => ({ then: (callback) => callback() }),
+          on() {},
+        },
+        BrowserWindow: Window,
+        protocol: {
+          registerSchemesAsPrivileged() {},
+          handle(scheme) {
+            handled.set(scheme, true);
+          },
+        },
+      },
+      "./runtime.cjs": { libraryDirectory: () => "/tmp/sori-app-test", loadNative: () => null },
+      "./media.cjs": { setAppOrigins() {} },
+      "./security.cjs": {
+        applyCsp() {},
+        applyYouTubeReferrer() {},
+        productionCsp: "default-src 'none'",
+      },
+      "./ipc.cjs": () => {},
+    },
+    { process: { argv: [], env: {} } },
+  );
+  assert.equal(loaded, "sori-app://app/index.html");
+  assert.equal(handled.has("sori-app"), true);
 });
 
 test("Ctrl/Cmd+Shift+I toggles DevTools on keydown without restoring a menu bar", () => {
@@ -97,8 +151,12 @@ test("Ctrl/Cmd+Shift+I toggles DevTools on keydown without restoring a menu bar"
           libraryDirectory: () => "/tmp/sori-devtools-test",
           loadNative: () => null,
         },
-        "./media.cjs": {},
-        "./security.cjs": { applyCsp() {}, applyYouTubeReferrer() {} },
+        "./media.cjs": { setAppOrigins() {} },
+        "./security.cjs": {
+          applyCsp() {},
+          applyYouTubeReferrer() {},
+          productionCsp: "default-src 'none'",
+        },
         "./ipc.cjs": () => {},
       },
       { process: { argv: [], env: {}, platform } },
@@ -209,7 +267,11 @@ test("IPC accepts only the app top-level frame in development and packages", asy
   const { handle } = loadMainModule("security.cjs", {
     electron: { ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) } },
   });
-  for (const pageUrl of ["http://127.0.0.1:5173/", "file:///app/dist/index.html"]) {
+  for (const pageUrl of [
+    "http://127.0.0.1:5173/",
+    "file:///app/dist/index.html",
+    "sori-app://app/index.html",
+  ]) {
     handle(pageUrl, "test", (_event, payload) => payload);
     const invoke = handlers.get("test");
     for (const suffix of ["", "#/library", "?test=1#/library"]) {
@@ -259,6 +321,55 @@ test("native resource paths resolve from the application root in dev and package
   }
 });
 
+test("app protocol serves bundled files with CSP and rejects traversal", async () => {
+  const { pathToFileURL } = require("node:url");
+  const fetched = [];
+  const { APP_ORIGIN, serveApp } = loadMainModule(
+    "app-protocol.cjs",
+    {
+      electron: {
+        net: {
+          fetch: async (url) => {
+            fetched.push(url);
+            return new Response("body", {
+              status: 200,
+              headers: { "content-type": "application/octet-stream" },
+            });
+          },
+        },
+      },
+    },
+    { Response, Headers, URL },
+  );
+
+  const html = await serveApp(
+    { url: `${APP_ORIGIN}/index.html`, method: "GET" },
+    "/app/dist",
+    "default-src 'none'",
+  );
+  assert.equal(html.status, 200);
+  assert.equal(html.headers.get("content-type"), "text/html; charset=utf-8");
+  assert.equal(html.headers.get("content-security-policy"), "default-src 'none'");
+  assert.equal(fetched[0], pathToFileURL("/app/dist/index.html").href);
+
+  const script = await serveApp(
+    { url: `${APP_ORIGIN}/assets/app.js`, method: "GET" },
+    "/app/dist",
+    "default-src 'none'",
+  );
+  assert.equal(script.headers.get("content-type"), "text/javascript; charset=utf-8");
+  assert.equal(script.headers.get("content-security-policy"), null);
+
+  fetched.length = 0;
+  for (const url of [`${APP_ORIGIN}/%2e%2e%2fsecret.txt`, "sori-app://other/index.html"]) {
+    assert.equal(
+      (await serveApp({ url, method: "GET" }, "/app/dist", "default-src 'none'")).status,
+      404,
+    );
+  }
+  assert.deepEqual(fetched, []);
+});
+
 test("thumbnail protocol only serves managed numeric JPEG paths", async (t) => {
   const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require("node:fs");
   const { tmpdir } = require("node:os");
@@ -266,15 +377,26 @@ test("thumbnail protocol only serves managed numeric JPEG paths", async (t) => {
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   mkdirSync(join(directory, "thumbnails"));
   writeFileSync(join(directory, "thumbnails/1.jpg"), Buffer.from([255, 216, 255, 217]));
-  const { serveThumbnail } = loadMainModule(
+  const { serveThumbnail, setAppOrigins } = loadMainModule(
     "media.cjs",
     { electron: { app: { getPath: () => directory } } },
     { Response },
   );
-  const good = await serveThumbnail({ url: "sori-thumbnail://video/1.jpg", method: "GET" });
+  setAppOrigins(["sori-app://app"]);
+  const request = (origin) => ({
+    url: "sori-thumbnail://video/1.jpg",
+    method: "GET",
+    headers: new Headers(origin ? { origin } : {}),
+  });
+  const good = await serveThumbnail(request("sori-app://app"));
   assert.equal(good.status, 200);
   assert.equal(good.headers.get("content-type"), "image/jpeg");
+  assert.equal(good.headers.get("access-control-allow-origin"), "sori-app://app");
   assert.equal((await good.arrayBuffer()).byteLength, 4);
+  const anonymous = await serveThumbnail(request());
+  assert.equal(anonymous.status, 200);
+  assert.equal(anonymous.headers.get("access-control-allow-origin"), null);
+  assert.equal((await serveThumbnail(request("https://naver.example"))).status, 403);
   assert.equal(
     (await serveThumbnail({ url: "sori-thumbnail://video/1.jpg", method: "HEAD" })).body,
     null,
@@ -291,6 +413,32 @@ test("thumbnail protocol only serves managed numeric JPEG paths", async (t) => {
     (await serveThumbnail({ url: "sori-thumbnail://video/1.jpg", method: "POST" })).status,
     405,
   );
+});
+
+test("pdf protocol grants CORS only to the app origin", async (t) => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const directory = mkdtempSync(join(tmpdir(), "sori-pdf-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  mkdirSync(join(directory, "pdfs"));
+  writeFileSync(join(directory, "pdfs/1.pdf"), Buffer.from("%PDF-1.4"));
+  const { servePdf, setAppOrigins } = loadMainModule(
+    "media.cjs",
+    { electron: { app: { getPath: () => directory } } },
+    { Response },
+  );
+  setAppOrigins(["sori-app://app"]);
+  const request = (origin) => ({
+    url: "sori-pdf://pdf/1.pdf",
+    method: "HEAD",
+    headers: new Headers(origin ? { origin } : {}),
+  });
+
+  const allowed = await servePdf(request("sori-app://app"));
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.headers.get("access-control-allow-origin"), "sori-app://app");
+  assert.equal((await servePdf(request("https://naver.example"))).status, 403);
+  assert.equal((await servePdf(request())).headers.get("access-control-allow-origin"), null);
 });
 
 test("CSP allows HTTPS dictionary frames without overwriting their response policy", () => {
@@ -325,6 +473,14 @@ test("CSP allows HTTPS dictionary frames without overwriting their response poli
   assert.match(policy, /frame-src https:;/);
   assert.match(policy, /default-src 'self'/);
   assert.match(policy, /script-src 'self' https:\/\/www.youtube.com;/);
+  assert.match(policy, /connect-src sori-pdf: sori-media:/);
+  assert.doesNotMatch(policy, /ws:\/\//);
+
+  applyCsp(true);
+  onHeaders({ resourceType: "mainFrame", responseHeaders: {} }, (value) => {
+    result = value;
+  });
+  assert.match(result.responseHeaders["Content-Security-Policy"][0], /ws:\/\/127\.0\.0\.1:5173/);
 });
 
 test("YouTube embeds receive a valid Referer from packaged pages", () => {

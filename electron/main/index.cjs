@@ -1,13 +1,17 @@
 const { app, BrowserWindow, protocol } = require("electron");
 const { join } = require("node:path");
-const { pathToFileURL } = require("node:url");
+const { APP_ORIGIN, APP_SCHEME, serveApp } = require("./app-protocol.cjs");
 const { libraryDirectory, loadNative } = require("./runtime.cjs");
-const { servePdf, serveMedia, serveThumbnail } = require("./media.cjs");
-const { applyCsp, applyYouTubeReferrer, handle } = require("./security.cjs");
+const { setAppOrigins, servePdf, serveMedia, serveThumbnail } = require("./media.cjs");
+const { applyCsp, applyYouTubeReferrer, handle, productionCsp } = require("./security.cjs");
 const registerIpc = require("./ipc.cjs");
 
 app.setPath("userData", libraryDirectory());
 protocol.registerSchemesAsPrivileged([
+  {
+    scheme: APP_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+  },
   {
     scheme: "sori-thumbnail",
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
@@ -37,9 +41,11 @@ protocol.registerSchemesAsPrivileged([
 const isDev = !app.isPackaged;
 const smoke = process.argv.includes("--smoke");
 const smokeHash = process.env.SORI_SMOKE_HASH;
-const devUrl = "http://127.0.0.1:5173/";
-const indexFile = join(app.getAppPath(), "dist", "index.html");
-const pageUrl = isDev ? devUrl : pathToFileURL(indexFile).href;
+const devOrigin = "http://127.0.0.1:5173";
+const devUrl = `${devOrigin}/`;
+const distRoot = join(app.getAppPath(), "dist");
+const pageUrl = isDev ? devUrl : `${APP_ORIGIN}/index.html`;
+setAppOrigins([isDev ? devOrigin : APP_ORIGIN]);
 const native = loadNative();
 
 function createWindow() {
@@ -97,12 +103,13 @@ function createWindow() {
   if (isDev) {
     window.loadURL(smokeRoute ? `${devUrl}#${smokeRoute}` : devUrl);
   } else {
-    window.loadFile(indexFile, smokeRoute ? { hash: smokeRoute } : {});
+    window.loadURL(smokeRoute ? `${pageUrl}#${smokeRoute}` : pageUrl);
   }
   return window;
 }
 
 app.whenReady().then(() => {
+  protocol.handle(APP_SCHEME, (request) => serveApp(request, distRoot, productionCsp));
   protocol.handle("sori-thumbnail", serveThumbnail);
   protocol.handle("sori-pdf", servePdf);
   protocol.handle("sori-media", serveMedia);

@@ -1,11 +1,14 @@
 const { ipcMain, session } = require("electron");
 
+// Custom dictionary templates need HTTPS frames; scripts, connections and
+// all other resource types keep their explicit application allowlists.
+const cspBase =
+  "default-src 'self'; script-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: sori-thumbnail: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; font-src 'self' data:; media-src 'self' sori-media:; frame-src https:";
+const productionCsp = `${cspBase}; connect-src sori-pdf: sori-media:`;
+const developmentCsp = `${cspBase}; connect-src 'self' sori-pdf: sori-media: ws://127.0.0.1:5173`;
+
 function applyCsp(isDev) {
-  // Custom dictionary templates need HTTPS frames; scripts, connections and
-  // all other resource types keep their explicit application allowlists.
-  const csp = isDev
-    ? "default-src 'self'; script-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: sori-thumbnail: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; font-src 'self' data:; media-src 'self' sori-media:; frame-src https:; connect-src 'self' sori-pdf: sori-media: ws://127.0.0.1:5173"
-    : "default-src 'self'; script-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: sori-thumbnail: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; font-src 'self' data:; media-src 'self' sori-media:; frame-src https:; connect-src sori-pdf: sori-media:";
+  const csp = isDev ? developmentCsp : productionCsp;
 
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     // Never overwrite a third-party dictionary's own script/frame policy.
@@ -22,7 +25,7 @@ function applyCsp(isDev) {
   });
 }
 
-// Packaged renderer pages load from file://, which gives YouTube embeds no
+// The packaged renderer uses a custom scheme, which gives YouTube embeds no
 // usable Referer. YouTube rejects those embeds with error 153. Supply a valid
 // HTTPS referrer for YouTube requests only; other traffic is untouched.
 function applyYouTubeReferrer() {
@@ -62,4 +65,4 @@ function handle(pageUrl, channel, listener) {
   });
 }
 
-module.exports = { applyCsp, applyYouTubeReferrer, handle };
+module.exports = { applyCsp, applyYouTubeReferrer, handle, productionCsp };

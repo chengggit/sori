@@ -25,6 +25,7 @@ npm run package     # release addon + renderer + platform package
 electron/
   main/
     index.cjs       # application lifecycle, schemes, window creation
+    app-protocol.cjs # packaged renderer protocol and CSP
     runtime.cjs     # library location, native addon, bundled tool paths
     ipc.cjs         # native dialogs and command handlers
     captions.cjs    # production caption service instance
@@ -112,8 +113,10 @@ These screens are in `src/dev`; they are not library features.
 
 Windows use context isolation, sandboxing and disabled Node integration. Preload
 exposes only allowlisted IPC channels. Main validates the sending top-level
-frame and denies navigation/new windows. CSP restricts scripts and connections
-to app/YouTube origins while allowing HTTPS frames for user-defined dictionary
-templates. Embedded pages keep their own response security policies; they have
-no Node or preload access. See [ARCHITECTURE.md](ARCHITECTURE.md)
-for data flow and ownership.
+frame and denies navigation/new windows. The packaged renderer is served from
+the privileged `sori-app://` protocol, whose response carries the CSP; scripts
+and connections stay restricted to app/YouTube origins while HTTPS frames remain
+available for user-defined dictionary templates. Managed PDF and thumbnail
+schemes grant CORS only to the app origin. Embedded pages keep their own response
+security policies; they have no Node or preload access. See
+[ARCHITECTURE.md](ARCHITECTURE.md) for data flow and ownership.
