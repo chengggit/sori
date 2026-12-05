@@ -322,6 +322,10 @@ test("KRDict tab loads the mobile website in an isolated native view and hides i
   await expect
     .poll(() => page.evaluate(() => (window as any).dictionaryViews?.at(-1)?.visible))
     .toBe(false);
+  const viewCount = () => page.evaluate(() => (window as any).dictionaryViews?.length ?? 0);
+  const settled = await viewCount();
+  await page.waitForTimeout(600);
+  expect(await viewCount()).toBe(settled);
 });
 
 test("closing the sidebar retains embedded tabs for 30 seconds and reuses them on reopen", async ({
