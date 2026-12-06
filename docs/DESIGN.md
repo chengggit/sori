@@ -33,9 +33,10 @@ conventions; component code holds specific layouts and measurements.
 - Primary actions invert between light and dark themes with a subtle shadow;
   secondary controls use the card surface. Soft green is reserved for selections,
   progress and contextual highlights.
-- Text inputs, textareas and selects use one continuous accent focus edge, with no
-  outer ring or size change. Invalid fields keep their destructive color; buttons
-  and links get a single keyboard-focus outline.
+- Text inputs, textareas and selects use the card surface, with `--input` coloring
+  their borders. Fields keep one continuous accent focus edge, with no outer ring
+  or size change. Invalid fields keep their destructive color; buttons and links
+  get a single keyboard-focus outline.
 
 ## Motion and feedback
 

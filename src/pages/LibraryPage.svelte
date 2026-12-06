@@ -128,7 +128,7 @@
       <Search class="pointer-events-none absolute top-3 left-3 text-muted-foreground" size={15} />
       <Input
         bind:ref={searchField}
-        class="h-[38px] bg-card pl-9 text-[13px] dark:bg-card"
+        class="h-[38px] pl-9 text-[13px]"
         placeholder="Search your library"
         aria-label="Search your library"
         bind:value={query}
@@ -264,7 +264,7 @@
         <span>Text</span>
         <textarea
           aria-label="Text"
-          class="[field-sizing:fixed] max-h-none min-h-16 flex-1 rounded-xl border border-input bg-transparent p-3 font-[family-name:var(--font-mixed)] text-[15px] font-normal outline-none placeholder:text-muted-foreground"
+          class="[field-sizing:fixed] max-h-none min-h-16 flex-1 rounded-xl border border-input bg-card p-3 font-[family-name:var(--font-mixed)] text-[15px] font-normal outline-none placeholder:text-muted-foreground"
           placeholder="Paste or type Korean text"
           bind:value={draftText}
           disabled={library.busy}></textarea>

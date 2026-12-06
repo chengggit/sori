@@ -199,6 +199,18 @@ test("Embedded dictionaries can be disabled/re-enabled, reordered and custom URL
   await expect(page.getByRole("checkbox", { name: "Example", exact: true })).toHaveCount(0);
 });
 
+test("Embedded dictionary fields match the settings surface in dark mode", async ({ page }) => {
+  await seed(page, "/#/library");
+  await page.getByTestId("nav-settings").click();
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await category(page, "Dictionaries").click();
+  const sheet = page.getByRole("dialog", { name: "Settings", exact: true });
+  const name = page.getByLabel("Dictionary name", { exact: true });
+  expect(await name.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+    await sheet.evaluate((element) => getComputedStyle(element).backgroundColor),
+  );
+});
+
 test("Embedded tabs show a raised drag preview and slide only the replaced row", async ({ page }) => {
   await seed(page);
   await category(page, "Dictionaries").click();
