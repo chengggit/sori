@@ -48,7 +48,7 @@ their recent uploads in the Home feed. No API key or account is needed.
   older-history pagination. Public RSS remains a fallback. If some channels fail
   while others load, the feed stays visible and shows a non-blocking notice with
   Retry. On Home, the feed-order control beside **Videos on YouTube** switches
-  between **Mixed** (newest upload pinned, the rest mixed across channels) and
+  between **Shuffle** (newest upload pinned, the rest mixed across channels) and
   **Newest** (strict upload order); Sori remembers the choice.
 - **Video metadata and captions** use separate public endpoints, so they can
   keep working when search is unavailable.

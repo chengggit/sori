@@ -257,13 +257,13 @@ test("Home retains its feed across page switches and refreshes only on request",
   await expect.poll(feedCount).toBe(count + 1);
 });
 
-test("feed order toggles between mixed and newest and persists", async ({ page }) => {
+test("feed order toggles between shuffle and newest and persists", async ({ page }) => {
   await seed(page);
   await page.goto("/#/home");
   await expect(page.locator(".video-card")).toHaveCount(9);
   const toggle = page.getByTestId("feed-order");
-  await expect(toggle).toHaveText("Mixed");
-  await expect(toggle).toHaveAccessibleName("Feed order: Mixed. Switch to Newest.");
+  await expect(toggle).toHaveText("Shuffle");
+  await expect(toggle).toHaveAccessibleName("Feed order: Shuffle. Switch to Newest.");
   expect(await toggle.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
     "rgba(0, 0, 0, 0)",
   );
@@ -272,7 +272,7 @@ test("feed order toggles between mixed and newest and persists", async ({ page }
   );
   await toggle.click();
   await expect(toggle).toHaveText("Newest");
-  await expect(toggle).toHaveAccessibleName("Feed order: Newest. Switch to Mixed.");
+  await expect(toggle).toHaveAccessibleName("Feed order: Newest. Switch to Shuffle.");
   await expect(page.locator(".video-card h3")).toHaveText(expected);
   await page.reload();
   await expect(page.locator(".video-card")).toHaveCount(9);
@@ -280,7 +280,7 @@ test("feed order toggles between mixed and newest and persists", async ({ page }
   await expect(reloaded).toHaveText("Newest");
   await expect(page.locator(".video-card h3")).toHaveText(expected);
   await reloaded.click();
-  await expect(page.getByTestId("feed-order")).toHaveText("Mixed");
+  await expect(page.getByTestId("feed-order")).toHaveText("Shuffle");
 });
 
 test("search discards obsolete responses and exposes recoverable errors", async ({ page }) => {
@@ -451,10 +451,10 @@ test("refresh remixes unchanged subscription uploads while pinning the newest", 
   const refresh = page.getByRole("button", { name: "Refresh", exact: true });
   await refresh.click();
   await expect(refresh).toBeEnabled();
-  const mixed = await order();
-  expect(mixed[0]).toEqual(first[0]);
-  expect(mixed.slice(1)).not.toEqual(first.slice(1));
-  expect([...mixed].sort()).toEqual([...first].sort());
+  const shuffled = await order();
+  expect(shuffled[0]).toEqual(first[0]);
+  expect(shuffled.slice(1)).not.toEqual(first.slice(1));
+  expect([...shuffled].sort()).toEqual([...first].sort());
   const feeds = await page.evaluate(() =>
     (window as any).homeRequests.filter((request: any) => request.command === "youtube:feed"),
   );

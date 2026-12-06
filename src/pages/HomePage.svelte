@@ -37,8 +37,8 @@
   const progress = $derived(
     recent?.duration ? Math.min(100, Math.max(0, (recent.seconds / recent.duration) * 100)) : 0,
   );
-  const feedOrderLabel = $derived(discovery.feedOrder === "mixed" ? "Mixed" : "Newest");
-  const nextFeedOrderLabel = $derived(discovery.feedOrder === "mixed" ? "Newest" : "Mixed");
+  const feedOrderLabel = $derived(discovery.feedOrder === "shuffle" ? "Shuffle" : "Newest");
+  const nextFeedOrderLabel = $derived(discovery.feedOrder === "shuffle" ? "Newest" : "Shuffle");
   const thumbnail = $derived(
     recent?.youtubeId
       ? youtubeThumbnail(recent.youtubeId, "mqdefault")
@@ -151,9 +151,10 @@
             class="h-7 px-1.5 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
             aria-label={`Feed order: ${feedOrderLabel}. Switch to ${nextFeedOrderLabel}.`}
             title={`Switch to ${nextFeedOrderLabel.toLowerCase()} order`}
-            onclick={() => discovery.setFeedOrder(discovery.feedOrder === "mixed" ? "newest" : "mixed")}
+            onclick={() =>
+              discovery.setFeedOrder(discovery.feedOrder === "shuffle" ? "newest" : "shuffle")}
           >
-            {#if discovery.feedOrder === "mixed"}<Shuffle size={14} />{:else}<ArrowDownWideNarrow
+            {#if discovery.feedOrder === "shuffle"}<Shuffle size={14} />{:else}<ArrowDownWideNarrow
                 size={14}
               />{/if}
             {feedOrderLabel}

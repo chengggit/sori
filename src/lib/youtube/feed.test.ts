@@ -38,14 +38,14 @@ describe("feed order", () => {
     expect(newest[0]).toBe(videos[0]);
   });
 
-  it("pins and mixes only for the mixed order", () => {
-    const mixed = orderFeed(videos, "mixed", () => 0.9999);
+  it("pins and mixes only for the shuffle order", () => {
+    const mixed = orderFeed(videos, "shuffle", () => 0.9999);
     expect(mixed[0]).toBe(videos[0]);
     expect(mixed.map((video) => video.id).sort()).toEqual(videos.map((video) => video.id).sort());
   });
 
   it("accepts only known stored orders", () => {
-    expect(isFeedOrder("mixed")).toBe(true);
+    expect(isFeedOrder("shuffle")).toBe(true);
     expect(isFeedOrder("newest")).toBe(true);
     expect(isFeedOrder("oldest")).toBe(false);
     expect(isFeedOrder(null)).toBe(false);

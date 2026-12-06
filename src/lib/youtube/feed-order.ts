@@ -4,7 +4,7 @@ const storageKey = "sori-feed-order";
 
 export function loadFeedOrder(): FeedOrder {
   const stored: unknown = localStorage.getItem(storageKey);
-  return isFeedOrder(stored) ? stored : "mixed";
+  return isFeedOrder(stored) ? stored : "shuffle";
 }
 
 export function saveFeedOrder(order: FeedOrder) {
