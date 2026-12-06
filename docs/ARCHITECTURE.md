@@ -138,7 +138,9 @@ expected JSON is present. Search is optional and best-effort; uploads playlists
 when search is blocked. The feed reads one uploads-playlist page per channel, so
 it has no pagination; video search is the only paginated discovery path, while
 channel search returns the first page of suggestions for the subscription picker.
-When both playlist and RSS fail for a channel, the feed returns that channel's
+Playlist rows carry duration badges, so Shorts are dropped by length; the RSS
+fallback has no durations and instead compares ids against the channel's Shorts
+tab. When both playlist and RSS fail for a channel, the feed returns that channel's
 failure alongside the successful videos, and Home shows a non-blocking notice
 with Retry instead of hiding the partial feed.
 

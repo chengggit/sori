@@ -136,6 +136,15 @@ pub(super) fn page_for_id(id: &str) -> Result<Value, ScrapeError> {
     channel_page(&format!("https://www.youtube.com/channel/{id}"))
 }
 
+/// Shorts tab for a channel. RSS has no durations, so this list is the reliable
+/// way to drop Shorts from an RSS fallback.
+pub(super) fn shorts_page(id: &str) -> Result<Value, ScrapeError> {
+    if !valid_channel_id(id) {
+        return Err(ScrapeError::InvalidInput("Invalid channel ID.".into()));
+    }
+    channel_page(&format!("https://www.youtube.com/channel/{id}/shorts"))
+}
+
 pub fn resolve(input: &str) -> Result<Channel, ScrapeError> {
     let input = input.trim();
     if input.is_empty() || input.len() > 250 {

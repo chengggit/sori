@@ -146,6 +146,22 @@ pub fn resolve_channel(input: &str) -> Result<Channel, ScrapeError> {
     channel::resolve(input)
 }
 
+/// RSS uploads with Shorts removed. RSS carries no duration, so the channel's
+/// Shorts tab is the reliable way to drop Shorts that have no title hint.
+fn rss_uploads(channel: &Channel) -> Result<Vec<Video>, ScrapeError> {
+    let shorts = channel::shorts_page(&channel.channel_id)
+        .map(|page| parse::shorts(&page))
+        .unwrap_or_default();
+    Ok(rss::fetch(&channel.channel_id)?
+        .into_iter()
+        .filter(|video| {
+            !shorts.contains(&video.id)
+                && !parse::short_by_title(&video.title)
+                && !parse::live_by_title(&video.title)
+        })
+        .collect())
+}
+
 /// Recent uploads for each subscription, from its `UU...` uploads playlist.
 /// The playlist page carries duration badges, so Shorts are removed while
 /// leaving many more long-form rows than the 15-entry RSS feed. RSS is a
@@ -168,14 +184,12 @@ pub fn feed(channels: &[Channel]) -> Result<Feed, ScrapeError> {
             channel.uploads_playlist_id.clone()
         };
         let items = match playlist::fetch(&playlist, &channel.title) {
-            Ok(items) => items,
-            Err(_) => match rss::fetch(&channel.channel_id) {
-                Ok(items) => items
-                    .into_iter()
-                    .filter(|video| {
-                        !parse::short_by_title(&video.title) && !parse::live_by_title(&video.title)
-                    })
-                    .collect(),
+            Ok(items) if !items.is_empty() => items,
+            // An empty or unavailable playlist page falls back to RSS, so a
+            // page variant never empties a channel or skips the Shorts filter.
+            Ok(_) => rss_uploads(channel).unwrap_or_default(),
+            Err(_) => match rss_uploads(channel) {
+                Ok(items) => items,
                 Err(error) => {
                     let message = error.message();
                     first_error.get_or_insert(error);
@@ -269,6 +283,18 @@ mod tests {
         }
     }
 
+    fn shorts_key(channel_id: &str) -> String {
+        format!("channel:https://www.youtube.com/channel/{channel_id}/shorts")
+    }
+
+    /// Cache a channel Shorts tab so RSS-fallback tests stay offline.
+    fn cache_shorts(channel_id: &str, html: &str) {
+        http::cache_for_test(&shorts_key(channel_id), html.as_bytes());
+    }
+
+    const NO_SHORTS: &str =
+        r#"<html><script>var ytInitialData = {"contents": {"items": []}}</script></html>"#;
+
     #[test]
     fn facade_validates_batches_before_network() {
         assert!(video_details(&["bad".into()]).is_err());
@@ -284,6 +310,7 @@ mod tests {
         let _guard = http::test_lock();
         http::reset();
         http::cache_for_test(&format!("rss:{GOOD_CHANNEL}"), RSS_VIDEO.as_bytes());
+        cache_shorts(GOOD_CHANNEL, NO_SHORTS);
 
         let result = feed(&[
             test_channel(GOOD_CHANNEL, "Healthy", BAD_PLAYLIST),
@@ -313,6 +340,7 @@ mod tests {
         let _guard = http::test_lock();
         http::reset();
         http::cache_for_test(&format!("rss:{GOOD_CHANNEL}"), RSS_VIDEO.as_bytes());
+        cache_shorts(GOOD_CHANNEL, NO_SHORTS);
 
         let result = feed(&[test_channel(GOOD_CHANNEL, "Healthy", BAD_PLAYLIST)]).unwrap();
 
@@ -321,10 +349,58 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_playlist_page_falls_back_to_rss() {
+        let _guard = http::test_lock();
+        http::reset();
+        let playlist = "UUaaaaaaaaaaaaaaaaaaaaaa";
+        // A page variant can parse without exposing uploads; RSS then keeps
+        // the channel from silently disappearing from the feed.
+        let page = r#"<html><script id="yt-initial-data" type="application/json">{"contents": {"items": []}}</script></html>"#;
+        http::cache_for_test(&format!("playlist:{playlist}"), page.as_bytes());
+        http::cache_for_test(&format!("rss:{GOOD_CHANNEL}"), RSS_VIDEO.as_bytes());
+        cache_shorts(GOOD_CHANNEL, NO_SHORTS);
+
+        let result = feed(&[test_channel(GOOD_CHANNEL, "Healthy", playlist)]).unwrap();
+
+        assert_eq!(result.videos.len(), 1);
+        assert_eq!(result.videos[0].id, "dQw4w9WgXcQ");
+        assert!(result.failures.is_empty());
+    }
+
+    #[test]
+    fn rss_fallback_drops_shorts_listed_on_the_shorts_tab() {
+        let _guard = http::test_lock();
+        http::reset();
+        // RSS has no durations, and the Short's title carries no hint.
+        let rss = r#"<feed>
+            <entry><videoId>dQw4w9WgXcQ</videoId><title>Full episode</title><author><name>Channel</name></author></entry>
+            <entry><videoId>abcdefghijk</videoId><title>Unmarked clip</title><author><name>Channel</name></author></entry>
+        </feed>"#;
+        let shorts = r#"<html><script>var ytInitialData = {"contents": {"items": [
+            {"shortsLockupViewModel": {"entityId": "shorts-shelf-item-abcdefghijk"}}
+        ]}}</script></html>"#;
+        http::cache_for_test(&format!("rss:{GOOD_CHANNEL}"), rss.as_bytes());
+        cache_shorts(GOOD_CHANNEL, shorts);
+
+        let result = feed(&[test_channel(GOOD_CHANNEL, "Healthy", BAD_PLAYLIST)]).unwrap();
+
+        assert_eq!(
+            result
+                .videos
+                .iter()
+                .map(|video| video.id.as_str())
+                .collect::<Vec<_>>(),
+            ["dQw4w9WgXcQ"]
+        );
+        assert!(result.failures.is_empty());
+    }
+
+    #[test]
     fn empty_successful_channel_is_not_reported_as_a_failure() {
         let _guard = http::test_lock();
         http::reset();
         http::cache_for_test(&format!("rss:{GOOD_CHANNEL}"), b"<feed></feed>");
+        cache_shorts(GOOD_CHANNEL, NO_SHORTS);
 
         let result = feed(&[test_channel(GOOD_CHANNEL, "Empty", BAD_PLAYLIST)]).unwrap();
 

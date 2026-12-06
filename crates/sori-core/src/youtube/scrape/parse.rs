@@ -41,23 +41,41 @@ fn balanced_object(text: &str, start: usize) -> Option<&str> {
     None
 }
 
-/// `ytInitialData` is embedded in search and channel pages.
+/// Offset where a JSON object starts, when it follows the marker directly.
+/// `element` markers name a `<script>` tag whose body holds the JSON, so the
+/// object follows the tag's `>`; assignment markers must be followed by `{`
+/// straight away so `window["ytInitialData"] = JSON.parse(...)` is skipped.
+fn json_start(html: &str, position: usize, marker_len: usize, element: bool) -> Option<usize> {
+    let rest = &html[position + marker_len..];
+    let skip = if element {
+        rest.find('>').map(|end| end + 1)?
+    } else {
+        0
+    };
+    let offset = skip + rest[skip..].find(|c: char| !c.is_whitespace())?;
+    (rest[offset..].starts_with('{')).then_some(position + marker_len + offset)
+}
+
+/// `ytInitialData` is embedded in search and channel pages, either as a script
+/// assignment or as the JSON body of `<script id="yt-initial-data">`.
 pub fn initial_data(html: &str) -> Option<Value> {
-    for marker in [
-        "var ytInitialData =",
-        "ytInitialData =",
-        "\"ytInitialData\":",
+    for (marker, element) in [
+        ("var ytInitialData =", false),
+        ("ytInitialData =", false),
+        ("id=\"yt-initial-data\"", true),
+        ("id='yt-initial-data'", true),
+        ("\"ytInitialData\":", false),
     ] {
         let Some(position) = html.find(marker) else {
             continue;
         };
-        let rest = &html[position + marker.len()..];
-        let Some(open) = rest.find('{') else { continue };
-        let start = position + marker.len() + open;
-        if let Some(slice) = balanced_object(html, start) {
-            if let Ok(value) = serde_json::from_str(slice) {
-                return Some(value);
-            }
+        let Some(start) = json_start(html, position, marker.len(), element) else {
+            continue;
+        };
+        if let Some(value) =
+            balanced_object(html, start).and_then(|slice| serde_json::from_str(slice).ok())
+        {
+            return Some(value);
         }
     }
     None
@@ -65,17 +83,22 @@ pub fn initial_data(html: &str) -> Option<Value> {
 
 /// Watch pages embed the player response separately from `ytInitialData`.
 pub fn player_response(html: &str) -> Option<Value> {
-    for marker in ["var ytInitialPlayerResponse =", "ytInitialPlayerResponse ="] {
+    for (marker, element) in [
+        ("var ytInitialPlayerResponse =", false),
+        ("ytInitialPlayerResponse =", false),
+        ("id=\"yt-initial-player-response\"", true),
+        ("id='yt-initial-player-response'", true),
+    ] {
         let Some(position) = html.find(marker) else {
             continue;
         };
-        let rest = &html[position + marker.len()..];
-        let Some(open) = rest.find('{') else { continue };
-        let start = position + marker.len() + open;
-        if let Some(slice) = balanced_object(html, start) {
-            if let Ok(value) = serde_json::from_str(slice) {
-                return Some(value);
-            }
+        let Some(start) = json_start(html, position, marker.len(), element) else {
+            continue;
+        };
+        if let Some(value) =
+            balanced_object(html, start).and_then(|slice| serde_json::from_str(slice).ok())
+        {
+            return Some(value);
         }
     }
     None
@@ -419,6 +442,21 @@ pub fn playlist_videos(data: &Value, channel: &str) -> Vec<Video> {
         .collect()
 }
 
+/// Video IDs from a channel's Shorts tab. Entries use
+/// `entityId: shorts-shelf-item-<videoId>`.
+pub fn shorts(data: &Value) -> std::collections::HashSet<String> {
+    let mut found = Vec::new();
+    collect_by_key(data, "shortsLockupViewModel", &mut found);
+    found
+        .into_iter()
+        .filter_map(|lock| {
+            let id = lock.get("entityId")?.as_str()?;
+            let id = id.strip_prefix("shorts-shelf-item-")?;
+            valid_video_id(id).then(|| id.to_owned())
+        })
+        .collect()
+}
+
 /// Optional display metadata from a watch page's player response and page data.
 pub fn player_details(player: &Value, page: Option<&Value>) -> Option<VideoDetails> {
     let details = player.get("videoDetails")?;
@@ -465,6 +503,34 @@ mod tests {
             (Some("public-key".into()), Some("2.20250101".into()))
         );
         assert_eq!(initial_data("<html>no data</html>"), None);
+    }
+
+    #[test]
+    fn reads_initial_data_and_player_response_element_variants() {
+        let initial = r#"<script id="yt-initial-data" type="application/json" nonce="n">{"contents":{"items":[]}}</script>
+<script>var ytDataEl = document.getElementById('yt-initial-data');</script>"#;
+        assert_eq!(
+            initial_data(initial),
+            Some(json!({"contents": {"items": []}}))
+        );
+        let player = r#"<script id="yt-initial-player-response" type="application/json">{"videoDetails":{"title":"One"}}</script>"#;
+        assert_eq!(
+            player_response(player),
+            Some(json!({"videoDetails": {"title": "One"}}))
+        );
+    }
+
+    #[test]
+    fn reads_short_ids_from_a_channel_shorts_tab() {
+        let data = json!({"contents": {"items": [
+            {"shortsLockupViewModel": {"entityId": "shorts-shelf-item-dQw4w9WgXcQ"}},
+            {"shortsLockupViewModel": {"entityId": "shorts-shelf-item-abcdefghijk"}},
+            {"shortsLockupViewModel": {"entityId": "not-a-short-id"}}
+        ]}});
+        let found = shorts(&data);
+        assert!(found.contains("dQw4w9WgXcQ"));
+        assert!(found.contains("abcdefghijk"));
+        assert_eq!(found.len(), 2);
     }
 
     #[test]
