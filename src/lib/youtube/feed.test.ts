@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mixSubscriptionFeed } from "./feed";
+import { isFeedOrder, mixSubscriptionFeed, orderFeed } from "./feed";
 import type { YouTubeVideo } from "./commands";
 
 const videos: YouTubeVideo[] = Array.from({ length: 6 }, (_, i) => ({
@@ -27,5 +27,27 @@ describe("subscription feed ordering", () => {
       const input = videos.slice(0, size);
       expect(mixSubscriptionFeed(input, () => 0)).toEqual(input);
     }
+  });
+});
+
+describe("feed order", () => {
+  it("keeps backend order for newest without changing the source", () => {
+    const newest = orderFeed(videos, "newest");
+    expect(newest).toEqual(videos);
+    expect(newest).not.toBe(videos);
+    expect(newest[0]).toBe(videos[0]);
+  });
+
+  it("pins and mixes only for the mixed order", () => {
+    const mixed = orderFeed(videos, "mixed", () => 0.9999);
+    expect(mixed[0]).toBe(videos[0]);
+    expect(mixed.map((video) => video.id).sort()).toEqual(videos.map((video) => video.id).sort());
+  });
+
+  it("accepts only known stored orders", () => {
+    expect(isFeedOrder("mixed")).toBe(true);
+    expect(isFeedOrder("newest")).toBe(true);
+    expect(isFeedOrder("oldest")).toBe(false);
+    expect(isFeedOrder(null)).toBe(false);
   });
 });

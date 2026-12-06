@@ -14,6 +14,7 @@
   import { loadVideoThumbnail } from "$lib/library/thumbnails";
   import type { Discovery } from "$lib/home/discovery.svelte";
   import { formatTime, recentVideo, watchLink, type ResumeEntry } from "$lib/home/resume";
+  import { feedOrders } from "$lib/youtube/feed";
   import { displayTitle } from "$lib/text";
   import { youtubeThumbnail } from "$lib/youtube/artwork";
 
@@ -133,6 +134,17 @@
       </h2>
     </div>
     <div class="flex gap-2">
+      {#if !discovery.query}<div class="feed-order" role="group" aria-label="Feed order">
+          {#each feedOrders as option (option.value)}<Button
+              variant="outline"
+              size="sm"
+              type="button"
+              aria-pressed={discovery.feedOrder === option.value}
+              onclick={() => discovery.setFeedOrder(option.value)}
+            >
+              {option.label}
+            </Button>{/each}
+        </div>{/if}
       <Button
         variant="outline"
         size="sm"
@@ -257,6 +269,15 @@
     background: var(--chip);
     border-radius: 12px;
     overflow: hidden;
+  }
+  .feed-order {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .feed-order :global(button[aria-pressed="true"]) {
+    background: var(--chip);
+    border-color: transparent;
+    box-shadow: none;
   }
   .video-results {
     position: relative;

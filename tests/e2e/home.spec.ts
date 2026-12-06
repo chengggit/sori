@@ -19,6 +19,7 @@ async function seed(page: Page) {
       title,
       channel: index % 2 ? "한국 일상" : "Korean Culture Podcast",
     }));
+    (window as any).homeFeedVideos = videos;
     (window as any).homeRequests = [];
     (window as any).sori = {
       invoke: async (_channel: string, command: string, payload: any) => {
@@ -254,6 +255,36 @@ test("Home retains its feed across page switches and refreshes only on request",
   await expect(page.getByTestId("video-loading")).toHaveCount(0);
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect.poll(feedCount).toBe(count + 1);
+});
+
+test("feed order switches between mixed and newest and persists", async ({ page }) => {
+  await seed(page);
+  await page.goto("/#/home");
+  await expect(page.locator(".video-card")).toHaveCount(9);
+  const order = page.getByRole("group", { name: "Feed order" });
+  const mixed = order.getByRole("button", { name: "Mixed", exact: true });
+  const newest = order.getByRole("button", { name: "Newest", exact: true });
+  await expect(mixed).toHaveAttribute("aria-pressed", "true");
+  await expect(newest).toHaveAttribute("aria-pressed", "false");
+  expect(await mixed.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(
+    await newest.evaluate((element) => getComputedStyle(element).backgroundColor),
+  );
+  const expected = await page.evaluate(() =>
+    (window as any).homeFeedVideos.map((video: { title: string }) => video.title),
+  );
+  await newest.click();
+  await expect(newest).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".video-card h3")).toHaveText(expected);
+  await page.reload();
+  await expect(page.locator(".video-card")).toHaveCount(9);
+  await expect(
+    page.getByRole("group", { name: "Feed order" }).getByRole("button", { name: "Newest" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".video-card h3")).toHaveText(expected);
+  await page.getByRole("group", { name: "Feed order" }).getByRole("button", { name: "Mixed" }).click();
+  await expect(
+    page.getByRole("group", { name: "Feed order" }).getByRole("button", { name: "Mixed" }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 test("search discards obsolete responses and exposes recoverable errors", async ({ page }) => {

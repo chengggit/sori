@@ -47,7 +47,8 @@ their recent uploads in the Home feed. No API key or account is needed.
   page of recent uploads, with Shorts and live streams removed. There is no
   older-history pagination. Public RSS remains a fallback. If some channels fail
   while others load, the feed stays visible and shows a non-blocking notice with
-  Retry.
+  Retry. On Home, choose **Mixed** to pin the newest upload and mix the rest
+  across channels, or **Newest** for strict upload order; Sori remembers it.
 - **Video metadata and captions** use separate public endpoints, so they can
   keep working when search is unavailable.
 

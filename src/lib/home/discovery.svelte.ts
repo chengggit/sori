@@ -1,6 +1,7 @@
 import { tick } from "svelte";
 import { platform } from "../../platform";
-import { mixSubscriptionFeed } from "../youtube/feed";
+import { orderFeed, type FeedOrder } from "../youtube/feed";
+import { loadFeedOrder, saveFeedOrder } from "../youtube/feed-order";
 import {
   feedFailureNotice,
   searchYouTube,
@@ -20,8 +21,10 @@ export class Discovery {
   notice = $state("");
   partialError = $state("");
   query = $state("");
+  feedOrder = $state<FeedOrder>(loadFeedOrder());
   nextPage = $state("");
   private generation = 0;
+  private feedSource: YouTubeVideo[] = [];
   ready: Promise<void>;
   channels = $state<Subscription[]>([]);
   configured = $state(false);
@@ -57,6 +60,12 @@ export class Discovery {
     this.generation++;
     this.configurationGeneration++;
     this.alive = false;
+  }
+  setFeedOrder(order: FeedOrder) {
+    if (order === this.feedOrder) return;
+    this.feedOrder = order;
+    saveFeedOrder(order);
+    if (this.feedSource.length) this.videos = orderFeed(this.feedSource, order);
   }
   refresh(query = this.query) {
     return this.load(query, false, true);
@@ -118,7 +127,10 @@ export class Discovery {
     this.videos = [...(append ? this.videos : []), ...data.videos].filter(
       (video) => !seen.has(video.id) && !!seen.add(video.id),
     );
-    if (!this.query && !append) this.videos = mixSubscriptionFeed(this.videos);
+    if (!this.query && !append) {
+      this.feedSource = this.videos;
+      this.videos = orderFeed(this.feedSource, this.feedOrder);
+    }
     this.nextPage = data.nextPageToken === requestedPage ? "" : (data.nextPageToken ?? "");
     if (!this.videos.length) this.notice = "No videos found.";
   }
