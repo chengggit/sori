@@ -23,21 +23,24 @@
   }}
 >
   <Sheet.Content
-    class="max-w-[720px] h-[560px] max-h-[calc(var(--app-height)-2rem)] rounded-2xl border-0 gap-0 p-0 overflow-hidden"
+    class="h-[560px] max-h-[calc(var(--app-height)-2rem)] max-w-[720px] gap-0 overflow-hidden rounded-2xl border-0 p-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
     showCloseButton={!busy}
-    onEscapeKeydown={(event) => {
+    onEscapeKeydown={(event: Event) => {
       if (busy) event.preventDefault();
     }}
-    onInteractOutside={(event) => {
+    onInteractOutside={(event: Event) => {
       if (busy) event.preventDefault();
     }}
   >
-    <Sheet.Header class="border-b border-border p-5 shrink-0">
+    <Sheet.Header class="shrink-0 border-b border-border p-5">
       <Sheet.Title class="text-lg">Settings</Sheet.Title><Sheet.Description class="sr-only">
-        Appearance, reading, dictionaries and connections.
+        Appearance, reading and dictionaries.
       </Sheet.Description>
     </Sheet.Header>
-    {#if contentMounted}<SettingsContent {initialCategory} onBusy={(value) => (busy = value)} />{/if}
+    {#if contentMounted}<SettingsContent
+        {initialCategory}
+        onBusy={(value: boolean) => (busy = value)}
+      />{/if}
   </Sheet.Content>
 </Sheet.Root>

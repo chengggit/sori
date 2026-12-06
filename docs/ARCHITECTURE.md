@@ -1,9 +1,20 @@
 # Architecture
 
-Four owners: **Svelte renderer** (presentation), **Electron main** (native
-integration), **Rust core** (logic, persistence, Kiwi) and **SQLite** (local
-data). Layer rules are in [AGENTS.md](../AGENTS.md); the module map is in
-[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+Three owners: **Svelte renderer** (presentation), **Electron main** (desktop
+lifecycle and native integration) and **Rust core** (logic, persistence, Kiwi and
+services). The module map is in [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+
+## Ownership
+
+| Owner                       | Responsibility                                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Svelte renderer (`src/`)    | Presentation and interaction                                                                              |
+| Electron main (`electron/`) | Desktop lifecycle and native integration: windows, IPC, protocols, dialogs, caption fetching              |
+| Rust core (`crates/`)       | Application logic, persistence, Kiwi analysis and services for documents, media, dictionaries and YouTube |
+
+SQLite is the Rust core's persistence store, not a separate owner. napi-rs
+(`crates/sori-node/`) is the JSON command bridge between Electron main and the
+Rust core.
 
 ## Data flow
 
@@ -13,10 +24,28 @@ data). Layer rules are in [AGENTS.md](../AGENTS.md); the module map is in
 | Renderer → `platform` → Electron main                                                           | Caption fetching, KRDict view, dialogs, media/PDF protocols |
 | Trusted frames                                                                                  | YouTube IFrame player and embedded dictionary sites         |
 
+Packaged renderer pages are served from the privileged `sori-app://` protocol,
+whose handler supplies the CSP. The managed `sori-pdf://` and
+`sori-thumbnail://` resources grant CORS only to the app renderer origin.
+
+### Command path
+
+Every renderer-facing command enters through `platform.invoke` in `src/platform.ts`,
+typed by `Command` in `src/bridge.ts`.
+
+- **Native commands** have an explicit case in the `platform.invoke` switch, a
+  channel in the preload allowlist (`electron/preload/index.cjs`) and a
+  `handle(...)` registration in `electron/main/ipc.cjs`. A channel missing from
+  the allowlist fails with `Unsupported IPC channel`.
+- **Core commands** use the default branch (or an explicit forward such as
+  `analyzeText`), which calls `core:invoke`; Electron main passes them to the Rust
+  core through napi-rs. A command the Rust core does not recognize returns
+  `Unknown command: <name>` in the `{ ok, data, error }` envelope.
+
 ## Invariants
 
 - **Envelope** — every fallible operation returns `{ ok, data, error }`; absent lookups may return null data.
-- **UI seam** — the renderer never imports Electron or Node; desktop calls go through `src/platform.ts`.
+- **UI seam** — the renderer never imports Electron or Node; desktop calls go through `src/platform.ts` (see [Command path](#command-path)).
 - **Async boundary** — core commands run with `spawn_blocking`; callers discard superseded results.
 - **Authoritative data** — imported files and SQLite win; tests use temporary libraries only.
 - **Media lifecycle** — exposed URLs belong to the invoking window/Watch session. Leaving Watch revokes them; closure or crash revokes all. Open streams finish; new requests return 404.
@@ -70,30 +99,51 @@ Rust keeps only bounded subprocess output.
 
 ## Renderer-owned state
 
-| Area                | Owner                                                                 | Boundary                                                                                                                |
-| ------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Settings / welcome  | `SettingsContent.svelte`, `lib/onboarding`                            | Keys stay in Rust `app_settings`; only UI preferences are persisted in the renderer. Mutations emit `settings-changed`. |
-| Analysis            | `AnalysisPanel.svelte`, `analysis/state.svelte.ts`, `WordForm.svelte` | Superseded requests discarded; KRDict falls back to Wiktionary. Storage rules stay in Rust.                             |
-| Explore / discovery | Subscriptions and Discovery models                                    | Search results are in-memory; SQLite writes go through Rust commands. Feed ordering lives in `lib/youtube/feed.ts`.     |
-| History             | `lib/history`                                                         | Sorts native watch timestamps; Rust batch lookups enrich display only. Missing local media stays listed with an error.  |
+| Area                | Owner                                                                 | Boundary                                                                                                                                                                                                        |
+| ------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings / welcome  | `SettingsContent.svelte`, `lib/onboarding`                            | Keys stay in Rust `app_settings`; the renderer only learns whether one exists. Only UI preferences are persisted in the renderer. Mutations emit `settings-changed`.                                            |
+| Analysis            | `AnalysisPanel.svelte`, `analysis/state.svelte.ts`, `WordForm.svelte` | Superseded requests discarded; KRDict falls back to Wiktionary. Storage rules stay in Rust.                                                                                                                     |
+| Explore / discovery | Subscriptions and Discovery models                                    | Search results are in-memory; SQLite writes go through Rust commands. Feed ordering and the stored Shuffle/Newest preference live in `lib/youtube/feed.ts` and `feed-order.ts`.                                 |
+| History             | `lib/history`                                                         | Sorts native watch timestamps; display titles and YouTube artwork are derived in the renderer, while Rust lookups enrich duration and local thumbnail presence. Missing local media stays listed with an error. |
 
-Embedded dictionary frames keep a separate session and an Open in browser
-fallback; IPC and resource origins stay restricted.
+The KRDict website view keeps a separate session; other embedded dictionary
+frames are HTTPS iframes with an Open in browser fallback. IPC and managed
+resource origins stay restricted.
 
 ## Reading and media
 
-| Topic          | Constraint                                                                                                                                                         |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Import         | TXT is UTF-8, at most 2 MiB; PDF at most 50 MiB, stored page-only in `pdfs/`.                                                                                      |
-| PDF display    | pdf.js Book and Scroll views; clickable words need an embedded text layer. Scroll evicts distant pages; analysis uses bounded passages with UTF-16 offsets.        |
-| Analysis input | At most 16 KiB, no null characters. Kiwi loads lazily on a dedicated thread with pinned local models.                                                              |
-| Local playback | Chromium `<video>` via the privileged `sori-media://` Range protocol.                                                                                              |
-| Thumbnails     | `sori-thumbnail://video/<id>.jpg` serves managed JPEGs only; Rust prepares missing metadata through `video:thumbnail`.                                             |
-| Subtitles      | FFprobe inspects tracks; FFmpeg extracts text subtitles. SRT/VTT attachments keep their original text through Rust, including a native TXT picker for transcripts. |
-| Watch session  | Owns source, track generations, captions and attached text. Superseded or disposed jobs cannot apply results.                                                      |
-| YouTube        | IFrame player; Data API calls run in Rust; caption listing/fetching runs in Electron main. Online features are never required for core workflows.                  |
+| Topic          | Constraint                                                                                                                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Import         | TXT is UTF-8, at most 2 MiB; PDF at most 50 MiB, stored page-only in `pdfs/`.                                                                                                                                     |
+| PDF display    | pdf.js Book and Scroll views; clickable words need an embedded text layer. Scroll evicts distant pages; analysis uses bounded passages with UTF-16 offsets.                                                       |
+| Analysis input | At most 16 KiB, no null characters. Kiwi loads lazily on a dedicated thread with pinned local models.                                                                                                             |
+| Local playback | Chromium `<video>` via the privileged `sori-media://` Range protocol.                                                                                                                                             |
+| Thumbnails     | `sori-thumbnail://video/<id>.jpg` serves managed JPEGs only; Rust prepares missing metadata through `video:thumbnail`. Display titles and YouTube artwork URLs are presentation and stay in the renderer.         |
+| Subtitles      | FFprobe inspects tracks; FFmpeg extracts text subtitles. SRT/VTT attachments keep their original text through Rust, including a native TXT picker for transcripts.                                                |
+| Watch session  | Owns source, track generations, captions and attached text. Superseded or disposed jobs cannot apply results.                                                                                                     |
+| YouTube        | IFrame player; keyless scraper in Rust owns search, channel and uploads-playlist discovery (RSS fallback); caption listing/fetching runs in Electron main. Online features are never required for core workflows. |
 
 Playback and reading checkpoints are debounced and flushed on leave.
+
+The scraper is a self-contained folder at
+`crates/sori-core/src/youtube/scrape/`. Its facade is the only entry point;
+inside it, plain functions own HTTP, page/player/playlist/RSS parsing, channel
+resolution, a short-lived cache and a per-process cooldown. It takes plain
+inputs and returns plain structs or `ScrapeError`; the command layer adapts them
+into `{ ok, data, error }` replies and SQLite writes. HTTP failures are
+classified (rate limit, consent/block, temporary, malformed, network), pushback
+is degraded rather than evaded, and a 200 response is not success until the
+expected JSON is present. Search is optional and best-effort; uploads playlists
+(with RSS fallback) and oEmbed metadata use separate endpoints and keep working
+when search is blocked. The feed reads one uploads-playlist page per channel, so
+it has no pagination; video search is the only paginated discovery path, while
+channel search returns the first page of suggestions for the subscription picker.
+Playlist rows carry duration badges, so Shorts are dropped by length; an
+unbadged row is read as an ongoing live stream and dropped when at least four in
+five rows carry a badge. The RSS fallback has no durations and instead compares
+ids against the channel's Shorts tab. When both playlist and RSS fail for a channel, the feed returns that channel's
+failure alongside the successful videos, and Home shows a non-blocking notice
+with Retry instead of hiding the partial feed.
 
 ## Build and packaging
 

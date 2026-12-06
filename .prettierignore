@@ -1,9 +1,22 @@
+# Dependencies and generated output
 node_modules
 build
 dist
 release
 native
+crates/target
+.cache
+test-results
+playwright-report
+
+# Generated and vendored content
+resources/kiwi
+.agents
+crates/sori-core/vendor
+
+# Binary assets
 src/assets/fonts
+package.json
 package-lock.json
 *.png
 *.webp
@@ -12,3 +25,4 @@ package-lock.json
 *.icns
 *.ttf
 *.otf
+*.pdf

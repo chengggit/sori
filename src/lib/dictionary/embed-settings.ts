@@ -9,6 +9,38 @@ export type EmbedSettings = {
   custom: { id: string; label: string; url: string }[];
 };
 
+type StoredEmbedSettings = {
+  enabled: unknown[];
+  order: unknown[];
+  custom: unknown[];
+  defaultsVersion?: unknown;
+  customUrl?: unknown;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isUnknownArray(value: unknown): value is unknown[] {
+  return Array.isArray(value);
+}
+
+/** Stored preferences are untrusted: keep only the fields with a usable shape. */
+function readStoredSettings(value: unknown): StoredEmbedSettings | null {
+  if (!isRecord(value) || !isUnknownArray(value.enabled)) return null;
+  return {
+    enabled: value.enabled,
+    order: isUnknownArray(value.order) ? value.order : [],
+    custom: isUnknownArray(value.custom) ? value.custom : [],
+    defaultsVersion: value.defaultsVersion,
+    customUrl: value.customUrl,
+  };
+}
+
+function embedHostname(template: string) {
+  return new URL(template.replaceAll("{word}", "test")).hostname;
+}
+
 export const embedSettings = writable<EmbedSettings>({
   defaultsVersion: 1,
   enabled: ["naver-ko", "krdict", "papago"],
@@ -18,35 +50,32 @@ export const embedSettings = writable<EmbedSettings>({
 
 export function loadEmbedSettings() {
   try {
-    const saved = JSON.parse(localStorage.getItem("sori-embeds") ?? "null");
-    if (saved && Array.isArray(saved.enabled)) {
-      const enabled = saved.enabled.map((provider: unknown) =>
-        provider === "naver" ? "naver-ko" : provider,
-      );
+    const saved = readStoredSettings(JSON.parse(localStorage.getItem("sori-embeds") ?? "null"));
+    if (saved) {
+      const enabled = saved.enabled.map((provider) => (provider === "naver" ? "naver-ko" : provider));
       if (saved.defaultsVersion !== 1 && !enabled.includes("papago")) enabled.push("papago");
-      const custom: { id: string; label: string; url: string }[] = [];
-      for (const item of Array.isArray(saved.custom) ? saved.custom : []) {
+      const custom: EmbedSettings["custom"] = [];
+      for (const item of saved.custom) {
+        if (!isRecord(item)) continue;
+        const { id, label, url } = item;
         if (
-          typeof item?.id === "string" &&
-          item.id.startsWith("custom-") &&
-          typeof item.url === "string" &&
-          validCustomEmbed(item.url) &&
-          !custom.some((entry) => entry.id === item.id)
+          typeof id === "string" &&
+          id.startsWith("custom-") &&
+          typeof url === "string" &&
+          validCustomEmbed(url) &&
+          !custom.some((entry) => entry.id === id)
         ) {
           custom.push({
-            id: item.id,
-            label:
-              typeof item.label === "string" && item.label.trim()
-                ? item.label.trim()
-                : new URL(item.url.replaceAll("{word}", "test")).hostname,
-            url: item.url,
+            id,
+            label: typeof label === "string" && label.trim() ? label.trim() : embedHostname(url),
+            url,
           });
         }
       }
       if (typeof saved.customUrl === "string" && validCustomEmbed(saved.customUrl)) {
         custom.push({
           id: "custom-legacy",
-          label: new URL(saved.customUrl.replaceAll("{word}", "test")).hostname,
+          label: embedHostname(saved.customUrl),
           url: saved.customUrl,
         });
         if (enabled.includes("custom")) enabled.push("custom-legacy");
@@ -55,11 +84,9 @@ export function loadEmbedSettings() {
         typeof id === "string" &&
         (embeddedProviders.some((entry) => entry.value === id) ||
           custom.some((entry) => entry.id === id));
-      const savedOrder: unknown[] = Array.isArray(saved.order)
-        ? saved.order.map((id: unknown) =>
-            id === "naver" ? "naver-ko" : id === "custom" ? "custom-legacy" : id,
-          )
-        : [];
+      const savedOrder = saved.order.map((id: unknown) =>
+        id === "naver" ? "naver-ko" : id === "custom" ? "custom-legacy" : id,
+      );
       const order = [
         ...new Set([
           ...savedOrder,
@@ -68,7 +95,7 @@ export function loadEmbedSettings() {
           ...custom.map((entry) => entry.id),
         ]),
       ].filter(allowed);
-      const selected = new Set([...new Set(enabled)].filter(allowed));
+      const selected = new Set(enabled.filter(allowed));
       embedSettings.set({
         defaultsVersion: 1,
         enabled: order.filter((id) => selected.has(id)),

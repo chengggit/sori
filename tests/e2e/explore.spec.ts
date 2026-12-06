@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "./fixtures";
 
-async function seed(page: Page, hasKey = true, channels = true) {
+async function seed(page: Page, channels = true) {
   await page.addInitScript(
-    ({ hasKey, channels }) => {
+    ({ channels }) => {
       (window as any).exploreCalls = [];
       (window as any).failNextMore = false;
       (window as any).failAdd = false;
@@ -30,7 +30,6 @@ async function seed(page: Page, hasKey = true, channels = true) {
         invoke: async (_channel: string, command: string, payload: any) => {
           (window as any).exploreCalls.push({ command, payload });
           let data: any = null;
-          if (command === "youtube:settings") data = { hasKey, saved: hasKey };
           if (command === "youtube:channelProfiles")
             data = Object.fromEntries(
               payload.ids.map((id: string) => [id, `https://yt3.ggpht.com/${id}`]),
@@ -109,7 +108,7 @@ async function seed(page: Page, hasKey = true, channels = true) {
         },
       };
     },
-    { hasKey, channels },
+    { channels },
   );
   await page.route("https://yt3.ggpht.com/**", (route) =>
     route.fulfill({
@@ -136,7 +135,12 @@ async function search(page: Page, query: string) {
   await input.press("Enter");
 }
 
-test("Qt topics, shared cards, Watch links and return context", async ({ page }) => {
+test("search is available before a query is typed", async ({ page }) => {
+  await seed(page);
+  await expect(page.getByTestId("youtube-search")).toBeEnabled();
+});
+
+test("topics, shared cards, Watch links and return context", async ({ page }) => {
   await seed(page);
   await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.locator(".video-card")).toHaveCount(16);
@@ -250,7 +254,7 @@ test("subscriptions use profile pictures, omit IDs and retain entries on add/rem
 });
 
 test("empty subscriptions remain manageable", async ({ page }) => {
-  await seed(page, true, false);
+  await seed(page, false);
   await expect(page.getByRole("heading", { name: "No subscriptions yet" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Subscriptions", exact: true })).toHaveCount(1);
   await expect(page.locator(".actions")).toHaveCount(0);
@@ -259,7 +263,7 @@ test("empty subscriptions remain manageable", async ({ page }) => {
 });
 
 test("Home opens subscriptions without navigating away", async ({ page }) => {
-  await seed(page, true, false);
+  await seed(page, false);
   await page.goto("/#/home");
   await expect(page.getByRole("heading", { name: "No subscriptions yet" })).toBeVisible();
   await page.getByRole("button", { name: "Subscriptions", exact: true }).hover();
@@ -277,25 +281,6 @@ test("Home opens subscriptions without navigating away", async ({ page }) => {
   await expect(page.getByRole("dialog").getByText("New channel", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page).toHaveURL(/#\/home$/);
-});
-
-test("no key keeps topics disabled and subscriptions explain the requirement", async ({ page }) => {
-  await seed(page, false);
-  await expect(page.getByRole("status")).toContainText("Add a YouTube API key");
-  await page.getByRole("button", { name: "Open Settings", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connections", exact: true })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  await expect(page.getByLabel("YouTube API key", { exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/#\/explore$/);
-  await page.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(page.getByRole("button", { name: "History", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Paste video link", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Subscriptions/ }).click();
-  await expect(page.getByRole("dialog")).toContainText("Adding a channel requires a YouTube API key");
-  await expect(page.getByRole("button", { name: "Add channel", exact: true })).toBeDisabled();
 });
 
 test("Explore visual baselines fit light, dark, narrow and zoomed layouts", async ({ page }) => {

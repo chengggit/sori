@@ -77,22 +77,49 @@ libraries; run any manual smoke check with a temporary `SORI_DATA_DIR`.
 ```sh
 npm run test:setup       # CI routing and Kiwi setup checks (temporary directories)
 npm run lint:rust        # Clippy for all Rust targets; warnings fail CI
+npm run lint:css         # Stylelint for global CSS and Svelte <style> blocks
 npm run test:core        # Rust domain tests
 npm run test:native      # Kiwi analysis through the addon
 npm run test:thumbnail   # background thumbnails keep the library responsive
 npm run test:http-bridge # real HTTP client dispatch with offline proxy failures
+npm run test:youtube-live # opt-in live keyless discovery smoke (not in CI)
 npm run test:persistence # CRUD through the bridge on a temp DB
 node scripts/smoke-watch.mjs # Watch transcripts, sidecars and vocabulary on temp DBs
 npm run test:migration   # database upgrade compatibility (temporary DB)
 npm run test:unit        # Vitest helpers
 npm run test:electron    # Electron IPC/security regressions (no display)
 npm run test:e2e         # Playwright renderer tests
-npm run format:check             # Prettier (with Svelte plugin)
+npm run knip             # unused files, exports and dependencies; CI runs it on Linux
+npm run format:check             # Prettier (Svelte and Tailwind plugins)
+npm audit               # npm advisory audit; does not modify the lockfile
+npm run audit:rust       # RustSec audit against crates/Cargo.lock
 ```
 
-Script tests cover packaging file filters; the `minimatch` override keeps them
-compatible with electron-builder. Verify packaging changes with
+Knip reads `knip.jsonc` and covers the Vite renderer, Electron main/preload,
+scripts, tests and the shadcn-svelte barrels. Run `npx knip --production` to
+focus on shipped code. Knip and ESLint run in CI on Linux for every
+non-documentation change. The OpenCode Knip MCP server is configured in
+`.opencode/opencode.json`.
+
+Stylelint uses `stylelint-config-recommended` for correctness only; Prettier
+owns formatting. `stylelint.config.js` parses Svelte `<style>` blocks with
+`postcss-html` and allows Svelte `:global()` plus the Tailwind v4 directives
+used in `src/app.css`.
+
+Prettier uses `prettier-plugin-svelte` and `prettier-plugin-tailwindcss`. The
+Tailwind plugin sorts utility classes in `class` attributes and inside `cn()` and
+`tv()` calls, with `src/app.css` as the Tailwind v4 stylesheet.
+
+Script tests cover packaging file filters. The `minimatch` and `tar` overrides
+pin patched releases for the packager's dependency tree; re-run the audits and a
+packaging check after changing them. Verify packaging changes with
 `npx electron-builder --dir --publish never`.
+
+`npm run test:youtube-live [query]` checks keyless search, channel resolution,
+uploads-playlist feed (with RSS fallback) and metadata against live YouTube on a
+temporary library. It is an
+opt-in developer smoke, not a CI job: unofficial endpoints can change or
+rate-limit.
 
 Build the debug addon with `npm run native` before native smokes. Install
 Playwright's browser once with `npx playwright install chromium` (on Linux also
@@ -103,12 +130,34 @@ checks.
 CI validation, caching and packaging are described in
 [RELEASING.md](docs/RELEASING.md).
 
+## Dependency auditing
+
+The audit scripts read the existing lockfiles and do not upgrade packages or
+modify dependency versions.
+
+```sh
+npm audit          # npm advisory database; exits non-zero on findings
+npm run audit:rust # RustSec advisories against crates/Cargo.lock
+```
+
+`cargo-audit` is a separate development tool:
+
+```sh
+cargo install cargo-audit --locked
+```
+
+The Rust workspace lives in `crates/`, so its lockfile is `crates/Cargo.lock`.
+The script passes that path explicitly with `--file`; running `cargo audit` from
+the repository root without it cannot find a lockfile. Add `-D warnings` to make
+unmaintained or yanked-crate warnings fail the audit.
+
+Audits report known advisories, not a guarantee that a dependency is safe or
+unused. Review findings and remediate them deliberately; the scripts do not run
+`npm audit fix`.
+
 ## Additional options
 
 - `SORI_DATA_DIR=/path/to/dir` — use a different library directory.
-- `SORI_ENV_FILE=/path/to/.env.local` — point the YouTube key fallback at a
-  specific file.
-- `SORI_YOUTUBE_API_KEY=...` — environment fallback when no key is saved.
 - `SORI_SMOKE_HASH=<route>` — internal harness for packaged smoke checks.
 - `KIWI_DESTINATION=/path/to/kiwi` — override the setup resource directory.
 - `SORI_ALLOW_DOWNLOADS=OFF` — require already prepared Kiwi resources; setup

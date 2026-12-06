@@ -23,6 +23,7 @@
 
 <article class="word-card" data-testid={`word-card-${entry.id}`}>
   <button
+    type="button"
     class="open-word"
     data-testid={`vocabulary-${entry.id}`}
     aria-label={`Open details for ${displayWord(entry)}`}

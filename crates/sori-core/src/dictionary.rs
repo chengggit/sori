@@ -5,8 +5,10 @@ use reqwest::{
 use scraper::Html;
 use serde::{Deserialize, Serialize};
 use std::io::Read;
-use std::{collections::HashMap, time::Duration};
+use std::{collections::HashMap, sync::OnceLock, time::Duration};
 use url::Url;
+
+static CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -23,8 +25,20 @@ pub struct Definition {
     pub note: Option<String>,
 }
 
-pub struct Dictionary {
-    client: Client,
+pub struct Dictionary;
+
+fn client() -> Result<&'static Client, String> {
+    CLIENT
+        .get_or_init(|| {
+            Client::builder()
+                .user_agent("Sori/0.1 (Korean immersion desktop app; dictionary lookup)")
+                .timeout(Duration::from_secs(15))
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .map_err(|error| error.to_string())
+        })
+        .as_ref()
+        .map_err(Clone::clone)
 }
 
 #[derive(Deserialize)]
@@ -47,14 +61,9 @@ pub fn source_url(term: &str) -> String {
 }
 
 impl Dictionary {
-    pub fn new() -> Result<Self, reqwest::Error> {
-        Ok(Self {
-            client: Client::builder()
-                .user_agent("Sori/0.1 (Korean immersion desktop app; dictionary lookup)")
-                .timeout(Duration::from_secs(15))
-                .redirect(reqwest::redirect::Policy::none())
-                .build()?,
-        })
+    pub fn new() -> Result<Self, String> {
+        client()?;
+        Ok(Self)
     }
 
     pub fn lookup(&self, term: &str) -> Result<Vec<Definition>, String> {
@@ -64,7 +73,7 @@ impl Dictionary {
         }
         let mut url = Url::parse("https://en.wiktionary.org/api/rest_v1/page/definition/").unwrap();
         url.path_segments_mut().unwrap().pop_if_empty().push(term);
-        let response = self.client.get(url).send().map_err(|_| {
+        let response = client()?.get(url).send().map_err(|_| {
             "Couldn't reach Wiktionary. Check your connection and try again.".to_string()
         })?;
         match response.status() {
@@ -97,8 +106,7 @@ impl Dictionary {
             ("formatversion", "2"),
             ("redirects", "1"),
         ]);
-        let response = self
-            .client
+        let response = client()?
             .get(url)
             .timeout(Duration::from_secs(5))
             .send()

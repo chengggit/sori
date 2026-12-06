@@ -59,8 +59,12 @@
     page?: PDFPageProxy;
   };
   let slots: PageSlot[] = [];
+  // Page scheduling bookkeeping for the imperative pdf.js layout.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   let wanted = new Set<number>();
   let workerGeneration = 0;
+  // Measured page sizes used by the imperative pdf.js layout.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   const sizes = new Map<number, { width: number; height: number }>();
   let resizeTimer: ReturnType<typeof setTimeout>;
   let saveTimer: ReturnType<typeof setTimeout>;
@@ -152,6 +156,8 @@
     layingOut = true;
     loading = true;
     error = "";
+    // pdf.js renders into this container directly; Svelte does not own its children.
+    // eslint-disable-next-line svelte/no-dom-manipulating
     container.replaceChildren();
     const anchor = currentPage;
     try {
@@ -165,6 +171,8 @@
         const host = document.createElement("div");
         host.dataset.page = String(number);
         host.style.cssText = `position:relative;flex-shrink:0;background:white;width:${size.width}px;height:${size.height}px;`;
+        // pdf.js pages are appended imperatively alongside their canvas/text layers.
+        // eslint-disable-next-line svelte/no-dom-manipulating
         container.append(host);
         slots.push({ number, host, version: 0, rendered: false });
       }
@@ -258,9 +266,11 @@
     slot.layer = textLayer;
     await textLayer.render();
     if (!isCurrent()) return;
+    // Per-page word lookup for DOM text spans; not reactive state.
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const clickable = new Map<HTMLElement, WordRange[]>();
     const pageText = textLayer.textDivs.map((span) => span.textContent ?? "").join("\n");
-    // Match the Qt reader's Korean ranges, including attached numeric prefixes.
+    // Include attached numeric prefixes in the clickable Korean ranges.
     void pdfWordRanges(pageText, isCurrent)
       .then((ranges) => {
         if (!isCurrent()) return;
@@ -465,6 +475,7 @@
         <Minus size={13} />
       </Button>
       <button
+        type="button"
         class="text-xs text-muted-foreground"
         aria-label="Reset PDF zoom"
         onclick={() => setZoom(1)}

@@ -1,8 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { Search, Settings, Users } from "@lucide/svelte";
+  import { Search, Users } from "@lucide/svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
-  import OpenSettingsButton from "$lib/settings/OpenSettingsButton.svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import SubscriptionsDialog from "$lib/youtube/SubscriptionsDialog.svelte";
@@ -19,17 +18,10 @@
   let active = true;
   const busy = $derived(discovery.loading || discovery.loadingMore);
   const showEmptySubscriptions = $derived(
-    discovery.configured &&
-      !discovery.configurationError &&
-      discovery.hasKey &&
-      !model.selection &&
-      !discovery.channelsError &&
-      !discovery.channels.length,
+    discovery.configured && !model.selection && !discovery.channelsError && !discovery.channels.length,
   );
   onMount(() => {
     scroller = document.querySelector<HTMLElement>('[data-testid="page-content"]');
-    const oldId = new URLSearchParams(location.hash.split("?")[1] ?? "").get("v");
-    if (oldId && /^[\w-]{11}$/.test(oldId)) location.hash = `#/watch?v=${oldId}&from=explore`;
     void model.initialize().then(async () => {
       if (!active) return;
       query = model.selection?.kind === "search" ? model.selection.query : "";
@@ -61,7 +53,7 @@
       class="search"
       onsubmit={(event) => {
         event.preventDefault();
-        if (discovery.hasKey) browse(query);
+        browse(query);
       }}
     >
       <div class="search-field">
@@ -69,7 +61,7 @@
           aria-label="Search YouTube"
           placeholder="Search YouTube"
           bind:value={query}
-          disabled={!discovery.configured || !discovery.hasKey}
+          disabled={!discovery.configured}
         />
       </div>
       <Button
@@ -77,9 +69,8 @@
         size="icon"
         type="submit"
         aria-label="Search"
-        class="bg-card dark:bg-card"
+        class="h-[38px] w-[38px] bg-card dark:bg-card"
         data-testid="youtube-search"
-        disabled={!discovery.hasKey || !query.trim()}
       >
         <Search size={16} />
       </Button>
@@ -100,29 +91,12 @@
         size="sm"
         class="topic"
         aria-pressed={model.selection?.kind === "search" && model.selection.query === topic.query}
-        disabled={!discovery.hasKey}
         onclick={() => browse(topic.query, topic.label)}
       >
         {topic.label}
       </Button>{/each}
   </nav>
-  {#if discovery.configurationError}<div class="status" role="alert">
-      <p>{discovery.configurationError}</p>
-      <Button variant="outline" size="sm" onclick={() => void model.reloadConfiguration()}>
-        Retry settings
-      </Button>
-    </div>
-  {:else if discovery.configured && !discovery.hasKey}
-    <EmptyState
-      title="Discover videos"
-      description="Add a YouTube API key in Settings to search and browse topics. You can still paste a video link on Home."
-    >
-      {#snippet icon()}<Settings size={32} aria-hidden="true" />{/snippet}
-      <OpenSettingsButton />
-    </EmptyState>
-  {:else if !discovery.configured}<p class="status text-muted-foreground" role="status">
-      Loading Explore…
-    </p>
+  {#if !discovery.configured}<p class="status text-muted-foreground" role="status">Loading Explore…</p>
   {:else if showEmptySubscriptions}
     <EmptyState
       title="No subscriptions yet"
@@ -149,7 +123,7 @@
         <p>{discovery.error}</p>
         <Button variant="outline" size="sm" onclick={() => void model.retry()}>Retry</Button>
       </div>{/if}
-    {#if discovery.notice && model.selection && discovery.hasKey && !discovery.loading && !discovery.error}
+    {#if discovery.notice && model.selection && !discovery.loading && !discovery.error}
       <EmptyState
         title="No videos found."
         description="Try another search or choose a different topic."
@@ -177,7 +151,7 @@
     align-items: center;
     gap: 16px;
     justify-content: space-between;
-    margin: 4px 0 14px;
+    margin: 0 0 14px;
     flex-wrap: wrap;
   }
   .search {
@@ -185,7 +159,7 @@
     gap: 8px;
     flex: 1;
     min-width: 240px;
-    max-width: 560px;
+    max-width: 606px;
   }
   .search-field {
     position: relative;
@@ -204,7 +178,7 @@
   .search-field :global(input) {
     padding-left: 36px;
     border-radius: 12px;
-    background: var(--card);
+    height: 38px;
   }
   .actions {
     display: flex;

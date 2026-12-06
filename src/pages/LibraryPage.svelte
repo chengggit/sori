@@ -18,7 +18,7 @@
     type VideoSummary,
   } from "$lib/library/commands";
   import { openVideoPicker } from "$lib/video/commands";
-  import { normalizeDisplayText } from "$lib/text";
+  import { displayTitle, normalizeDisplayText } from "$lib/text";
   import { platform } from "../platform";
 
   const library = new LibraryModel();
@@ -39,7 +39,9 @@
   );
   const videos = $derived(
     library.videos.filter((item) =>
-      normalizeDisplayText(`${item.displayTitle} ${item.title}`).toLocaleLowerCase().includes(search),
+      normalizeDisplayText(`${displayTitle(item.title)} ${item.title}`)
+        .toLocaleLowerCase()
+        .includes(search),
     ),
   );
 
@@ -122,11 +124,14 @@
 
 <div class="library-page">
   <div class="library-toolbar">
-    <div class="relative w-full max-w-[440px]">
-      <Search class="pointer-events-none absolute left-3 top-3 text-muted-foreground" size={15} />
+    <div class="relative w-full max-w-[560px]">
+      <Search
+        class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+        size={16}
+      />
       <Input
         bind:ref={searchField}
-        class="h-[38px] bg-card pl-9 text-[13px]"
+        class="h-[38px] rounded-xl pl-9"
         placeholder="Search your library"
         aria-label="Search your library"
         bind:value={query}
@@ -151,7 +156,8 @@
       data-testid="library-error"
       role="alert"
     >
-      {library.error} <button class="underline" onclick={() => library.load()}>Retry</button>
+      {library.error}
+      <button type="button" class="underline" onclick={() => library.load()}>Retry</button>
     </p>{/if}
   {#if library.loading}<p role="status" class="text-sm text-muted-foreground">
       Loading library…
@@ -213,7 +219,7 @@
   }}
 >
   <Sheet.Content
-    onOpenAutoFocus={(event) => {
+    onOpenAutoFocus={(event: Event) => {
       event.preventDefault();
       titleField?.focus();
     }}
@@ -261,7 +267,7 @@
         <span>Text</span>
         <textarea
           aria-label="Text"
-          class="min-h-16 max-h-none flex-1 [field-sizing:fixed] rounded-xl border border-input bg-transparent p-3 font-[family-name:var(--font-mixed)] text-[15px] font-normal outline-none placeholder:text-muted-foreground"
+          class="[field-sizing:fixed] max-h-none min-h-16 flex-1 rounded-xl border border-border bg-input p-3 font-[family-name:var(--font-mixed)] text-[15px] font-normal outline-none placeholder:text-muted-foreground"
           placeholder="Paste or type Korean text"
           bind:value={draftText}
           disabled={library.busy}></textarea>
@@ -301,14 +307,14 @@
 >
   <Sheet.Content
     onCloseAutoFocus={restoreFocus}
-    class="max-w-[500px] rounded-2xl border-0 gap-0 pb-0"
+    class="max-w-[500px] gap-0 rounded-2xl border-0 pb-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
     data-testid={removal?.video ? "delete-video-confirm" : "delete-confirm"}
   >
     <Sheet.Header>
       <Sheet.Title>{removal?.video ? "Remove video" : "Delete text"}</Sheet.Title><Sheet.Description>
         {removal?.video
-          ? `Remove “${normalizeDisplayText((removal.item as VideoSummary).displayTitle || removal.item.title)}” from your library? The video file stays on disk.`
+          ? `Remove “${normalizeDisplayText(displayTitle(removal.item.title))}” from your library? The video file stays on disk.`
           : `Delete “${normalizeDisplayText(removal?.item.title ?? "")}” from your library?`}
       </Sheet.Description>
     </Sheet.Header>

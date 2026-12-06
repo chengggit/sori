@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KoreanToken } from "../nlp/tokenization";
-import { dictionaryForm, wholeWordTerms, wordBreakdown } from "./breakdown";
+import { wholeWordTerms, wordBreakdown } from "./breakdown";
 
 function token(form: string, tag: string): KoreanToken {
   return { form, tag, surface: form, start: 0, end: form.length, wordIndex: 0, sentenceIndex: 0 };
@@ -17,9 +17,11 @@ describe("breakdown", () => {
     expect(parts.map((part) => part.term)).toEqual(["쉬다", "-어", "보다", "-면"]);
   });
   it("forms dictionary entries for particles and verbs", () => {
-    expect(dictionaryForm(token("은", "JX"))).toBe("-은");
-    expect(dictionaryForm(token("가다", "VV"))).toBe("가다다");
-    expect(dictionaryForm(token("학교", "NNG"))).toBe("학교");
+    const term = (form: string, tag: string) => wordBreakdown([token(form, tag)])[0].term;
+    expect(term("은", "JX")).toBe("-은");
+    expect(term("가다", "VV")).toBe("가다");
+    expect(term("학교", "NNG")).toBe("학교");
+    expect(wholeWordTerms("가다", [token("가다", "VV")])).toEqual(["가다"]);
   });
 
   it("derives lookup terms up to the first particle", () => {

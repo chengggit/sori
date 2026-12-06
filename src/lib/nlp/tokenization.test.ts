@@ -3,9 +3,15 @@ vi.mock("../../platform", () => ({ platform: { invoke: vi.fn() } }));
 import { platform } from "../../platform";
 import type { KoreanToken } from "./tokenization";
 
+// The mocked bridge is a function property, not a method that needs a receiver.
+// eslint-disable-next-line @typescript-eslint/unbound-method
 const invoke = vi.mocked(platform.invoke);
 const storage = new Map<string, string>();
 const key = "sori-token-cache";
+
+function storedCache(): Record<string, unknown> {
+  return JSON.parse(storage.get(key)!) as Record<string, unknown>;
+}
 const tokens: KoreanToken[] = [
   {
     form: "학교",
@@ -35,7 +41,7 @@ it.each(["constructor", "toString", "__proto__"])(
     const { tokenizeText } = await import("./tokenization");
     expect(await tokenizeText(text)).toEqual([]);
     expect(invoke).toHaveBeenCalledExactlyOnceWith("analyzeText", { text });
-    const saved = JSON.parse(storage.get(key)!);
+    const saved = storedCache();
     expect(Object.hasOwn(saved, text)).toBe(true);
     expect(saved[text]).toEqual([]);
     vi.resetModules();
@@ -71,7 +77,7 @@ it.each([
   const { tokenizeText } = await import("./tokenization");
   expect(await tokenizeText("학교")).toEqual(tokens);
   expect(invoke).toHaveBeenCalledExactlyOnceWith("analyzeText", { text: "학교" });
-  expect(JSON.parse(storage.get(key)!).학교).toEqual(tokens);
+  expect(storedCache().학교).toEqual(tokens);
 });
 
 it.each(["null", "[]", '"string"', "broken json"])(

@@ -18,7 +18,7 @@ const maxEntries = 80;
 
 function readPersistentCache(): Record<string, unknown> {
   // Passage text is arbitrary: keys such as "constructor" and "__proto__" are data.
-  const cache: Record<string, unknown> = Object.create(null);
+  const cache = Object.create(null) as Record<string, unknown>;
   try {
     const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
     if (value && typeof value === "object" && !Array.isArray(value)) Object.assign(cache, value);

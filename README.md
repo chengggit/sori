@@ -16,13 +16,42 @@ Your library, vocabulary, and progress are stored locally. Reading, playback,
 and Korean analysis work offline, with no account. Online dictionary lookups
 and YouTube features need an internet connection.
 
-![](images/pdf_view.png)
+![](images/pdf_view.webp)
+
+## Known limitations
+
+- YouTube search, subscriptions and caption fetching read public YouTube
+  endpoints that can change or rate-limit, so those features can fail and ask
+  you to retry. Offline features keep working.
+- macOS builds target Apple silicon (arm64) only.
 
 ## Getting started
 
 ### Installation
 
 Download the latest version from the [releases page](https://github.com/chengggit/sori/releases/latest).
+
+Windows builds are unsigned and macOS builds are not notarized, so the system
+may warn you the first time you open the app.
+
+- **Windows:** choose **More info**, then **Run anyway**.
+- **macOS:** macOS may say Sori is **damaged** or **corrupted**. That is the
+  missing notarization, not a broken download. Move Sori to **Applications**,
+  then clear the download flag:
+
+  ```sh
+  xattr -cr "/Applications/Sori.app"
+  ```
+
+  If it still refuses to open:
+
+  ```sh
+  sudo xattr -rd com.apple.quarantine "/Applications/Sori.app"
+  ```
+
+  Only do this for a build you trust; it removes macOS's download quarantine
+  from that app. If the dialog says **unidentified developer** instead,
+  right-click the app and choose **Open**.
 
 To build and run it from source, see [DEVELOPING.md](DEVELOPING.md#build-from-source).
 
@@ -36,11 +65,11 @@ Sori is local-first. Your library, vocabulary, progress and settings stay on you
 device. There is no account, no analytics and no data collection by the project.
 
 Optional online features contact third parties from your device when you use
-them: dictionary lookups (Wiktionary, KRDict), embedded dictionary websites,
-YouTube playback and captions, and YouTube search/discovery when you supply your
-own API key. These requests send only what the feature needs — words, video IDs,
-search queries and your key where applicable — directly to those providers. Sori
-does not upload your library or saved words. Keys you enter are stored locally.
+them: dictionary lookups (Wiktionary, KRDict), embedded dictionary websites, and
+YouTube playback, captions and discovery. Each request carries only what that
+feature needs — a word to look up, a video or channel ID, or a search query —
+and goes straight from your device to the service. Sori does not upload your
+library or saved words, and the optional KRDict key is stored locally.
 Third-party services have their own terms and privacy policies, and Sori is not
 affiliated with them.
 
@@ -49,10 +78,6 @@ affiliated with them.
 Contributions are welcome! Feel free to open issues, share ideas, report a problem, or submit PRs. A small fix, a clearer explanation, or a bug report all help.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) is a good place to start.
-
-## AI usage disclosure
-
-This project was built with the help of AI. Codex and Opencode helped with coding, debugging, and documentation. I decide what goes into Sori and how it should feel, and I test and iterate on the app as I build it.
 
 ## Acknowledgements
 

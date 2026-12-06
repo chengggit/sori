@@ -53,10 +53,6 @@
     visibility: hidden;
     pointer-events: none;
   }
-  .full-height {
-    top: 0 !important;
-    height: var(--app-height) !important;
-  }
   .analysis-sidebar {
     transition:
       transform 200ms ease,
@@ -67,5 +63,9 @@
     right: 0;
     width: min(500px, 100%);
     height: calc(var(--app-height) - 3.5rem);
+  }
+  .analysis-sidebar.full-height {
+    top: 0;
+    height: var(--app-height);
   }
 </style>

@@ -1,4 +1,5 @@
 import { platform } from "../../platform";
+import { youtubeThumbnail } from "./artwork";
 
 export type YouTubeVideo = {
   id: string;
@@ -6,37 +7,36 @@ export type YouTubeVideo = {
   channel: string;
   thumbnail: string;
   publishedAt?: string;
-};
-
-export type YouTubeSearchPage = {
-  videos: YouTubeVideo[];
-  nextPageToken?: string;
+  channelThumbnail?: string;
+  viewCount?: number | null;
+  durationSeconds?: number | null;
 };
 
 export type Subscription = {
   channelId: string;
   title: string;
+  // Populated by channel resolution and used by the subscriptions feed.
   uploadsPlaylistId: string;
 };
 
-export type YouTubeSettings = { hasKey: boolean; saved: boolean; key: string | null };
+export type FeedFailure = {
+  channelId: string;
+  channelTitle: string;
+  message: string;
+};
 
 export function fetchMetadata(id: string) {
   return platform.invoke<{ title: string; channel: string }>("youtube:metadata", { id });
 }
 
-export function fetchDuration(id: string) {
-  return platform.invoke<number>("youtube:duration", { id });
-}
-
 type VideoResult = Omit<YouTubeVideo, "thumbnail">;
 
-// Rust returns video identity/metadata. Artwork URLs are derived by the UI,
-// as in the Qt client; they are not fields in SearchVideo or FeedVideo.
+// Rust returns video identity/metadata. Artwork URLs are derived by the UI;
+// they are not fields in SearchVideo or FeedVideo.
 function withThumbnail(video: VideoResult): YouTubeVideo {
   return {
     ...video,
-    thumbnail: `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/maxresdefault.jpg`,
+    thumbnail: youtubeThumbnail(video.id, "maxresdefault"),
   };
 }
 
@@ -56,10 +56,6 @@ export async function searchYouTube(query: string, page = "") {
   };
 }
 
-export function resolveChannel(input: string) {
-  return platform.invoke<Subscription>("youtube:resolve", { input });
-}
-
 export type ChannelSuggestion = {
   channelId: string;
   title: string;
@@ -71,15 +67,33 @@ export function searchChannels(query: string) {
   return platform.invoke<ChannelSuggestion[]>("youtube:searchChannels", { query });
 }
 
-export async function subscriptionFeed(tokens: Record<string, string> = {}) {
-  const reply = await platform.invoke<{
-    videos: VideoResult[];
-    nextPageTokens: Record<string, string>;
-  }>("youtube:feed", { tokens });
+export async function subscriptionFeed() {
+  const reply = await platform.invoke<{ videos: VideoResult[]; failures?: FeedFailure[] }>(
+    "youtube:feed",
+  );
   return {
     ...reply,
-    data: reply.data ? { ...reply.data, videos: reply.data.videos.map(withThumbnail) } : null,
+    data: reply.data
+      ? {
+          ...reply.data,
+          videos: reply.data.videos.map(withThumbnail),
+          failures: reply.data.failures ?? [],
+        }
+      : null,
   };
+}
+
+/** A single, non-blocking summary for channels that could not be refreshed at all. */
+export function feedFailureNotice(failures: FeedFailure[]) {
+  const first = failures[0];
+  if (!first) return "";
+  const subject =
+    failures.length === 1
+      ? `${first.channelTitle || "A subscribed channel"} could not be refreshed.`
+      : `${failures.length} subscribed channels could not be refreshed.${
+          first.channelTitle ? ` ${first.channelTitle}:` : ""
+        }`;
+  return `${subject} ${first.message}`.trim();
 }
 
 export function addSubscription(input: string) {
@@ -109,24 +123,16 @@ export type CaptionData = { language: string; cues: import("$lib/video/subtitles
 export function captionTracks(id: string) {
   return platform.invoke<{ tracks: CaptionTrack[] }>("youtube:captionTracks", { id });
 }
+export function youtubeEmbedSettings() {
+  return platform.invoke<boolean>("youtube:embedSettings");
+}
+
 export function fetchTranscript(id: string, language = "ko", generated?: boolean) {
   return platform.invoke<CaptionData>("youtube:fetchTranscript", { id, language, generated });
 }
 
 export function readTranscript(id: string) {
   return platform.invoke<unknown>("youtube:transcript", { id });
-}
-
-export function youtubeSettings() {
-  return platform.invoke<YouTubeSettings>("youtube:settings");
-}
-
-export function saveYouTubeKey(key: string) {
-  return platform.invoke<null>("youtube:saveKey", { key });
-}
-
-export function removeYouTubeKey() {
-  return platform.invoke<null>("youtube:removeKey");
 }
 
 export function channelProfiles(ids: string[]) {

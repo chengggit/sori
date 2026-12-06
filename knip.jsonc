@@ -1,0 +1,37 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+
+  // Only list entries Knip cannot resolve. The Electron main process comes from
+  // package.json#main and the renderer from Vite via index.html.
+  "entry": [
+    // Loaded by path from electron/main/index.cjs, not imported.
+    // The trailing ! keeps it in --production mode.
+    "electron/preload/index.cjs!",
+  ],
+
+  // Scope analysis to JavaScript/TypeScript sources; Rust, vendored Kiwi
+  // resources, generated output and native binaries stay outside. Patterns
+  // without ! are excluded from --production mode (tests, scripts, tool config).
+  "project": [
+    "src/**/*.{ts,svelte,css}!",
+    "electron/**/*.cjs!",
+    "scripts/**/*.mjs",
+    "tests/**/*.{ts,cjs,mjs}",
+    "*.{js,cjs,mjs,ts,mts,cts}",
+  ],
+
+  "ignoreIssues": {
+    // shadcn-svelte barrels intentionally re-export the full component API.
+    // Knip cannot see component usage through namespace imports in Svelte markup.
+    "src/lib/components/ui/*/index.ts": ["exports", "types"],
+  },
+
+  "ignoreDependencies": [
+    // Editor/agent MCP server configured in .opencode/opencode.json.
+    "@knip/mcp",
+    // Copied from node_modules by electron-builder at package time.
+    "ffprobe-static",
+    // CLI used to add shadcn-svelte components; see components.json.
+    "shadcn-svelte",
+  ],
+}

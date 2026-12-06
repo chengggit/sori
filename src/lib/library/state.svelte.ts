@@ -1,5 +1,5 @@
-import { platform } from "../../platform";
 import { loadLibraryState, type DocumentSummary, type VideoSummary } from "./commands";
+import { ThumbnailQueue } from "./thumbnails";
 
 /** Library refresh and thumbnail work outlive individual cards, not the page. */
 export class LibraryModel {
@@ -10,11 +10,19 @@ export class LibraryModel {
   error = $state("");
   private active = true;
   private generation = 0;
-  private preparing = false;
+  // Tracks work already attempted; it never drives rendering.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   private attempted = new Set<number>();
+  private readonly thumbnails = new ThumbnailQueue(
+    (_id, thumbnail) => {
+      this.videos = this.videos.map((item) => (item.id === thumbnail.id ? thumbnail : item));
+    },
+    (id) => this.videos.some((item) => item.id === id && (!item.thumbnailUrl || !item.duration)),
+  );
   dispose() {
     this.active = false;
     this.generation++;
+    this.thumbnails.cancel();
   }
   async load() {
     const generation = ++this.generation;
@@ -28,26 +36,14 @@ export class LibraryModel {
     this.documents = reply.data.documents;
     this.videos = reply.data.videos;
     this.error = reply.data.error;
-    void this.prepareThumbnails();
+    this.prepareThumbnails();
   }
-  private async prepareThumbnails() {
-    if (this.preparing) return;
-    this.preparing = true;
-    try {
-      while (this.active) {
-        const video = this.videos.find(
-          (item) => (!item.thumbnailUrl || !item.duration) && !this.attempted.has(item.id),
-        );
-        if (!video) break;
-        this.attempted.add(video.id);
-        const reply = await platform.invoke<VideoSummary>("video:thumbnail", { id: video.id });
-        if (this.active && reply.ok && reply.data) {
-          const data = reply.data;
-          this.videos = this.videos.map((item) => (item.id === data.id ? data : item));
-        }
-      }
-    } finally {
-      this.preparing = false;
+  private prepareThumbnails() {
+    for (const video of this.videos) {
+      if (this.attempted.has(video.id)) continue;
+      if (video.thumbnailUrl && video.duration) continue;
+      this.attempted.add(video.id);
+      this.thumbnails.request(video.id);
     }
   }
   async run(action: () => Promise<{ ok: boolean; error: string }>) {
@@ -60,7 +56,6 @@ export class LibraryModel {
         this.error = reply.error;
         return false;
       }
-      await this.load();
       return true;
     } catch (cause) {
       this.error = cause instanceof Error ? cause.message : String(cause);

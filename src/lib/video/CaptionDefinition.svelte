@@ -48,7 +48,9 @@
   </header>
   <div class="definition-body">
     {#if model.loading}<p role="status">Looking up…</p>{/if}
-    {#each model.definitions.slice(0, 3) as definition}<p>{definition.text}</p>{/each}
+    {#each model.definitions.slice(0, 3) as definition (definition.sourceUrl + definition.text)}<p>
+        {definition.text}
+      </p>{/each}
     {#if !model.loading && !model.definitions.length}<p>
         {model.error || "No dictionary meanings found. You can still save this word."}
       </p>{/if}

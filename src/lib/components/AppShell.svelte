@@ -5,7 +5,7 @@
   import type { Discovery } from "$lib/home/discovery.svelte";
   import AppSidebar from "./AppSidebar.svelte";
   import SettingsDialog from "$lib/settings/SettingsDialog.svelte";
-  import { setOpenSettings, type SettingsCategory } from "$lib/settings/dialog-context";
+  import type { SettingsCategory } from "$lib/settings/dialog-context";
   import * as Sidebar from "$lib/components/ui/sidebar";
   import { clampPageScale } from "$lib/appearance";
   import { pdfViewActive } from "$lib/reader/pdf-view";
@@ -39,7 +39,6 @@
     settingsCategory = category;
     settingsOpen = true;
   }
-  setOpenSettings(openSettings);
   const titles: Record<string, string> = {
     home: "Home",
     explore: "Explore",
@@ -84,7 +83,7 @@
   <main data-testid="page-content" class="min-w-0 flex-1 overflow-auto">
     <header
       class:hidden={page === "watch"}
-      class="sticky top-0 z-10 select-none border-b border-border bg-sidebar"
+      class="sticky top-0 z-10 border-b border-border bg-sidebar select-none"
     >
       <div
         class="mx-auto flex h-14 items-center gap-2 px-4 sm:px-8"

@@ -8,9 +8,13 @@ for prerequisites and the full check suite.
 npm ci
 npm run dev          # debug addon + Vite + Electron
 npm run typecheck
+npm run lint:css     # global CSS and Svelte <style> blocks
 npm run test:unit
 npm run test:electron
 npm run test:e2e     # requires Playwright Chromium
+npm run knip         # unused files, exports and dependencies
+npm audit           # npm advisory audit
+npm run audit:rust   # RustSec audit for crates/Cargo.lock
 npm run build       # renderer only
 npm run package     # release addon + renderer + platform package
 ```
@@ -21,9 +25,11 @@ npm run package     # release addon + renderer + platform package
 electron/
   main/
     index.cjs       # application lifecycle, schemes, window creation
+    app-protocol.cjs # packaged renderer protocol and CSP
     runtime.cjs     # library location, native addon, bundled tool paths
     ipc.cjs         # native dialogs and command handlers
-    captions.cjs    # YouTube caption listing/fetching via youtube-transcript-plus
+    captions.cjs    # production caption service instance
+    captions-core.cjs # caption parsing, validation and library factory
     media.cjs       # local media/PDF protocols and exposed video records
     security.cjs    # CSP and IPC sender validation
     dictionary-view.cjs # isolated KRDict mobile website
@@ -107,8 +113,10 @@ These screens are in `src/dev`; they are not library features.
 
 Windows use context isolation, sandboxing and disabled Node integration. Preload
 exposes only allowlisted IPC channels. Main validates the sending top-level
-frame and denies navigation/new windows. CSP restricts scripts and connections
-to app/YouTube origins while allowing HTTPS frames for user-defined dictionary
-templates. Embedded pages keep their own response security policies; they have
-no Node or preload access. See [ARCHITECTURE.md](ARCHITECTURE.md)
-for data flow and ownership.
+frame and denies navigation/new windows. The packaged renderer is served from
+the privileged `sori-app://` protocol, whose response carries the CSP; scripts
+and connections stay restricted to app/YouTube origins while HTTPS frames remain
+available for user-defined dictionary templates. Managed PDF and thumbnail
+schemes grant CORS only to the app origin. Embedded pages keep their own response
+security policies; they have no Node or preload access. See
+[ARCHITECTURE.md](ARCHITECTURE.md) for data flow and ownership.

@@ -4,6 +4,7 @@ export type Command =
   | "core:invoke"
   | "captions:tracks"
   | "captions:fetch"
+  | "youtube:embedSettings"
   | "dev:emit"
   | "dialog:openDocument"
   | "dialog:openVideo"
@@ -42,10 +43,8 @@ export type Command =
   | "dictionary:removeKey"
   | "shell:openExternal"
   | "youtube:metadata"
-  | "youtube:duration"
   | "youtube:search"
   | "youtube:searchChannels"
-  | "youtube:resolve"
   | "youtube:feed"
   | "youtube:addSubscription"
   | "youtube:removeSubscription"
@@ -56,10 +55,7 @@ export type Command =
   | "youtube:captionTracks"
   | "youtube:fetchTranscript"
   | "youtube:transcript"
-  | "youtube:cacheTranscript"
-  | "youtube:settings"
-  | "youtube:saveKey"
-  | "youtube:removeKey";
+  | "youtube:cacheTranscript";
 
 export interface DesktopBridge {
   invoke<T>(channel: Command, ...args: unknown[]): Promise<T>;

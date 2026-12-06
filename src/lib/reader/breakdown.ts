@@ -1,9 +1,10 @@
 import type { KoreanToken } from "../nlp/tokenization";
 
-export function dictionaryForm(token: KoreanToken) {
+function dictionaryForm(token: KoreanToken) {
   const tag = token.tag.split("-")[0];
   if (/^[JE]/.test(tag) || ["XSN", "XSV", "XSA"].includes(tag)) return `-${token.form}`;
-  return ["VV", "VA", "VX", "VCP", "VCN"].includes(tag) ? `${token.form}다` : token.form;
+  if (!["VV", "VA", "VX", "VCP", "VCN"].includes(tag)) return token.form;
+  return token.form.endsWith("다") ? token.form : `${token.form}다`;
 }
 
 export function wholeWordTerms(word: string, tokens: KoreanToken[]) {
@@ -13,7 +14,8 @@ export function wholeWordTerms(word: string, tokens: KoreanToken[]) {
   const lexical = boundary < 0 ? tokens : tokens.slice(0, boundary);
   let lemma = lexical.map((token) => token.form).join("");
   const lastTag = lexical.at(-1)?.tag.split("-")[0] ?? "";
-  if (["VV", "VA", "VX", "VCP", "VCN", "XSV", "XSA"].includes(lastTag)) lemma += "다";
+  if (["VV", "VA", "VX", "VCP", "VCN", "XSV", "XSA"].includes(lastTag) && !lemma.endsWith("다"))
+    lemma += "다";
   const derivation = lexical.findIndex(
     (token) => ["XSV", "XSA"].includes(token.tag.split("-")[0]) && token.form === "되",
   );

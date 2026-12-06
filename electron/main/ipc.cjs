@@ -15,6 +15,15 @@ const {
 } = require("./media.cjs");
 const run = promisify(execFile);
 
+function ffprobeError(error) {
+  return new Error(
+    error?.code === "ENOENT"
+      ? "Install FFprobe to inspect embedded tracks."
+      : "FFprobe could not read this file’s track information.",
+    { cause: error },
+  );
+}
+
 module.exports = function registerIpc(handle, native) {
   require("./dictionary-view.cjs")(handle);
   const captions = require("./captions.cjs");
@@ -23,6 +32,23 @@ module.exports = function registerIpc(handle, native) {
   handle("captions:fetch", (_event, payload) =>
     captions.fetch(payload?.id, payload?.language, payload?.generated),
   );
+  // YouTube's settings sheet is inside a cross-origin iframe. Main can inspect
+  // that frame directly; the renderer cannot.
+  handle("youtube:embedSettings", async (event) => {
+    const frames = event.sender.mainFrame?.framesInSubtree ?? [];
+    const frame = frames.find((candidate) =>
+      candidate.url.startsWith("https://www.youtube.com/embed/"),
+    );
+    if (!frame || frame.isDestroyed()) return false;
+    try {
+      const open = await frame.executeJavaScript(
+        "Boolean(document.querySelector('.ytSpecBottomSheetLayoutHost.ytSpecBottomSheetLayoutContainer.ytSpecBottomSheetLayoutModern'))",
+      );
+      return open === true;
+    } catch {
+      return false;
+    }
+  });
   handle("dialog:openDocument", async (event) => {
     const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
       title: "Import a text or PDF file",
@@ -126,34 +152,33 @@ module.exports = function registerIpc(handle, native) {
           })),
       };
     } catch (error) {
-      return {
-        error:
-          error.code === "ENOENT"
-            ? "Install FFprobe to inspect embedded tracks."
-            : "FFprobe could not read this file’s track information.",
-      };
+      throw ffprobeError(error);
     }
   });
   handle("video:track", async (_event, id, index) => {
     const selected = currentMedia(id);
-    const probe = await run(
-      toolPath("ffprobe"),
-      [
-        "-v",
-        "error",
-        "-protocol_whitelist",
-        "file",
-        "-show_entries",
-        "stream=index,codec_type,codec_name",
-        "-of",
-        "json",
-        "-i",
-        selected.local,
-      ],
-      { maxBuffer: 1024 * 1024, timeout: 30000, windowsHide: true },
-    )
-      .then(({ stdout }) => JSON.parse(stdout))
-      .catch(() => ({ streams: [] }));
+    let probe;
+    try {
+      const { stdout } = await run(
+        toolPath("ffprobe"),
+        [
+          "-v",
+          "error",
+          "-protocol_whitelist",
+          "file",
+          "-show_entries",
+          "stream=index,codec_type,codec_name",
+          "-of",
+          "json",
+          "-i",
+          selected.local,
+        ],
+        { maxBuffer: 1024 * 1024, timeout: 30000, windowsHide: true },
+      );
+      probe = JSON.parse(stdout);
+    } catch (error) {
+      throw ffprobeError(error);
+    }
     const track = (probe.streams ?? []).find(
       (stream) => stream.index === index && stream.codec_type === "subtitle",
     );
@@ -187,6 +212,7 @@ module.exports = function registerIpc(handle, native) {
         error.code === "ENOENT"
           ? "Install FFmpeg to extract embedded subtitles."
           : "FFmpeg could not extract this text track.",
+        { cause: error },
       );
     }
   });
@@ -228,10 +254,7 @@ module.exports = function registerIpc(handle, native) {
     if (!native) return { ok: false, data: null, error: "Native core is unavailable." };
     try {
       const reply = JSON.parse(await native.invoke(command, JSON.stringify(payload ?? {})));
-      if (
-        reply.ok &&
-        /^(dictionary:(saveKey|removeKey|select)|youtube:(saveKey|removeKey))$/.test(command)
-      ) {
+      if (reply.ok && /^(dictionary:(saveKey|removeKey|select))$/.test(command)) {
         setTimeout(() => {
           try {
             event.sender.send("core:event", { name: "settings-changed" });

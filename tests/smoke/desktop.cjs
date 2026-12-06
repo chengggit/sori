@@ -89,7 +89,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
             if (await js(code)) return true;
             await new Promise((resolve) => setTimeout(resolve, 100));
           }
-          throw new Error("Settings UI did not reach the expected state.");
+          throw new Error(`Settings UI did not reach the expected state: ${code}`);
         };
         const click = (label) =>
           js(`(() => {
@@ -135,70 +135,35 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         await waitFor(
           `document.querySelector('[data-testid=dictionary-settings] [role=combobox]').textContent.includes('KRDict')`,
         );
-        await waitFor(
-          `document.querySelector('[aria-label="KRDict API key"]').value === '0123456789abcdef0123456789abcdef'`,
-        );
+        await waitFor(`document.querySelector('[aria-label="KRDict API key"]').value === ''`);
         const dictionary = await js(`window.sori.invoke('core:invoke', 'dictionary:settings', {})`);
-        await fill("KRDict API key", "");
-        await js(`document.activeElement.blur()`);
+        await js(`document.querySelector('[data-testid=remove-krdict-key]').click()`);
         await waitFor(
           `document.querySelector('[data-testid=dictionary-settings] [role=combobox]').textContent.includes('Wiktionary')`,
         );
-        await click("Connections");
-        await waitFor(`!document.querySelector('[aria-label="YouTube API key"]').disabled`);
-        await fill("YouTube API key", "AIzaSettingsSmoke123456");
-        await js(`document.activeElement.blur()`);
-        await waitFor(
-          `[...document.querySelectorAll('[data-testid=youtube-settings] p')].some(node => node.textContent === 'YouTube API key saved.')`,
-        );
-        await waitFor(
-          `document.querySelector('[aria-label="YouTube API key"]').value === 'AIzaSettingsSmoke123456'`,
-        );
-        const youtube = await js(`window.sori.invoke('core:invoke', 'youtube:settings', {})`);
-        await fill("YouTube API key", "");
-        await js(`document.activeElement.blur()`);
-        await waitFor(
-          `[...document.querySelectorAll('[data-testid=youtube-settings] p')].some(node => node.textContent === 'Saved YouTube key removed.')`,
-        );
-        const cleared = await js(`window.sori.invoke('core:invoke', 'youtube:settings', {})`);
         const state = await js(
-          `({ dark: document.documentElement.classList.contains('dark'), sections: ['appearance-settings', 'dictionary-settings', 'youtube-settings', 'embed-settings'].filter(id => document.querySelector('[data-testid=' + id + ']')).length })`,
+          `({ dark: document.documentElement.classList.contains('dark'), sections: ['appearance-settings', 'dictionary-settings', 'embed-settings'].filter(id => document.querySelector('[data-testid=' + id + ']')).length, connections: [...document.querySelectorAll('[aria-label="Settings categories"] button')].some(node => node.textContent.includes('Connections')) })`,
         );
         clearTimeout(watchdog);
         finishSmoke(
           stayed &&
             state.dark &&
-            state.sections === 4 &&
+            state.sections === 3 &&
+            !state.connections &&
             dictionary.data.provider === "krdict" &&
             dictionary.data.hasKey &&
-            youtube.data.saved &&
-            !cleared.data.saved
+            !("key" in dictionary.data)
             ? 0
             : 1,
           `Settings: ${JSON.stringify({
             stayed,
             ...state,
             dictionary: { provider: dictionary.data.provider, hasKey: dictionary.data.hasKey },
-            youtube: { saved: youtube.data.saved },
-            cleared: { saved: cleared.data.saved },
           })}`,
         );
         return;
       }
       if (smokeHash === "youtube") {
-        const settings = await window.webContents.executeJavaScript(`(async () => {
-        const before = await window.sori.invoke('core:invoke', 'youtube:settings', {});
-        const saved = await window.sori.invoke('core:invoke', 'youtube:saveKey', { key: 'AIzaTestKey123456' });
-        const after = await window.sori.invoke('core:invoke', 'youtube:settings', {});
-        await window.sori.invoke('core:invoke', 'youtube:removeKey', {});
-        const cleared = await window.sori.invoke('core:invoke', 'youtube:settings', {});
-        return {
-          before: before.data.saved,
-          saved: saved.ok,
-          after: after.data.saved,
-          cleared: cleared.data.saved,
-        };
-      })()`);
         await window.webContents.executeJavaScript(`location.hash = '#/explore'`);
         for (let attempt = 0; attempt < 20; attempt++) {
           const ready = await window.webContents.executeJavaScript(
@@ -232,16 +197,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
           'document.querySelector("iframe[data-testid=youtube-player]")?.src ?? ""',
         );
         clearTimeout(watchdog);
-        finishSmoke(
-          !settings.before &&
-            settings.saved &&
-            settings.after &&
-            !settings.cleared &&
-            src.includes("dQw4w9WgXcQ")
-            ? 0
-            : 1,
-          `YouTube: ${JSON.stringify({ settings, src })}`,
-        );
+        finishSmoke(src.includes("dQw4w9WgXcQ") ? 0 : 1, `YouTube: ${JSON.stringify({ src })}`);
         return;
       }
       if (smokeHash === "dictionary") {
@@ -252,7 +208,13 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         });
         const current = await window.sori.invoke('core:invoke', 'dictionary:settings', {});
         await window.sori.invoke('core:invoke', 'dictionary:removeKey', {});
-        return { badOk: bad.ok, goodOk: good.ok, provider: current.data.provider, hasKey: current.data.hasKey };
+        return {
+          badOk: bad.ok,
+          goodOk: good.ok,
+          provider: current.data.provider,
+          hasKey: current.data.hasKey,
+          keyAbsent: !("key" in current.data),
+        };
       })()`);
         await window.webContents.executeJavaScript(`(async () => {
         await window.sori.invoke('core:invoke', 'document:add', { title: '사전 스모크', content: '학교에 갔어요.' });
@@ -285,6 +247,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
             settings.goodOk &&
             settings.provider === "wiktionary" &&
             settings.hasKey &&
+            settings.keyAbsent &&
             panel &&
             tabs >= 3
             ? 0
@@ -645,7 +608,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         return panel.textContent.includes('단어 스모크') && panel.textContent.includes('안녕하세요');
       })()`);
         await window.webContents.executeJavaScript(
-          'document.querySelector("[aria-label=\"Close word details\"]").click()',
+          'document.querySelector("[aria-label="Close word details"]").click()',
         );
         await window.webContents.executeJavaScript(`(() => {
         document.querySelector('[aria-label="More actions for 안녕"]').click();
@@ -671,14 +634,14 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         return state.data.vocabulary[0];
       })()`);
         await window.webContents.executeJavaScript(
-          'document.querySelector("[aria-label=\"Open details for 안녕\"]").click()',
+          'document.querySelector("[aria-label="Open details for 안녕"]").click()',
         );
         await new Promise((resolve) => setTimeout(resolve, 300));
         const detailsUpdated = await window.webContents.executeJavaScript(
           'document.querySelector("[data-testid=vocabulary-details]").textContent.includes("hello")',
         );
         await window.webContents.executeJavaScript(
-          'document.querySelector("[aria-label=\"Close word details\"]").click()',
+          'document.querySelector("[aria-label="Close word details"]").click()',
         );
         await window.webContents.executeJavaScript(`(() => {
         document.querySelector('[aria-label="More actions for 안녕"]').click();

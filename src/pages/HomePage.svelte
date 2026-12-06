@@ -3,18 +3,28 @@
   import { onMount, untrack } from "svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
-  import { ArrowRight, Film, Link, RefreshCw, Search, Settings, Users } from "@lucide/svelte";
+  import {
+    ArrowDownWideNarrow,
+    ArrowRight,
+    Film,
+    Link,
+    RefreshCw,
+    Search,
+    Shuffle,
+    Users,
+  } from "@lucide/svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
-  import OpenSettingsButton from "$lib/settings/OpenSettingsButton.svelte";
   import { Button } from "$lib/components/ui/button";
   import DiscoveryResults from "$lib/home/DiscoveryResults.svelte";
   import SubscriptionsDialog from "$lib/youtube/SubscriptionsDialog.svelte";
   import { Subscriptions } from "$lib/youtube/subscriptions.svelte";
   import VideoLinkDialog from "$lib/youtube/VideoLinkDialog.svelte";
   import { loadLibraryState } from "$lib/library/commands";
+  import { loadVideoThumbnail } from "$lib/library/thumbnails";
   import type { Discovery } from "$lib/home/discovery.svelte";
   import { formatTime, recentVideo, watchLink, type ResumeEntry } from "$lib/home/resume";
-  import { platform } from "../platform";
+  import { displayTitle } from "$lib/text";
+  import { youtubeThumbnail } from "$lib/youtube/artwork";
 
   let { discovery }: { discovery: Discovery } = $props();
   const subscriptions = new Subscriptions(untrack(() => discovery));
@@ -27,9 +37,11 @@
   const progress = $derived(
     recent?.duration ? Math.min(100, Math.max(0, (recent.seconds / recent.duration) * 100)) : 0,
   );
+  const feedOrderLabel = $derived(discovery.feedOrder === "shuffle" ? "Shuffle" : "Newest");
+  const nextFeedOrderLabel = $derived(discovery.feedOrder === "shuffle" ? "Newest" : "Shuffle");
   const thumbnail = $derived(
     recent?.youtubeId
-      ? recent.thumbnailUrl
+      ? youtubeThumbnail(recent.youtubeId, "mqdefault")
       : recent?.thumbnailUrl && recent.id
         ? `sori-thumbnail://video/${recent.id}.jpg`
         : "",
@@ -41,14 +53,12 @@
       const reply = await loadLibraryState();
       if (!active) return;
       libraryError = reply.error || reply.data?.error || "";
-      recent = recentVideo(
-        (reply.data?.videos ?? []) as ResumeEntry[],
-        (reply.data?.youtubeHistory ?? []) as ResumeEntry[],
-      );
+      recent = recentVideo(reply.data?.videos ?? [], reply.data?.youtubeHistory ?? []);
       thumbnailFailed = false;
       if (recent?.id) {
-        const result = await platform.invoke<ResumeEntry>("video:thumbnail", { id: recent.id });
-        if (active && result.ok && result.data?.id === recent?.id) recent = result.data;
+        const id = recent.id;
+        const metadata = await loadVideoThumbnail(id);
+        if (active && metadata && recent?.id === id) recent = metadata;
       }
     }
     void refresh();
@@ -85,7 +95,7 @@
         <div class="min-w-0">
           <div class="resume-title-row">
             <h3 id="resume-title" class="min-w-0 truncate font-medium">
-              <MediaTitle text={recent.displayTitle || recent.title} />
+              <MediaTitle text={recent.youtubeId ? recent.title : displayTitle(recent.title)} />
             </h3>
             <span class="resume-cue" aria-hidden="true">
               {recent.seconds > 0 ? "Resume" : "Watch again"}<ArrowRight size={14} />
@@ -110,7 +120,7 @@
           </span>
           {#if recent.duration > 0}
             <span
-              class="shrink-0 whitespace-nowrap text-xs text-muted-foreground"
+              class="shrink-0 text-xs whitespace-nowrap text-muted-foreground"
               data-testid="resume-remaining"
             >
               {formatTime(Math.max(0, recent.duration - recent.seconds))} left
@@ -129,9 +139,27 @@
   <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
     <div>
       <p class="mb-1 text-xs font-medium tracking-widest text-muted-foreground">DISCOVER</p>
-      <h2 id="discover-heading" class="text-2xl font-semibold">
-        {discovery.query ? `Results for “${discovery.query}”` : "Videos on YouTube"}
-      </h2>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id="discover-heading" class="text-2xl font-semibold">
+          {discovery.query ? `Results for “${discovery.query}”` : "Videos on YouTube"}
+        </h2>
+        {#if !discovery.query}<Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            data-testid="feed-order"
+            class="h-7 px-1.5 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+            aria-label={`Feed order: ${feedOrderLabel}. Switch to ${nextFeedOrderLabel}.`}
+            title={`Switch to ${nextFeedOrderLabel.toLowerCase()} order`}
+            onclick={() =>
+              discovery.setFeedOrder(discovery.feedOrder === "shuffle" ? "newest" : "shuffle")}
+          >
+            {#if discovery.feedOrder === "shuffle"}<Shuffle size={14} />{:else}<ArrowDownWideNarrow
+                size={14}
+              />{/if}
+            {feedOrderLabel}
+          </Button>{/if}
+      </div>
     </div>
     <div class="flex gap-2">
       <Button
@@ -153,22 +181,33 @@
       </Button>
     </div>
   </div>
-  {#if discovery.error && !discovery.videos.length}<p
-      role="alert"
-      class="mb-4 text-sm text-destructive"
+  {#if discovery.partialError && discovery.videos.length}<div
+      class="mb-4 flex flex-wrap items-center gap-3"
+      data-testid="feed-partial-notice"
     >
-      {discovery.error}
-    </p>{/if}
-  {#if discovery.notice && !discovery.loading && !discovery.error}
-    {#if !discovery.hasKey}
-      <EmptyState
-        title="Discover videos"
-        description="Add a YouTube API key in Settings to discover videos. You can still paste a video link above."
+      <p role="status" class="text-sm text-muted-foreground">{discovery.partialError}</p>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={discovery.loading || discovery.loadingMore}
+        onclick={() => discovery.refresh()}
       >
-        {#snippet icon()}<Settings size={32} aria-hidden="true" />{/snippet}
-        <OpenSettingsButton />
-      </EmptyState>
-    {:else if !discovery.query && !discovery.channels.length}
+        Retry
+      </Button>
+    </div>{/if}
+  {#if discovery.error && !discovery.videos.length}<div class="mb-4 flex flex-wrap items-center gap-3">
+      <p role="alert" class="text-sm text-destructive">{discovery.error}</p>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={discovery.loading || discovery.loadingMore}
+        onclick={() => discovery.refresh()}
+      >
+        Retry
+      </Button>
+    </div>{/if}
+  {#if discovery.notice && !discovery.loading && !discovery.error}
+    {#if !discovery.query && !discovery.channels.length}
       <EmptyState
         title="No subscriptions yet"
         description="Subscribe to YouTube channels to see their videos here."

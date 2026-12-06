@@ -2,7 +2,6 @@ export type ResumeEntry = {
   id?: number;
   youtubeId?: string;
   title: string;
-  displayTitle?: string;
   channel?: string;
   seconds: number;
   duration: number;

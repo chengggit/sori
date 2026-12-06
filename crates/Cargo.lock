@@ -1569,10 +1569,9 @@ dependencies = [
 
 [[package]]
 name = "sori-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kiwi-rs",
- "regex",
  "reqwest",
  "roxmltree",
  "rusqlite",
@@ -1584,7 +1583,7 @@ dependencies = [
 
 [[package]]
 name = "sori-node"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "napi",
  "napi-build",

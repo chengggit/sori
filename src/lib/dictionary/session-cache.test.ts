@@ -19,11 +19,11 @@ describe("reading-session dictionary cache", () => {
   });
   it("keeps errors retryable and separates providers and POS", async () => {
     const cache = new DictionarySessionCache();
-    const fail = vi.fn(async () => ({ ...ok, ok: false, error: "offline" }));
+    const fail = vi.fn(() => Promise.resolve({ ...ok, ok: false, error: "offline" }));
     await cache.load("말", "krdict", "NNG", fail);
     await cache.load("말", "krdict", "NNG", fail);
     expect(fail).toHaveBeenCalledTimes(2);
-    const fetch = vi.fn(async () => ok);
+    const fetch = vi.fn(() => Promise.resolve(ok));
     await cache.load("말", "krdict", "NNG", fetch);
     await cache.load("말", "wiktionary", "NNG", fetch);
     await cache.load("말", "wiktionary", "VX", fetch);
@@ -41,13 +41,13 @@ describe("reading-session dictionary cache", () => {
     cache.clear();
     resolve(ok);
     await old;
-    const fetch = vi.fn(async () => ok);
+    const fetch = vi.fn(() => Promise.resolve(ok));
     await cache.load("학교", "wiktionary", undefined, fetch);
     expect(fetch).toHaveBeenCalledOnce();
   });
   it("evicts the least recently used entries", async () => {
     const cache = new DictionarySessionCache(2);
-    const fetch = vi.fn(async () => ok);
+    const fetch = vi.fn(() => Promise.resolve(ok));
     for (const term of ["가", "나", "가", "다", "나"])
       await cache.load(term, "wiktionary", undefined, fetch);
     expect(fetch).toHaveBeenCalledTimes(4);

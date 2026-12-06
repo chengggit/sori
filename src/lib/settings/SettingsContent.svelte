@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { Settings, BookOpen, Link } from "@lucide/svelte";
+  import { Settings, BookOpen } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { Select } from "$lib/components/ui/select";
@@ -18,6 +18,9 @@
     initialCategory?: SettingsCategory;
   } = $props();
   const model = new SettingsModel();
+  // Optimistic local choice while an async provider change settles; a pure
+  // derived value cannot be written before the model confirms the choice.
+  // eslint-disable-next-line svelte/prefer-writable-derived
   let providerChoice = $state(model.provider);
   const showKrdictFields = $derived(providerChoice === "krdict");
   $effect(() => {
@@ -38,21 +41,15 @@
     if (model.dictionary.busy || !model.dictionary.ready) return;
     void model.commitKrdict(providerChoice === "krdict");
   }
-  function commitYoutubeKey() {
-    if (model.youtube.busy || !model.youtube.ready) return;
-    void model.commitYoutube();
-  }
   let category = $state<string>(untrack(() => initialCategory));
   const categories = [
     { id: "general", label: "General", icon: Settings },
     { id: "dictionaries", label: "Dictionaries", icon: BookOpen },
-    { id: "connections", label: "Connections", icon: Link },
   ];
-  $effect(() => onBusy(model.dictionary.busy || model.youtube.busy));
+  $effect(() => onBusy(model.dictionary.busy));
   onMount(() => {
     const unsubscribe = loadEmbedSettings();
     void model.loadDictionary();
-    void model.loadYoutube();
     return () => {
       model.dispose();
       unsubscribe();
@@ -108,10 +105,12 @@
             aria-label="KRDict API key"
             autocomplete="off"
             spellcheck={false}
-            placeholder="Paste your 32-character KRDict key"
+            placeholder={model.hasKrdictKey
+              ? "Enter a new 32-character key to replace it"
+              : "Paste your 32-character KRDict key"}
             bind:value={model.krdictKey}
             disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
-            onkeydown={(event) => {
+            onkeydown={(event: KeyboardEvent) => {
               if (event.key === "Enter") {
                 event.preventDefault();
                 commitKrdictKey();
@@ -119,6 +118,21 @@
             }}
             onblur={commitKrdictKey}
           />
+          {#if model.hasKrdictKey}
+            <p class="hint" data-testid="krdict-key-saved">
+              A key is saved. It is never shown again; enter a new key to replace it.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              class="justify-self-start"
+              data-testid="remove-krdict-key"
+              disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
+              onclick={() => void model.removeKrdict()}
+            >
+              Remove key
+            </Button>
+          {/if}
         </div>
       {/if}
       {#if model.dictionary.error}<p role="alert" class="settings-error">
@@ -127,44 +141,6 @@
       {#if model.dictionary.message}<p role="status" class="hint">{model.dictionary.message}</p>{/if}
     </section>
     <EmbeddedSettings />
-  </div>
-  <div class="category" hidden={category !== "connections"}>
-    <section class="settings-form" data-testid="youtube-settings" aria-label="YouTube connection">
-      <h2>YouTube API key</h2>
-      <p class="hint">Add your YouTube Data API key to enable Home and Explore discovery.</p>
-      {#if model.youtube.loading}<p role="status" class="hint">
-          Loading YouTube settings…
-        </p>{:else if !model.youtube.ready}<Button
-          variant="outline"
-          size="sm"
-          onclick={() => void model.loadYoutube()}
-        >
-          Retry YouTube settings
-        </Button>{/if}
-      <div class="field">
-        <Input
-          type="password"
-          aria-label="YouTube API key"
-          autocomplete="off"
-          spellcheck={false}
-          placeholder={model.hasYoutubeKey && !model.hasYoutubeSavedKey
-            ? "Using the environment API key"
-            : "Paste your YouTube Data API key"}
-          bind:value={model.youtubeKey}
-          disabled={model.youtube.loading || model.youtube.busy || !model.youtube.ready}
-          onkeydown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              commitYoutubeKey();
-            }
-          }}
-          onblur={commitYoutubeKey}
-        />
-      </div>
-      {#if model.youtube.error}<p role="alert" class="settings-error">{model.youtube.error}</p>{/if}
-      {#if model.youtube.message}<p role="status" class="hint">{model.youtube.message}</p>{/if}
-      <p class="hint">An API key isn't needed for transcript fetching or opening YouTube links.</p>
-    </section>
   </div>
 </div>
 

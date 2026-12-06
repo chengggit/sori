@@ -1,117 +1,135 @@
 import { expect, test, type Page } from "./fixtures";
 
-async function seed(page: Page, hasKey = true) {
+async function seed(page: Page) {
   await page.setViewportSize({ width: 1908, height: 720 });
-  await page.addInitScript(
-    ({ hasKey }) => {
-      const titles = [
-        "한국의 집들이 문화 · Korean housewarming",
-        "젠틀몬스터 AI 안경?",
-        "한국 일상 인터뷰",
-        "우리 친구 가능?",
-        "최고의 생일 선물은?",
-        "집콕 · 비 오는 날",
-        "함께하는 한국 생활",
-        "한국어로 이야기해요",
-        "한국 여행 이야기",
-      ];
-      const videos = titles.map((title, index) => ({
-        id: `abcdefghij${index}`,
-        title,
-        channel: index % 2 ? "한국 일상" : "Korean Culture Podcast",
-      }));
-      (window as any).homeRequests = [];
-      (window as any).sori = {
-        invoke: async (_channel: string, command: string, payload: any) => {
-          (window as any).homeRequests.push({ command, payload });
-          let data: any = null;
-          if (command === "youtube:settings" && (window as any).homeConfigFails)
-            return { ok: false, data: null, error: "Could not read YouTube settings." };
-          if (command === "library:state")
-            data = {
-              documents: [],
-              videos: [
-                {
-                  id: 3,
-                  title: "Take Charge of My Heart S01E03",
-                  seconds: 348,
-                  duration: 3873,
-                  watchedAt: 100,
-                },
-              ],
-              vocabulary: [],
-              youtubeHistory: [],
-              error: "",
-            };
-          if (command === "library:state" && (window as any).homeHistoryOverride)
-            data = (window as any).homeHistoryOverride;
-          if (command === "youtube:videoDetails")
-            data = Object.fromEntries(
-              (payload.ids ?? []).map((id: string) => [
-                id,
-                {
-                  channelThumbnail: `https://yt3.ggpht.com/${id}`,
-                  viewCount: 9300,
-                  publishedAt: "2026-11-29T00:00:00Z",
-                },
-              ]),
-            );
-          if (command === "youtube:settings") data = { hasKey, saved: hasKey };
-          if (command === "youtube:subscriptions")
-            data = [{ channelId: "channel", title: "Korean culture" }];
-          if (command === "youtube:feed") {
-            if (payload.tokens?.channel && (window as any).homeMoreFails)
+  await page.addInitScript(() => {
+    const titles = [
+      "한국의 집들이 문화 · Korean housewarming",
+      "젠틀몬스터 AI 안경?",
+      "한국 일상 인터뷰",
+      "우리 친구 가능?",
+      "최고의 생일 선물은?",
+      "집콕 · 비 오는 날",
+      "함께하는 한국 생활",
+      "한국어로 이야기해요",
+      "한국 여행 이야기",
+    ];
+    const videos = titles.map((title, index) => ({
+      id: `abcdefghij${index}`,
+      title,
+      channel: index % 2 ? "한국 일상" : "Korean Culture Podcast",
+    }));
+    const feedDates = [
+      "2 days ago",
+      "5일 전",
+      "3 hours ago",
+      "1 week ago",
+      "1 hour ago",
+      "4 days ago",
+      "30 minutes ago",
+      "2 weeks ago",
+      "1 year ago",
+    ];
+    (window as any).homeFeedVideos = videos;
+    (window as any).homeRequests = [];
+    (window as any).sori = {
+      invoke: async (_channel: string, command: string, payload: any) => {
+        (window as any).homeRequests.push({ command, payload });
+        let data: any = null;
+        if (command === "library:state")
+          data = {
+            documents: [],
+            videos: [
+              {
+                id: 3,
+                title: "Take Charge of My Heart S01E03",
+                seconds: 348,
+                duration: 3873,
+                watchedAt: 100,
+              },
+            ],
+            vocabulary: [],
+            youtubeHistory: [],
+            error: "",
+          };
+        if (command === "library:state" && (window as any).homeHistoryOverride)
+          data = (window as any).homeHistoryOverride;
+        if (command === "youtube:videoDetails")
+          data = Object.fromEntries(
+            (payload.ids ?? []).map((id: string) => [
+              id,
+              {
+                channelThumbnail: (window as any).homeDetailsNoAvatar
+                  ? null
+                  : `https://yt3.ggpht.com/${id}`,
+                viewCount: 9300,
+                publishedAt: "2026-11-29T00:00:00Z",
+              },
+            ]),
+          );
+        if (command === "youtube:subscriptions") {
+          if ((window as any).homeSubscriptionsFails)
+            return { ok: false, data: null, error: "Could not read subscriptions." };
+          data = [{ channelId: "channel", title: "Korean culture" }];
+        }
+        if (command === "youtube:feed") {
+          await new Promise((resolve) => setTimeout(resolve, (window as any).homeDelay ?? 0));
+          const updated = (window as any).homeUpdated;
+          const feedVideos = videos.map((video, index) => ({
+            ...video,
+            ...((window as any).homeFeedAvatars
+              ? { channelThumbnail: "https://yt3.ggpht.com/feed-avatar" }
+              : {}),
+            ...((window as any).homeFeedDurations ? { durationSeconds: 2058 } : {}),
+            ...((window as any).homeFeedDates ? { publishedAt: feedDates[index] } : {}),
+            ...((window as any).homeFeedStats
+              ? { viewCount: 9300, publishedAt: "2026-11-29T00:00:00Z" }
+              : {}),
+          }));
+          data = {
+            videos: updated
+              ? feedVideos.map((video) => ({ ...video, title: `Refreshed ${video.title}` }))
+              : feedVideos,
+            failures: (window as any).homeFeedFailures ?? [],
+          };
+        }
+        if (command === "youtube:search") {
+          await new Promise((resolve) => setTimeout(resolve, payload.query === "slow" ? 400 : 10));
+          if (payload.query === "error")
+            return { ok: false, data: null, error: "YouTube is unavailable. Try again." };
+          if (payload.query === "rows") {
+            if (payload.page && (window as any).homeMoreFails)
               return { ok: false, data: null, error: "Could not load more videos." };
-            await new Promise((resolve) => setTimeout(resolve, (window as any).homeDelay ?? 0));
-            const updated = (window as any).homeUpdated;
+            const uploads = Array.from({ length: 17 }, (_, index) => ({
+              id: `rowvideo${index}`,
+              title: `Upload ${index}`,
+              channel: "Korean Culture Podcast",
+            }));
+            const page = Number(payload.page || "0");
+            const bounds = [
+              [0, 8],
+              [8, 14],
+              [14, 16],
+              [16, 17],
+            ][page];
             data = {
-              videos: updated
-                ? videos.map((video) => ({ ...video, title: `Refreshed ${video.title}` }))
-                : videos,
-              nextPageTokens: payload.tokens?.channel ? {} : { channel: "next" },
+              videos: uploads.slice(...bounds),
+              nextPage: page < 3 ? String(page + 1) : "",
             };
-            if (payload.tokens?.channel && (window as any).homeOlderPage)
-              data.videos = [
-                videos[0],
-                { id: "olderupload", title: "Older Korean upload", channel: "Korean Culture Podcast" },
-              ];
-            if ((window as any).homeRowPages) {
-              const uploads = Array.from({ length: 17 }, (_, index) => ({
-                id: `rowvideo${index}`,
-                title: `Upload ${index}`,
-                channel: "Korean Culture Podcast",
-              }));
-              const page = Number(payload.tokens?.channel ?? 0);
-              const bounds = [
-                [0, 8],
-                [8, 14],
-                [14, 16],
-                [16, 17],
-              ][page];
-              data = {
-                videos: uploads.slice(...bounds),
-                nextPageTokens: page < 3 ? { channel: String(page + 1) } : {},
-              };
-            }
-          }
-          if (command === "youtube:search") {
-            await new Promise((resolve) => setTimeout(resolve, payload.query === "slow" ? 400 : 10));
-            if (payload.query === "error")
-              return { ok: false, data: null, error: "YouTube is unavailable. Try again." };
+          } else {
             data = {
               videos: payload.query === "ranked" ? videos : [{ ...videos[0], title: payload.query }],
-              nextPageToken: "",
+              nextPage: "",
             };
           }
-          if (command === "youtube:metadata") data = { title: "Pasted video", channel: "Channel" };
-          if (command === "video:thumbnail") return { ok: false, data: null, error: "No thumbnail" };
-          return { ok: true, data, error: "" };
-        },
-        onEvent: () => () => {},
-      };
-    },
-    { hasKey },
-  );
+        }
+        if (command === "youtube:metadata") data = { title: "Pasted video", channel: "Channel" };
+        if (command === "video:thumbnail") return { ok: false, data: null, error: "No thumbnail" };
+        return { ok: true, data, error: "" };
+      },
+      onEvent: () => () => {},
+    };
+  });
   await page.route("https://yt3.ggpht.com/**", (route) =>
     route.fulfill({
       contentType: "image/svg+xml",
@@ -127,24 +145,21 @@ async function seed(page: Page, hasKey = true) {
 }
 
 async function nextPage(page: Page) {
-  const count = await page.evaluate(
-    () => (window as any).homeRequests.filter((r: any) => r.command === "youtube:feed").length,
-  );
+  const pages = () =>
+    page.evaluate(
+      () =>
+        (window as any).homeRequests.filter(
+          (r: any) => r.command === "youtube:search" && r.payload.page,
+        ).length,
+    );
+  const count = await pages();
   await page.getByTestId("discovery-pagination").scrollIntoViewIfNeeded();
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => (window as any).homeRequests.filter((r: any) => r.command === "youtube:feed").length,
-      ),
-    )
-    .toBeGreaterThan(count);
+  await expect.poll(pages).toBeGreaterThan(count);
   await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
   await page.getByTestId("page-content").evaluate((node) => (node.scrollTop = 0));
 }
 
-test("home shows stored progress, subscription videos, and deduplicated pagination", async ({
-  page,
-}) => {
+test("home shows stored progress and subscription videos", async ({ page }) => {
   await seed(page);
   await page.goto("/#/home");
   await expect(page.getByTestId("resume-card")).toContainText("5:48 / 1:04:33");
@@ -201,8 +216,35 @@ test("home shows stored progress, subscription videos, and deduplicated paginati
         .evaluate((img: HTMLImageElement) => img.naturalWidth),
     )
     .toBeGreaterThan(0);
-  await nextPage(page);
-  await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
+});
+
+test("partial feed failures keep successful videos and show a retry notice", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).homeFeedFailures = [
+      {
+        channelId: "missing",
+        channelTitle: "Quiet channel",
+        message: "YouTube is limiting requests.",
+      },
+    ];
+  });
+  await seed(page);
+  await page.goto("/#/home");
+  await expect(page.locator(".video-card")).toHaveCount(9);
+  const notice = page.getByTestId("feed-partial-notice");
+  await expect(notice).toContainText("Quiet channel could not be refreshed.");
+  await expect(notice).toContainText("YouTube is limiting requests.");
+  const feedCount = () =>
+    page.evaluate(
+      () => (window as any).homeRequests.filter((r: any) => r.command === "youtube:feed").length,
+    );
+  const before = await feedCount();
+  await page.evaluate(() => {
+    (window as any).homeFeedFailures = [];
+  });
+  await notice.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect.poll(feedCount).toBe(before + 1);
+  await expect(page.getByTestId("feed-partial-notice")).toHaveCount(0);
   await expect(page.locator(".video-card")).toHaveCount(9);
 });
 
@@ -210,7 +252,6 @@ test("Home retains its feed across page switches and refreshes only on request",
   await seed(page);
   await page.goto("/#/home");
   await expect(page.locator(".video-card")).toHaveCount(9);
-  await nextPage(page);
   const titles = await page.locator(".video-card h3").allTextContents();
   const feedCount = () =>
     page.evaluate(
@@ -226,6 +267,37 @@ test("Home retains its feed across page switches and refreshes only on request",
   await expect(page.getByTestId("video-loading")).toHaveCount(0);
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect.poll(feedCount).toBe(count + 1);
+});
+
+test("feed order toggles between shuffle and newest and persists", async ({ page }) => {
+  await seed(page);
+  await page.addInitScript(() => {
+    (window as any).homeFeedDates = true;
+  });
+  await page.goto("/#/home");
+  await expect(page.locator(".video-card")).toHaveCount(9);
+  const toggle = page.getByTestId("feed-order");
+  const hrefs = () =>
+    page.locator(".video-card").evaluateAll((cards) => cards.map((card) => card.getAttribute("href")));
+  const newestOrder = [6, 4, 2, 0, 5, 1, 3, 7, 8].map((index) => `#/watch?v=abcdefghij${index}`);
+  await expect(toggle).toHaveText("Shuffle");
+  await expect(toggle).toHaveAccessibleName("Feed order: Shuffle. Switch to Newest.");
+  expect(await toggle.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+    "rgba(0, 0, 0, 0)",
+  );
+  expect((await hrefs())[0]).toBe("#/watch?v=abcdefghij6");
+  await toggle.click();
+  await expect(toggle).toHaveText("Newest");
+  await expect(toggle).toHaveAccessibleName("Feed order: Newest. Switch to Shuffle.");
+  expect(await hrefs()).toEqual(newestOrder);
+  await page.reload();
+  await expect(page.locator(".video-card")).toHaveCount(9);
+  const reloaded = page.getByTestId("feed-order");
+  await expect(reloaded).toHaveText("Newest");
+  expect(await hrefs()).toEqual(newestOrder);
+  await reloaded.click();
+  await expect(page.getByTestId("feed-order")).toHaveText("Shuffle");
+  expect((await hrefs())[0]).toBe("#/watch?v=abcdefghij6");
 });
 
 test("search discards obsolete responses and exposes recoverable errors", async ({ page }) => {
@@ -247,19 +319,11 @@ test("search discards obsolete responses and exposes recoverable errors", async 
   await expect(page.locator(".video-card h3")).toHaveText(["recovered"]);
 });
 
-test("without an API key, local resume and valid pasted links remain available", async ({ page }) => {
-  await seed(page, false);
+test("local resume and valid pasted links remain available without a key gate", async ({ page }) => {
+  await seed(page);
   await page.goto("/#/home");
-  await expect(page.getByRole("status")).toContainText("Add a YouTube API key");
-  await page.getByRole("button", { name: "Open Settings", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connections", exact: true })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  await expect(page.getByLabel("YouTube API key", { exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/#\/home$/);
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByText(/API key/i)).toHaveCount(0);
+  await expect(page.locator(".video-card")).toHaveCount(9);
   await expect(page.getByRole("link", { name: "Resume", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Paste YouTube link" }).click();
   await page.getByRole("textbox", { name: "YouTube link", exact: true }).fill("invalid");
@@ -271,6 +335,44 @@ test("without an API key, local resume and valid pasted links remain available",
   await page.getByRole("button", { name: "Open video", exact: true }).click();
   await expect(page).toHaveURL(/#\/watch\?v=abcdefghij0$/);
   await expect(page.getByTestId("youtube-player")).toBeVisible();
+});
+
+test("feed avatar survives a details reply without artwork", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).homeFeedAvatars = true;
+    (window as any).homeDetailsNoAvatar = true;
+  });
+  await seed(page);
+  await page.goto("/#/home");
+  const avatar = page.locator('[data-testid="media-channel"] img').first();
+  await expect(avatar).toBeVisible();
+  await expect(avatar).toHaveAttribute("src", "https://yt3.ggpht.com/feed-avatar");
+});
+
+test("complete discovery metadata skips per-video watch page requests", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).homeFeedAvatars = true;
+    (window as any).homeFeedStats = true;
+  });
+  await seed(page);
+  await page.goto("/#/home");
+  await expect(page.locator(".video-card")).toHaveCount(9);
+  await page.waitForTimeout(300);
+  const calls = await page.evaluate(
+    () =>
+      (window as any).homeRequests.filter((request: any) => request.command === "youtube:videoDetails")
+        .length,
+  );
+  expect(calls).toBe(0);
+});
+
+test("feed duration badge renders from the playlist payload", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).homeFeedDurations = true;
+  });
+  await seed(page);
+  await page.goto("/#/home");
+  await expect(page.getByTestId("video-duration").first()).toHaveText("34:18");
 });
 
 test("home visual baselines fit desktop, dark mode and narrow windows", async ({ page }) => {
@@ -285,6 +387,11 @@ test("home visual baselines fit desktop, dark mode and narrow windows", async ({
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-slot="sheet-content"]')).toHaveCount(0);
   await page.screenshot({ path: "test-results/home-baseline/dark.png", animations: "disabled" });
+  const searchField = page.getByRole("textbox", { name: "Search YouTube", exact: true });
+  const searchButton = page.getByRole("button", { name: "Search", exact: true });
+  expect(await searchField.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+    await searchButton.evaluate((element) => getComputedStyle(element).backgroundColor),
+  );
   await page.setViewportSize({ width: 960, height: 720 });
   await expect(page.locator(".resume-thumbnail")).toHaveCSS("width", "224px");
   expect((await page.getByTestId("resume-card").boundingBox())!.height).toBeGreaterThanOrEqual(126);
@@ -300,7 +407,6 @@ test("manual refresh reloads the first page and keeps a compact spinner visible 
   await seed(page);
   await page.goto("/#/home");
   await expect(page.locator(".video-card")).toHaveCount(9);
-  await nextPage(page);
   await expect(page.getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
   await page.evaluate(() => {
     (window as any).homeDelay = 600;
@@ -317,9 +423,6 @@ test("manual refresh reloads the first page and keeps a compact spinner visible 
   await expect(page.locator(".video-card h3").first()).toContainText("Refreshed");
   await expect(spinner).toHaveCount(0);
   await expect(refresh).toBeEnabled();
-  const requests = await page.evaluate(() => (window as any).homeRequests);
-  expect(requests.filter((r: any) => r.command === "youtube:settings")).toHaveLength(2);
-  expect(requests.filter((r: any) => r.command === "youtube:feed").at(-1).payload.tokens).toEqual({});
   await expect(page.getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Search YouTube", exact: true }).fill("latest");
   await page.getByRole("textbox", { name: "Search YouTube", exact: true }).press("Enter");
@@ -333,30 +436,25 @@ test("manual refresh reloads the first page and keeps a compact spinner visible 
   expect(search.payload).toEqual({ query: "latest", page: "" });
 });
 
-test("manual refresh retries failed configuration rather than reusing its initial error", async ({
-  page,
-}) => {
+test("retrying failed subscription configuration replaces the initial error", async ({ page }) => {
   await seed(page);
   await page.addInitScript(() => {
-    (window as any).homeConfigFails = true;
+    (window as any).homeSubscriptionsFails = true;
   });
   await page.goto("/#/home");
-  await expect(page.getByRole("alert")).toContainText("Could not read YouTube settings.");
+  await expect(page.getByRole("alert")).toContainText("Could not read subscriptions.");
   await page.evaluate(() => {
-    (window as any).homeConfigFails = false;
+    (window as any).homeSubscriptionsFails = false;
   });
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.locator(".video-card")).toHaveCount(9);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("refresh remixes unchanged subscription uploads while pinning the newest and leaving appended cards in place", async ({
-  page,
-}) => {
+test("refresh remixes unchanged subscription uploads while pinning the newest", async ({ page }) => {
   await seed(page);
   await page.addInitScript(() => {
     Math.random = () => 0;
-    (window as any).homeOlderPage = true;
   });
   await page.goto("/#/home");
   await expect(page.locator(".video-card")).toHaveCount(9);
@@ -370,24 +468,14 @@ test("refresh remixes unchanged subscription uploads while pinning the newest an
   const refresh = page.getByRole("button", { name: "Refresh", exact: true });
   await refresh.click();
   await expect(refresh).toBeEnabled();
-  const mixed = await order();
-  expect(mixed[0]).toEqual(first[0]);
-  expect(mixed.slice(1)).not.toEqual(first.slice(1));
-  expect([...mixed].sort()).toEqual([...first].sort());
+  const shuffled = await order();
+  expect(shuffled[0]).toEqual(first[0]);
+  expect(shuffled.slice(1)).not.toEqual(first.slice(1));
+  expect([...shuffled].sort()).toEqual([...first].sort());
   const feeds = await page.evaluate(() =>
     (window as any).homeRequests.filter((request: any) => request.command === "youtube:feed"),
   );
   expect(feeds).toHaveLength(2);
-  expect(feeds[1].payload.tokens).toEqual({});
-  await page.evaluate(() => {
-    (window as any).savedCard = document.querySelector(".video-card");
-  });
-  await nextPage(page);
-  await expect(page.locator(".video-card")).toHaveCount(10);
-  expect((await order()).slice(0, 9)).toEqual(mixed);
-  expect(
-    await page.evaluate(() => (window as any).savedCard === document.querySelector(".video-card")),
-  ).toBe(true);
   await refresh.click();
   await expect(page.locator(".video-card")).toHaveCount(9);
   expect((await order())[0]).toEqual(first[0]);
@@ -423,8 +511,10 @@ test("automatic discovery pages buffer incomplete rows and release the final vid
   });
   await page.setViewportSize({ width: 1908, height: 600 });
   await page.goto("/#/home");
+  const input = page.getByRole("textbox", { name: "Search YouTube", exact: true });
+  await input.fill("rows");
+  await input.press("Enter");
   await expect(page.locator(".video-card")).toHaveCount(6);
-  await expect(page.getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 900, height: 480 });
   await expect(page.locator(".video-card")).toHaveCount(8);
   await page.setViewportSize({ width: 1908, height: 600 });
@@ -453,13 +543,18 @@ test("automatic discovery pages buffer incomplete rows and release the final vid
   }
   await expect(page.locator(".video-card")).toHaveCount(17);
   const calls = await page.evaluate(
-    () => (window as any).homeRequests.filter((r: any) => r.command === "youtube:feed").length,
+    () =>
+      (window as any).homeRequests.filter((r: any) => r.command === "youtube:search" && r.payload.page)
+        .length,
   );
   await page.getByTestId("discovery-pagination").scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
   expect(
     await page.evaluate(
-      () => (window as any).homeRequests.filter((r: any) => r.command === "youtube:feed").length,
+      () =>
+        (window as any).homeRequests.filter(
+          (r: any) => r.command === "youtube:search" && r.payload.page,
+        ).length,
     ),
   ).toBe(calls);
 });
@@ -474,18 +569,26 @@ test("automatic loading stops on failure and retries without losing buffered upl
   });
   await page.setViewportSize({ width: 1908, height: 600 });
   await page.goto("/#/home");
+  const input = page.getByRole("textbox", { name: "Search YouTube", exact: true });
+  await input.fill("rows");
+  await input.press("Enter");
   await expect(page.locator(".video-card")).toHaveCount(6);
   await nextPage(page);
   await expect(page.getByRole("alert")).toHaveText("Could not load more videos.");
   await expect(page.locator(".video-card")).toHaveCount(8);
   const count = await page.evaluate(
-    () => (window as any).homeRequests.filter((r: any) => r.command === "youtube:feed").length,
+    () =>
+      (window as any).homeRequests.filter((r: any) => r.command === "youtube:search" && r.payload.page)
+        .length,
   );
   await page.getByTestId("discovery-pagination").scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
   expect(
     await page.evaluate(
-      () => (window as any).homeRequests.filter((r: any) => r.command === "youtube:feed").length,
+      () =>
+        (window as any).homeRequests.filter(
+          (r: any) => r.command === "youtube:search" && r.payload.page,
+        ).length,
     ),
   ).toBe(count);
   await page.evaluate(() => {
@@ -527,7 +630,7 @@ for (const source of ["empty", "local", "youtube"]) {
   });
 }
 
-test("Continue Watching is excluded before row buffering and returns when completed", async ({
+test("Continue Watching excludes the current feed video and returns when completed", async ({
   page,
 }) => {
   await seed(page);
@@ -553,12 +656,10 @@ test("Continue Watching is excluded before row buffering and returns when comple
   await expect(page.getByTestId("resume-card")).toContainText("Current video");
   const duplicate = page.locator('.video-card[href="#/watch?v=abcdefghij0"]');
   await expect(duplicate).toHaveCount(0);
-  await expect(page.locator(".video-card")).toHaveCount(6);
-  await nextPage(page);
   await expect(page.locator(".video-card")).toHaveCount(8);
   await expect(duplicate).toHaveCount(0);
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect(page.locator(".video-card")).toHaveCount(6);
+  await expect(page.locator(".video-card")).toHaveCount(8);
   await expect(duplicate).toHaveCount(0);
   await page.getByRole("link", { name: "Library", exact: true }).click();
   await page.evaluate(() => {

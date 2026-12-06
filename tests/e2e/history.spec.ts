@@ -10,11 +10,10 @@ async function seed(page: Page, mode = "normal") {
       const local = (id: number, watchedAt: number | null) => ({
         id,
         title: "Take Charge of My Heart S01E03",
-        displayTitle: "Take Charge of My Heart S01E03",
         seconds: (window as any).historyPosition,
         duration: 3873,
         watchedAt,
-        thumbnailUrl: "file:///managed/thumbnail.jpg",
+        thumbnailUrl: (window as any).historyThumbnailMissing ? null : "file:///managed/thumbnail.jpg",
       });
       let listeners: ((payload: any) => void)[] = [];
       (window as any).emitHistoryChange = () =>
@@ -45,7 +44,6 @@ async function seed(page: Page, mode = "normal") {
                       {
                         ...local(2, 300),
                         title: "한국 생활",
-                        displayTitle: "한국 생활",
                         seconds: 0,
                         duration: 0,
                         thumbnailUrl: null,
@@ -62,7 +60,6 @@ async function seed(page: Page, mode = "normal") {
                         seconds: 35,
                         duration: 600,
                         watchedAt: 250,
-                        thumbnailUrl: "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg",
                       },
                       {
                         youtubeId: "zeroprogr00",
@@ -71,7 +68,6 @@ async function seed(page: Page, mode = "normal") {
                         seconds: 0,
                         duration: 0,
                         watchedAt: 100,
-                        thumbnailUrl: null,
                       },
                     ],
             };
@@ -109,7 +105,6 @@ async function seed(page: Page, mode = "normal") {
                 },
               ]),
             );
-          if (name === "youtube:settings") data = { hasKey: false };
           if (name === "youtube:subscriptions") data = [];
           return { ok: true, data, error: "" };
         },
@@ -186,10 +181,33 @@ test("History merges real watch records in timestamp order and displays progress
       (window as any).historyCalls.some(
         (c: any) =>
           c.name.startsWith("youtube:") &&
-          !["youtube:videoDetails", "youtube:settings", "youtube:subscriptions"].includes(c.name),
+          !["youtube:videoDetails", "youtube:subscriptions"].includes(c.name),
       ),
     ),
   ).toBe(false);
+});
+
+test("artwork failure retries a thumbnail once after the first job", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).historyThumbnailMissing = true;
+  });
+  await seed(page);
+  await page.goto("/#/history");
+  const calls = () =>
+    page.evaluate(
+      () =>
+        (window as any).historyCalls.filter(
+          (call: any) => call.name === "video:thumbnail" && call.payload.id === 1,
+        ).length,
+    );
+  await expect.poll(calls).toBe(1);
+  await page.evaluate(() => {
+    (window as any).historyThumbnailMissing = false;
+    (window as any).emitHistoryChange();
+  });
+  await expect.poll(calls).toBe(2);
+  await page.waitForTimeout(400);
+  expect(await calls()).toBe(2);
 });
 
 test("History retains channel statistics without channel avatars", async ({ page }) => {

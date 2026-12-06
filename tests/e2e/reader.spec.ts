@@ -34,6 +34,7 @@ test("text reader uses its document title, plain column and preserved progress",
     (window as any).saves = [];
     (window as any).sori = {
       onEvent: () => () => {},
+      // eslint-disable-next-line @typescript-eslint/require-await -- mirrors the async bridge contract
       invoke: async (_channel: string, command: string, payload: any) => {
         let data: any = null;
         if (command === "library:state")
@@ -110,7 +111,7 @@ test("PDF fits Book view and preserves its page across zoom, Scroll and resize",
     route.fulfill({ contentType: "application/pdf", body: fixture }),
   );
   await page.addInitScript(() => {
-    const open = XMLHttpRequest.prototype.open;
+    const open = XMLHttpRequest.prototype.open; // eslint-disable-line @typescript-eslint/unbound-method -- captured to patch and restore the prototype method
     XMLHttpRequest.prototype.open = function (method: string, url: string | URL, ...args: any[]) {
       return (open as any).call(
         this,
@@ -121,6 +122,7 @@ test("PDF fits Book view and preserves its page across zoom, Scroll and resize",
     };
     (window as any).sori = {
       onEvent: () => () => {},
+      // eslint-disable-next-line @typescript-eslint/require-await -- mirrors the async bridge contract
       invoke: async (_channel: string, command: string) => ({
         ok: true,
         error: "",
@@ -202,7 +204,7 @@ test("long PDFs retain only nearby canvases while restoring distant pages", asyn
     route.fulfill({ contentType: "application/pdf", body: pdfFixture(60) }),
   );
   await page.addInitScript(() => {
-    const open = XMLHttpRequest.prototype.open;
+    const open = XMLHttpRequest.prototype.open; // eslint-disable-line @typescript-eslint/unbound-method -- captured to patch and restore the prototype method
     XMLHttpRequest.prototype.open = function (method: string, url: string | URL, ...args: any[]) {
       return (open as any).call(
         this,
@@ -213,6 +215,7 @@ test("long PDFs retain only nearby canvases while restoring distant pages", asyn
     };
     (window as any).sori = {
       onEvent: () => () => {},
+      // eslint-disable-next-line @typescript-eslint/require-await -- mirrors the async bridge contract
       invoke: async (_channel: string, command: string) => ({
         ok: true,
         error: "",

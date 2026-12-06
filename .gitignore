@@ -4,8 +4,6 @@
 .env
 .env.*
 !.env.example
-/.venv-youtube/
-**/__pycache__/
 node_modules/
 /dist/
 /release/

@@ -2,6 +2,8 @@
   let { url, title, size = 40 }: { url?: string; title: string; size?: number } = $props();
   let failed = $state(false);
   $effect(() => {
+    // Re-read the URL so a changed avatar resets the fallback.
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     url;
     failed = false;
   });

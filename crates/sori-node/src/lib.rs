@@ -25,8 +25,8 @@ pub async fn invoke(command: String, payload: String) -> Result<String> {
     // Run the entire dispatcher outside Tokio's async worker context; even
     // constructing/dropping reqwest::blocking clients can panic inside it.
     spawn_blocking(move || {
-        let payload: serde_json::Value =
-            serde_json::from_str(&payload).map_err(|error| Error::from_reason(error.to_string()))?;
+        let payload: serde_json::Value = serde_json::from_str(&payload)
+            .map_err(|error| Error::from_reason(error.to_string()))?;
         let reply = sori_core::invoke(&command, &payload);
         serde_json::to_string(&reply).map_err(|error| Error::from_reason(error.to_string()))
     })

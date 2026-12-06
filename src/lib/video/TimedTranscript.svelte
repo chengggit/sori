@@ -52,7 +52,7 @@
         return;
       }
       const started = performance.now();
-      // Match Qt's 650 ms follow motion rather than the browser's short smooth scroll.
+      // Use a 650 ms follow motion rather than the browser's short smooth scroll.
       function step(now: number) {
         const progress = Math.min(1, (now - started) / 650);
         const eased = progress * progress * (3 - 2 * progress);
@@ -132,7 +132,7 @@
             start={0}
             {root}
             selectedStart={undefined}
-            onToken={(block) => onAnalyze(block, cue.text)}
+            onToken={(block: TokenBlock) => onAnalyze(block, cue.text)}
           />
         </div>
       </div>

@@ -4,7 +4,7 @@ import {
   type VideoSummary,
   type YouTubeHistoryEntry,
 } from "$lib/library/commands";
-import { platform } from "../../platform";
+import { ThumbnailQueue } from "$lib/library/thumbnails";
 import { historyEntries, historyLink, type HistoryEntry } from "./entries";
 
 export class HistoryModel {
@@ -19,9 +19,23 @@ export class HistoryModel {
   private active = true;
   private generation = 0;
   private openingGeneration = 0;
+  // Tracks work already attempted; it never drives rendering.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   private attempted = new Set<number>();
-  private queue: number[] = [];
-  private preparing = false;
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  private retried = new Set<number>();
+  private readonly thumbnails = new ThumbnailQueue(
+    (id, metadata) => {
+      // Enrichment must not overwrite newer progress received during the job.
+      this.local = this.local.map((item) =>
+        item.id === id
+          ? { ...item, duration: metadata.duration, thumbnailUrl: metadata.thumbnailUrl }
+          : item,
+      );
+      this.artworkVersions[id] = (this.artworkVersions[id] ?? 0) + 1;
+    },
+    (id) => this.local.some((item) => item.id === id && item.watchedAt != null),
+  );
   get entries() {
     return historyEntries(this.local, this.youtube);
   }
@@ -29,7 +43,7 @@ export class HistoryModel {
     this.active = false;
     this.generation++;
     this.openingGeneration++;
-    this.queue = [];
+    this.thumbnails.cancel();
   }
   async load() {
     const generation = ++this.generation;
@@ -47,40 +61,15 @@ export class HistoryModel {
     this.error = reply.data.error || "";
   }
   requestThumbnail(entry: HistoryEntry, force = false) {
-    if (
-      entry.kind !== "local" ||
-      !entry.id ||
-      (!force && entry.thumbnailUrl && entry.duration > 0) ||
-      this.attempted.has(entry.id)
-    )
-      return;
+    if (entry.kind !== "local" || !entry.id) return;
+    if (!force && entry.thumbnailUrl && entry.duration > 0) return;
+    if (force) {
+      // An artwork error gets one retry, even if the first job already ran.
+      if (this.retried.has(entry.id)) return;
+      this.retried.add(entry.id);
+    } else if (this.attempted.has(entry.id)) return;
     this.attempted.add(entry.id);
-    this.queue.push(entry.id);
-    void this.prepareThumbnails();
-  }
-  private async prepareThumbnails() {
-    if (this.preparing) return;
-    this.preparing = true;
-    try {
-      while (this.active && this.queue.length) {
-        const id = this.queue.shift()!;
-        if (!this.local.some((item) => item.id === id && item.watchedAt != null)) continue;
-        const reply = await platform.invoke<VideoSummary>("video:thumbnail", { id });
-        if (!this.active) return;
-        if (reply.ok && reply.data?.id === id) {
-          const metadata = reply.data;
-          // Enrichment must not overwrite newer progress received during the job.
-          this.local = this.local.map((item) =>
-            item.id === id
-              ? { ...item, duration: metadata.duration, thumbnailUrl: metadata.thumbnailUrl }
-              : item,
-          );
-          this.artworkVersions[id] = (this.artworkVersions[id] ?? 0) + 1;
-        }
-      }
-    } finally {
-      this.preparing = false;
-    }
+    this.thumbnails.request(entry.id, force);
   }
   async open(entry: HistoryEntry) {
     const generation = ++this.openingGeneration;

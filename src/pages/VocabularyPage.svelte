@@ -72,7 +72,7 @@
 </script>
 
 <svelte:window
-  onkeydown={(event) => {
+  onkeydown={(event: KeyboardEvent) => {
     if (
       event.key === "Escape" &&
       !event.defaultPrevented &&
@@ -86,7 +86,6 @@
   }}
 />
 <div class="vocabulary-page" data-testid="vocabulary-page">
-  <p class="count" data-testid="vocabulary-count">{vocabulary.countLabel}</p>
   <div class="filters">
     <div class="search-field">
       <Search size={16} aria-hidden="true" /><Input
@@ -96,27 +95,30 @@
         bind:value={vocabulary.query}
       />
     </div>
-    <Select
-      class="font-medium"
-      label="Filter by type"
-      value={vocabulary.typeFilter}
-      options={vocabulary.types.map((type) => ({ value: type, label: type }))}
-      style="width: 132px"
-      onValueChange={(value) => (vocabulary.typeFilter = value)}
-    >
-      {#snippet icon()}<Filter size={14} aria-hidden="true" />{/snippet}
-    </Select>
-    <Select
-      class="font-medium"
-      label="Sort vocabulary"
-      value={vocabulary.sort}
-      options={sortOptions.map((sort) => ({ value: sort, label: sort }))}
-      style="width: 132px"
-      onValueChange={(value) => (vocabulary.sort = value as WordSort)}
-    >
-      {#snippet icon()}<ArrowUpDown size={14} aria-hidden="true" />{/snippet}
-    </Select>
+    <div class="filters-end">
+      <Select
+        class="font-medium"
+        label="Filter by type"
+        value={vocabulary.typeFilter}
+        options={vocabulary.types.map((type) => ({ value: type, label: type }))}
+        style="width: 132px"
+        onValueChange={(value: string) => (vocabulary.typeFilter = value)}
+      >
+        {#snippet icon()}<Filter size={14} aria-hidden="true" />{/snippet}
+      </Select>
+      <Select
+        class="font-medium"
+        label="Sort vocabulary"
+        value={vocabulary.sort}
+        options={sortOptions.map((sort) => ({ value: sort, label: sort }))}
+        style="width: 132px"
+        onValueChange={(value) => (vocabulary.sort = value as WordSort)}
+      >
+        {#snippet icon()}<ArrowUpDown size={14} aria-hidden="true" />{/snippet}
+      </Select>
+    </div>
   </div>
+  <p class="count" data-testid="vocabulary-count">{vocabulary.countLabel}</p>
   {#if vocabulary.error}<div role="alert" class="load-error" data-testid="vocabulary-error">
       <p>{vocabulary.error}</p>
       <Button
@@ -136,12 +138,12 @@
           <WordCard
             {entry}
             busy={vocabulary.busy}
-            onDetails={(event) => {
+            onDetails={(event: MouseEvent) => {
               detailTrigger = event.currentTarget as HTMLElement;
               vocabulary.selectedId = entry.id;
             }}
-            onEdit={(trigger) => edit(entry, trigger)}
-            onRemove={(trigger) => remove(entry, trigger)}
+            onEdit={(trigger: HTMLButtonElement | null) => edit(entry, trigger)}
+            onRemove={(trigger: HTMLButtonElement | null) => remove(entry, trigger)}
           />
         </li>{/each}
     </ul>
@@ -172,12 +174,12 @@
   <Sheet.Content
     showCloseButton={!vocabulary.busy}
     onCloseAutoFocus={restoreDialogFocus}
-    class="max-w-[500px] rounded-2xl border-transparent gap-0 pb-0"
+    class="max-w-[500px] gap-0 rounded-2xl border-transparent pb-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
-    onEscapeKeydown={(event) => {
+    onEscapeKeydown={(event: Event) => {
       if (vocabulary.busy) event.preventDefault();
     }}
-    onInteractOutside={(event) => {
+    onInteractOutside={(event: Event) => {
       if (vocabulary.busy) event.preventDefault();
     }}
   >
@@ -193,7 +195,7 @@
             initial={initial(editing)}
             saving={vocabulary.busy}
             error={vocabulary.editError}
-            onSave={(draft) => vocabulary.save(editing!.id, draft)}
+            onSave={(draft: WordDraft) => vocabulary.save(editing!.id, draft)}
             onClose={() => (editorOpen = false)}
           />{/key}{/if}
     </div>
@@ -203,12 +205,12 @@
   <Sheet.Content
     showCloseButton={!vocabulary.busy}
     onCloseAutoFocus={restoreDialogFocus}
-    class="max-w-[380px] rounded-2xl border-transparent gap-0 pb-0"
+    class="max-w-[380px] gap-0 rounded-2xl border-transparent pb-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
-    onEscapeKeydown={(event) => {
+    onEscapeKeydown={(event: Event) => {
       if (vocabulary.busy) event.preventDefault();
     }}
-    onInteractOutside={(event) => {
+    onInteractOutside={(event: Event) => {
       if (vocabulary.busy) event.preventDefault();
     }}
   >
@@ -251,12 +253,19 @@
     gap: 8px;
     margin-bottom: 14px;
     align-items: center;
+    justify-content: space-between;
     flex-wrap: wrap;
   }
   .search-field {
     position: relative;
     flex: 1;
     min-width: 200px;
+    max-width: 560px;
+  }
+  .filters-end {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
   }
   .search-field :global(svg) {
     position: absolute;
@@ -269,9 +278,8 @@
   }
   .search-field :global(input) {
     padding-left: 36px;
-    border-radius: 10px;
+    border-radius: 12px;
     height: 38px;
-    background: var(--card);
   }
   .word-list {
     display: grid;

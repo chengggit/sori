@@ -1,34 +1,19 @@
-use regex::Regex;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::LazyLock;
 
 const MAX_SUBTITLE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_THUMBNAIL_BYTES: usize = 2 * 1024 * 1024;
 static THUMBNAIL_SEQUENCE: AtomicU64 = AtomicU64::new(0);
-
-static RELEASE_SUFFIX: LazyLock<Regex> = LazyLock::new(|| {
-    let video_tag = r"x26[45]|h\.?26[45]|hevc|avc|web[- ]?dl|webrip|bluray|brrip|bdrip|hdrip|dvdrip|remux|1080p|720p|2160p|480p";
-    Regex::new(&format!(
-        r"(?ix)
-        [\s._-]+ (?:nf[\s._-]+)? \[?
-        (?:{video_tag}) \b
-        (?: [\s._-]* (?:\[[^\]]*\]|\]|{video_tag}|aac(?:[25]\.[01])?|ddp?(?:[25]\.[01])?|e?ac3|nf|proper|repack) )*
-        [\s._-]* $",
-    ))
-    .expect("valid release noise expression")
-});
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VideoSummary {
     id: i64,
     title: String,
-    display_title: String,
     seconds: f64,
     duration: f64,
     thumbnail_url: Option<String>,
@@ -95,7 +80,6 @@ fn summary_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<VideoSummary> {
     let title: String = row.get(1)?;
     Ok(VideoSummary {
         id: row.get(0)?,
-        display_title: display_title(&title),
         title,
         seconds: row.get(2)?,
         duration: row.get(3)?,
@@ -107,11 +91,14 @@ fn summary_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<VideoSummary> {
 }
 
 pub fn summary(connection: &Connection, id: i64) -> Result<VideoSummary, String> {
-    connection.query_row(
-        "SELECT v.id, v.title, v.seconds, v.duration, v.thumbnail, h.watched_at
+    connection
+        .query_row(
+            "SELECT v.id, v.title, v.seconds, v.duration, v.thumbnail, h.watched_at
          FROM videos v LEFT JOIN local_watch_history h ON v.id = h.video_id WHERE v.id = ?1",
-        [id], summary_row,
-    ).map_err(|error| error.to_string())
+            [id],
+            summary_row,
+        )
+        .map_err(|error| error.to_string())
 }
 
 pub fn read(connection: &Connection, id: i64) -> Result<SavedVideo, String> {
@@ -346,24 +333,6 @@ fn capture_at(path: &str, seek: f64) -> Result<Vec<u8>, String> {
     Ok(frame)
 }
 
-pub fn display_title(title: &str) -> String {
-    let Some(suffix) = RELEASE_SUFFIX.find(title) else {
-        return title.trim().to_string();
-    };
-    let cleaned = title[..suffix.start()]
-        .replace(['.', '_'], " ")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    let cleaned = cleaned
-        .trim_matches(|character: char| character == '-' || character == '_' || character == ' ');
-    if cleaned.is_empty() {
-        title.trim().to_string()
-    } else {
-        cleaned.to_string()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -371,36 +340,22 @@ mod tests {
     #[test]
     fn checkpoint_summary_matches_library_listing() {
         let connection = Connection::open_in_memory().unwrap();
-        connection.execute_batch(include_str!("schema.sql")).unwrap();
-        connection.execute("INSERT INTO videos(path,title) VALUES('example.mkv','Example')", []).unwrap();
+        connection
+            .execute_batch(include_str!("schema.sql"))
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO videos(path,title) VALUES('example.mkv','Example')",
+                [],
+            )
+            .unwrap();
         let id = connection.last_insert_rowid();
         save_progress(&connection, id, 12.0, 60.0).unwrap();
-        assert_eq!(serde_json::to_value(summary(&connection, id).unwrap()).unwrap(),
-            serde_json::to_value(list(&connection).unwrap().remove(0)).unwrap());
+        assert_eq!(
+            serde_json::to_value(summary(&connection, id).unwrap()).unwrap(),
+            serde_json::to_value(list(&connection).unwrap().remove(0)).unwrap()
+        );
         assert!(summary(&connection, id + 1).is_err());
-    }
-
-    #[test]
-    fn cleans_release_names_for_display() {
-        assert_eq!(
-            display_title("Take.Charge.of.My.Heart.S01E02.NF.x264.1080p[MkvDrama.net]"),
-            "Take Charge of My Heart S01E02"
-        );
-        assert_eq!(
-            display_title("한국어.브이로그_[1080p].WEB-DL"),
-            "한국어 브이로그"
-        );
-    }
-
-    #[test]
-    fn keeps_plain_titles() {
-        assert_eq!(display_title("Local video"), "Local video");
-        assert_eq!(
-            display_title("Mr. Kim [Director's cut]"),
-            "Mr. Kim [Director's cut]"
-        );
-        assert_eq!(display_title("NF Live"), "NF Live");
-        assert_eq!(display_title("  ...  "), "...");
     }
 
     #[test]

@@ -14,6 +14,7 @@ async function seed(page: Page, offline = false, provider = "wiktionary") {
       (window as any).analysisCalls = [];
       (window as any).failSave = false;
       (window as any).sori = {
+        // eslint-disable-next-line @typescript-eslint/require-await -- mirrors the async bridge contract
         invoke: async (channel: string, command: any, payload: any) => {
           if (channel === "dictionary:view") {
             ((window as any).dictionaryViews ??= []).push(command);
@@ -321,6 +322,10 @@ test("KRDict tab loads the mobile website in an isolated native view and hides i
   await expect
     .poll(() => page.evaluate(() => (window as any).dictionaryViews?.at(-1)?.visible))
     .toBe(false);
+  const viewCount = () => page.evaluate(() => (window as any).dictionaryViews?.length ?? 0);
+  const settled = await viewCount();
+  await page.waitForTimeout(600);
+  expect(await viewCount()).toBe(settled);
 });
 
 test("closing the sidebar retains embedded tabs for 30 seconds and reuses them on reopen", async ({

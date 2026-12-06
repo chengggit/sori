@@ -14,16 +14,18 @@ async function seed(page: Page, empty = false) {
         : [3, 4, 5].map((id, i) => ({
             id,
             title: `Take.Charge.of.My.Heart.S01E0${3 - i}.1080p`,
-            displayTitle: `Take Charge of My Heart S01E0${3 - i}`,
             seconds: [348, 3563, 1591][i],
             duration: [3873, 3569, 3716][i],
             thumbnailUrl: null,
             watchedAt: 100 - i,
           }));
       const contents: Record<number, string> = { 2: "한국어를 공부해요." };
+      let listeners: ((payload: any) => void)[] = [];
+      const changed = () => listeners.forEach((fn) => fn({ name: "library-changed" }));
       (window as any).libraryCalls = [];
       (window as any).failNextSave = false;
       (window as any).sori = {
+        // eslint-disable-next-line @typescript-eslint/require-await -- mirrors the async bridge contract
         invoke: async (channel: string, command: string, payload: any) => {
           if (channel === "dialog:openDocument") return "/sample.pdf";
           if (channel === "dialog:openVideo") return "/sample.mkv";
@@ -48,32 +50,45 @@ async function seed(page: Page, empty = false) {
             const id = 10;
             documents.push({ id, title: payload.title || "Pasted text", pdf: false });
             contents[id] = payload.content;
+            changed();
           }
           if (command === "document:update") {
             documents = documents.map((item) =>
               item.id === payload.id ? { ...item, title: payload.title } : item,
             );
             contents[payload.id] = payload.content;
+            changed();
           }
-          if (command === "document:remove")
+          if (command === "document:remove") {
             documents = documents.filter((item) => item.id !== payload.id);
-          if (command === "video:remove") videos = videos.filter((item) => item.id !== payload.id);
-          if (command === "document:import")
+            changed();
+          }
+          if (command === "video:remove") {
+            videos = videos.filter((item) => item.id !== payload.id);
+            changed();
+          }
+          if (command === "document:import") {
             documents.push({ id: 11, title: "Imported PDF", pdf: true });
-          if (command === "video:import")
+            changed();
+          }
+          if (command === "video:import") {
             videos.push({
               id: 12,
               title: "Imported video",
-              displayTitle: "Imported video",
               seconds: 0,
               duration: 0,
               thumbnailUrl: null,
               watchedAt: 0,
             });
+            changed();
+          }
           if (command === "video:thumbnail") return { ok: false, data: null, error: "No thumbnail" };
           return { ok: true, data: null, error: "" };
         },
-        onEvent: () => () => {},
+        onEvent: (_channel: string, fn: (payload: any) => void) => {
+          listeners.push(fn);
+          return () => (listeners = listeners.filter((item) => item !== fn));
+        },
       };
     },
     { empty },
@@ -130,8 +145,14 @@ test("paste, edit, save errors, cancel and delete work through item menus", asyn
   await page.getByTestId("save-document").click();
   await expect(page.getByRole("alert")).toContainText("Could not save");
   await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveValue("안녕하세요");
+  const stateLoads = () =>
+    page.evaluate(
+      () => (window as any).libraryCalls.filter((call: any) => call.command === "library:state").length,
+    );
+  const loadsBeforeSave = await stateLoads();
   await page.getByTestId("save-document").click();
   await expect(page.getByTestId("open-document-10")).toBeVisible();
+  await expect.poll(stateLoads).toBe(loadsBeforeSave + 1);
   await actions(page, "New text");
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("Edited text");

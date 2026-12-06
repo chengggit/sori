@@ -52,9 +52,6 @@ pub fn init_library(directory: PathBuf) -> Result<(), String> {
     }
     let mut service = LibraryService::default();
     service.initialize(directory.to_string_lossy().into_owned())?;
-    // The saved key is kept in memory because the YouTube client is a global.
-    let saved_key = youtube::read_saved_api_key(&service.connection()?)?;
-    youtube::set_saved_api_key(saved_key);
     LIBRARY
         .set(Mutex::new(service))
         .map_err(|_| "Library was already initialized.".to_string())
@@ -103,8 +100,12 @@ fn input(payload: &Value) -> Result<Value, String> {
         .ok_or_else(|| "Provide input.".to_string())
 }
 
-/// Single entry point for the Node addon. Uses the same `{ok, data, error}`
-/// envelope as the Qt bridge so the renderer contract does not change.
+fn dictionary_settings(has_key: bool, provider: String) -> Value {
+    json!({ "provider": provider, "hasKey": has_key })
+}
+
+/// Single entry point for the Node addon. Uses the shared `{ok, data, error}`
+/// envelope.
 pub fn invoke(command: &str, payload: &Value) -> Value {
     match command {
         "app:ping" => bridge::reply(Ok("pong")),
@@ -284,7 +285,7 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
         })()),
         "dictionary:settings" => bridge::reply((|| {
             let (key, provider) = krdict::read_settings(&library()?.connection()?)?;
-            Ok(json!({ "provider": provider, "hasKey": key.is_some(), "key": key }))
+            Ok(dictionary_settings(key.is_some(), provider))
         })()),
         "dictionary:saveKey" => bridge::reply((|| {
             let key = text(payload, "key")?;
@@ -302,38 +303,35 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let id = text(payload, "id")?;
             youtube::fetch_metadata(&id)
         })()),
-        "youtube:duration" => bridge::reply((|| {
-            let id = text(payload, "id")?;
-            youtube::fetch_duration(&id)
-        })()),
         "youtube:search" => bridge::reply((|| {
             let query = text(payload, "query")?;
             let page = payload
                 .get("page")
                 .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string();
-            youtube::search(&query, &page)
+                .unwrap_or_default();
+            youtube::search(&query, page).map_err(|error| error.message())
         })()),
         "youtube:searchChannels" => bridge::reply((|| {
             let query = text(payload, "query")?;
-            youtube::search_channels(&query)
-        })()),
-        "youtube:resolve" => bridge::reply((|| {
-            let input = text(payload, "input")?;
-            youtube::resolve_channel(&input)
+            youtube::search_channels(&query).map_err(|error| error.message())
         })()),
         "youtube:feed" => bridge::reply((|| {
-            let database = library()?
-                .database
-                .clone()
-                .ok_or_else(|| "Could not open the library database.".to_string())?;
-            let tokens = payload.get("tokens").cloned().unwrap_or_else(|| json!({}));
-            youtube::subscription_feed(&database, &tokens)
+            let subscriptions = youtube::subscriptions(&library()?.connection()?)?;
+            let channels: Vec<youtube::Channel> = subscriptions
+                .iter()
+                .map(|channel| youtube::Channel {
+                    channel_id: channel.channel_id.clone(),
+                    title: channel.title.clone(),
+                    uploads_playlist_id: channel.uploads_playlist_id.clone(),
+                })
+                .collect();
+            let feed: youtube::Feed = youtube::feed(&channels).map_err(|error| error.message())?;
+            // One uploads-playlist page per channel; the feed has no pagination.
+            Ok(feed)
         })()),
         "youtube:addSubscription" => bridge::reply((|| {
             let input = text(payload, "input")?;
-            let channel = youtube::resolve_channel(&input)?;
+            let channel = youtube::resolve_channel(&input).map_err(|error| error.message())?;
             youtube::add_subscription(
                 &library()?.connection()?,
                 &channel.channel_id,
@@ -346,18 +344,20 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             youtube::remove_subscription(&library()?.connection()?, &id)
         })()),
         "youtube:videoDetails" => bridge::reply((|| {
-            let ids: Vec<String> = serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
-                .map_err(|_| "Provide video IDs.".to_string())?;
-            youtube::video_display_details(&ids)
+            let ids: Vec<String> =
+                serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
+                    .map_err(|_| "Provide video IDs.".to_string())?;
+            youtube::video_details(&ids).map_err(|error| error.message())
         })()),
         "youtube:channelProfiles" => bridge::reply((|| {
-            let ids: Vec<String> = serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
-                .map_err(|_| "Provide channel IDs.".to_string())?;
-            youtube::channel_profiles(&ids)
+            let ids: Vec<String> =
+                serde_json::from_value(payload.get("ids").cloned().unwrap_or(json!([])))
+                    .map_err(|_| "Provide channel IDs.".to_string())?;
+            youtube::channel_profiles(&ids).map_err(|error| error.message())
         })()),
-        "youtube:subscriptions" => bridge::reply((|| {
-            youtube::subscriptions(&library()?.connection()?)
-        })()),
+        "youtube:subscriptions" => {
+            bridge::reply((|| youtube::subscriptions(&library()?.connection()?))())
+        }
         "youtube:saveProgress" => bridge::reply((|| {
             let id = text(payload, "id")?;
             let title = text(payload, "title")?;
@@ -374,22 +374,6 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let id = text(payload, "id")?;
             let data = input(payload)?;
             youtube_transcript::cache(&library()?.connection()?, &id, data)
-        })()),
-        "youtube:settings" => bridge::reply(Ok(json!({
-            "hasKey": youtube::has_api_key(),
-            "saved": youtube::has_saved_api_key(),
-            "key": youtube::saved_api_key(),
-        }))),
-        "youtube:saveKey" => bridge::reply((|| {
-            let key = text(payload, "key")?;
-            let saved = youtube::store_api_key(&library()?.connection()?, &key)?;
-            youtube::set_saved_api_key(Some(saved));
-            Ok(())
-        })()),
-        "youtube:removeKey" => bridge::reply((|| {
-            youtube::remove_saved_api_key(&library()?.connection()?)?;
-            youtube::set_saved_api_key(None);
-            Ok(())
         })()),
         other => bridge::reply::<Value>(Err(format!("Unknown command: {other}"))),
     }
@@ -409,10 +393,20 @@ mod tests {
     }
 
     #[test]
+    fn dictionary_settings_never_return_the_key() {
+        let value = dictionary_settings(true, "krdict".into());
+        assert_eq!(value, json!({"provider": "krdict", "hasKey": true}));
+        assert!(value.get("key").is_none());
+    }
+
+    #[test]
     fn unknown_commands_fail_visibly() {
-        assert_eq!(invoke("no:such:command", &json!({})), json!({
-            "ok": false, "data": null, "error": "Unknown command: no:such:command"
-        }));
+        assert_eq!(
+            invoke("no:such:command", &json!({})),
+            json!({
+                "ok": false, "data": null, "error": "Unknown command: no:such:command"
+            })
+        );
     }
 
     #[test]
@@ -421,7 +415,10 @@ mod tests {
             invoke("analyzeText", &json!({})),
             json!({ "ok": false, "data": null, "error": "Provide text to analyze." })
         );
-        assert_eq!(invoke("analyzeText", &json!({"text": "한국어"}))["ok"], false);
+        assert_eq!(
+            invoke("analyzeText", &json!({"text": "한국어"}))["ok"],
+            false
+        );
     }
 
     #[test]

@@ -27,6 +27,8 @@ CI validates and packages; publication is manual. The workflow is
 
 - **Union** — mixed changes run the union of affected checks; formatting runs
   once on Linux for non-documentation changes.
+- **Static checks** — Prettier, ESLint, Stylelint and Knip run on Linux whenever
+  any non-documentation path changed; Rust formatting runs with native checks.
 - **Docs exemption** — root Markdown, `docs/**` and release notes under
   `.github/releases/` skip builds and tests.
 - **Full validation** — manual runs, version tags, unknown files, empty diffs and
@@ -76,7 +78,9 @@ npm run checksums  # hashes files in release/; does not build or publish
 1. Set the version in `package.json` and lockfile metadata. Installer filenames
    use that version and `electron-builder.yml`'s `artifactName`; the tag matches it.
 2. Copy [the template](../.github/releases/ELECTRON-TEMPLATE.md) to
-   `.github/releases/<tag>.md`, fill it in and commit it before tagging.
+   `.github/releases/<tag>.md`, fill it in and commit it before tagging. Notes
+   describe this release only; app-wide capabilities and limitations belong in
+   the README.
 3. Finish integration review and required checks, then push the `v*` tag from
    the reviewed commit.
 4. Wait for all three `(package)` jobs, download the artifacts and test the
@@ -102,6 +106,10 @@ npm run checksums  # hashes files in release/; does not build or publish
 
 - Caption fetching needs internet and uses unofficial YouTube endpoints; verify
   a live Korean fetch in a packaged app.
+- Keyless discovery is best-effort and uses unofficial public endpoints; verify
+  live search, continuation, channel resolution and the uploads feed with
+  `npm run test:youtube-live` before release. YouTube can change or rate-limit
+  these responses; search has no key-based fallback.
 - macOS packaging targets arm64 only.
 - Playback depends on Chromium's codecs; alternate audio tracks are not exposed.
 - Production renderer builds report a large-chunk advisory.

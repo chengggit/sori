@@ -293,7 +293,7 @@ mod tests {
         );
         assert!(select(&db, "invalid").is_err());
         db.execute(
-            "INSERT INTO app_settings(key,value) VALUES('youtube_api_key','youtube-test')",
+            "INSERT INTO app_settings(key,value) VALUES('other_setting','unchanged')",
             [],
         )
         .unwrap();
@@ -301,12 +301,12 @@ mod tests {
         assert_eq!(read_settings(&db).unwrap(), (None, "wiktionary".into()));
         assert_eq!(
             db.query_row(
-                "SELECT value FROM app_settings WHERE key='youtube_api_key'",
+                "SELECT value FROM app_settings WHERE key='other_setting'",
                 [],
                 |row| row.get::<_, String>(0)
             )
             .unwrap(),
-            "youtube-test"
+            "unchanged"
         );
     }
 }

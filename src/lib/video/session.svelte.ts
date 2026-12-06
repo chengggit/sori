@@ -53,6 +53,8 @@ export class WatchSession {
   private fetching = $state(false);
   youtubeTracks = $state<CaptionTrack[]>([]);
   captionsError = $state("");
+  // Cache of parsed captions; it never drives rendering directly.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   private captionCache = new Map<string, CaptionData>();
   private cachedCaption: CaptionData | null = null;
   get trackLoading() {
@@ -112,9 +114,12 @@ export class WatchSession {
             channel: string;
           }[])
         : [];
+      if (!state.ok) {
+        this.error = state.error || "Could not load your saved playback position.";
+      }
       const saved = history.find((item) => item.youtubeId === this.youtubeId);
       this.start = saved?.seconds ?? 0;
-      this.title = saved?.title || "YouTube video";
+      this.title = saved?.title || "";
       this.channel = saved?.channel || "";
       void fetchMetadata(this.youtubeId).then((info) => {
         if (!this.alive || !info.ok || !info.data) return;
@@ -163,7 +168,7 @@ export class WatchSession {
       if (!info.ok) this.trackError = info.error;
       else {
         this.probe = info.data;
-        this.trackError = info.data?.error || "";
+        this.trackError = "";
       }
       const korean = this.probe?.tracks?.find((t) =>
         /\b(ko|kor|korean)\b/i.test(`${t.language} ${t.label}`),

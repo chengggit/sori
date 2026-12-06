@@ -12,16 +12,24 @@ function bridge(): DesktopBridge | undefined {
   return (window as Window & { sori?: DesktopBridge }).sori;
 }
 
+function failed<T>(cause: unknown): Response<T> {
+  return {
+    ok: false,
+    data: null,
+    error: cause instanceof Error ? cause.message : String(cause),
+  };
+}
+
 async function native<T>(call: () => Promise<T>): Promise<Response<T>> {
   try {
     return { ok: true, data: await call(), error: "" };
   } catch (cause) {
-    return {
-      ok: false,
-      data: null,
-      error: cause instanceof Error ? cause.message : String(cause),
-    };
+    return failed(cause);
   }
+}
+
+function replied<T>(call: () => Promise<Response<T>>): Promise<Response<T>> {
+  return call().catch((cause) => failed(cause));
 }
 
 const desktopPlatform: Platform = {
@@ -30,11 +38,11 @@ const desktopPlatform: Platform = {
     if (!host) return { ok: false, data: null, error: "Desktop bridge unavailable." };
     switch (command) {
       case "dictionary:view":
-        return host.invoke<Response<T>>("dictionary:view", payload);
+        return replied(() => host.invoke<Response<T>>("dictionary:view", payload));
       case "app:ping":
-        return host.invoke<Response<T>>("app:ping");
+        return replied(() => host.invoke<Response<T>>("app:ping"));
       case "dev:emit":
-        return host.invoke<Response<T>>("dev:emit", payload);
+        return replied(() => host.invoke<Response<T>>("dev:emit", payload));
       case "dialog:openDocument":
         return native(() => host.invoke<T>("dialog:openDocument"));
       case "dialog:openTranscript":
@@ -54,13 +62,15 @@ const desktopPlatform: Platform = {
       case "shell:openExternal":
         return native(() => host.invoke<T>("shell:openExternal", payload.url));
       case "analyzeText":
-        return host.invoke<Response<T>>("core:invoke", command, payload);
+        return replied(() => host.invoke<Response<T>>("core:invoke", command, payload));
       case "youtube:captionTracks":
         return native(() => host.invoke<T>("captions:tracks", payload));
       case "youtube:fetchTranscript":
         return native(() => host.invoke<T>("captions:fetch", payload));
+      case "youtube:embedSettings":
+        return native(() => host.invoke<T>("youtube:embedSettings"));
       default:
-        return host.invoke<Response<T>>("core:invoke", command, payload);
+        return replied(() => host.invoke<Response<T>>("core:invoke", command, payload));
     }
   },
   onEvent(event, listener) {
@@ -73,9 +83,13 @@ const desktopPlatform: Platform = {
 };
 
 /** Browser implementation placeholder: native-only commands stay unavailable. */
-export const webPlatform: Platform = {
-  async invoke() {
-    return { ok: false, data: null, error: "Desktop bridge unavailable in browser mode." };
+const webPlatform: Platform = {
+  invoke() {
+    return Promise.resolve({
+      ok: false,
+      data: null,
+      error: "Desktop bridge unavailable in browser mode.",
+    });
   },
   onEvent() {
     return () => {};

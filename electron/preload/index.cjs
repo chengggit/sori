@@ -8,6 +8,7 @@ const commands = Object.freeze([
   "core:invoke",
   "captions:tracks",
   "captions:fetch",
+  "youtube:embedSettings",
   "dev:emit",
   "dialog:openDocument",
   "dialog:openVideo",

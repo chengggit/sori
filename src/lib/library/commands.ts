@@ -1,3 +1,4 @@
+import type { DictionaryDefinition } from "../dictionary/lookup";
 import type { VocabularyEntry } from "../vocabulary/types";
 import type { Response } from "../../envelope";
 import { platform } from "../../platform";
@@ -6,7 +7,6 @@ export type DocumentSummary = { id: number; title: string; pdf: boolean };
 export type VideoSummary = {
   id: number;
   title: string;
-  displayTitle: string;
   seconds: number;
   duration: number;
   thumbnailUrl: string | null;
@@ -19,7 +19,6 @@ export type YouTubeHistoryEntry = {
   seconds: number;
   duration: number;
   watchedAt: number;
-  thumbnailUrl: string;
 };
 export type LibraryState = {
   documents: DocumentSummary[];
@@ -39,7 +38,7 @@ export type VocabularyDraft = {
   word: string;
   normalizedForm?: string | null;
   context: string;
-  definition?: unknown;
+  definition?: DictionaryDefinition | null;
   tags?: string[];
 };
 
@@ -107,8 +106,8 @@ export function saveWord(
   id: number | string,
   draft: VocabularyDraft,
   title = "",
-) {
-  return platform.invoke<unknown>("vocabulary:save", { kind, id, input: draft, title });
+): Promise<Response<VocabularyEntry>> {
+  return platform.invoke<VocabularyEntry>("vocabulary:save", { kind, id, input: draft, title });
 }
 
 export function findWord(
@@ -116,8 +115,13 @@ export function findWord(
   id: number | string,
   word: string,
   context: string,
-) {
-  return platform.invoke<unknown>("vocabulary:find", { kind, id, word, context });
+): Promise<Response<VocabularyEntry | null>> {
+  return platform.invoke<VocabularyEntry | null>("vocabulary:find", {
+    kind,
+    id,
+    word,
+    context,
+  });
 }
 
 export function editWord(id: number, input: VocabularyEdit) {

@@ -58,12 +58,12 @@ async function seed(page: Page, youtube = false) {
       end: i + 1,
       text: "학교에 갔어요.",
     }));
-    const vtt = (english = false) =>
+    const vtt = (body = "학교에 갔어요.") =>
       "WEBVTT\n\n" +
       cues
         .map(
           (c, i) =>
-            `00:00:${String(i).padStart(2, "0")}.000 --> 00:00:${String(i + 1).padStart(2, "0")}.000\n${english ? "We went to school." : c.text}`,
+            `00:00:${String(i).padStart(2, "0")}.000 --> 00:00:${String(i + 1).padStart(2, "0")}.000\n${body}`,
         )
         .join("\n\n");
     const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -78,8 +78,9 @@ async function seed(page: Page, youtube = false) {
         const native = channel !== "core:invoke";
         const name = native ? channel : command;
         const dataIn = native ? command : payload;
-        (window as any).watchCalls.push({ name, payload: dataIn });
+        (window as any).watchCalls.push({ name, channel, payload: dataIn });
         let data: any = null;
+        if (name === "youtube:embedSettings") data = (window as any).watchEmbedSettings ?? false;
         if (name === "video:read")
           data = { path: `/movie-${dataIn.id}.webm`, seconds: 2, sidecar: null };
         if (name === "video:expose" && (window as any).slowExposure)
@@ -101,7 +102,13 @@ async function seed(page: Page, youtube = false) {
           };
         if (name === "video:track") {
           if (payload === 3) await delay(250);
-          data = vtt(payload === 2);
+          data = vtt(
+            payload === 2
+              ? "We went to school."
+              : payload === 3
+                ? "대안 자막입니다."
+                : "학교에 갔어요.",
+          );
         }
         if (name === "video:attach")
           data = { path: "/captions.srt", name: "captions.srt", text: vtt() };
@@ -135,7 +142,9 @@ async function seed(page: Page, youtube = false) {
           saved = { id: 1, ...dataIn.input };
           data = saved;
         }
-        if (name === "library:state")
+        if (name === "library:state") {
+          if ((window as any).libraryStateFails)
+            return { ok: false, data: null, error: "Could not read the library." };
           data = {
             documents: [],
             videos: [],
@@ -143,6 +152,7 @@ async function seed(page: Page, youtube = false) {
             error: "",
             youtubeHistory: [{ youtubeId: "dQw4w9WgXcQ", seconds: 2, title: "YouTube sample" }],
           };
+        }
         if (name === "youtube:metadata") data = { title: "YouTube sample", channel: "Korean" };
         if (name === "captions:tracks" && (window as any).captionListFails)
           throw new Error("Caption list unavailable");
@@ -205,7 +215,7 @@ async function seed(page: Page, youtube = false) {
   await expect(page.getByTestId("transcript")).toBeVisible();
 }
 
-test("Qt Watch column, overlay controls, tracks, captions, seek and progress", async ({ page }) => {
+test("Watch column, overlay controls, tracks, captions, seek and progress", async ({ page }) => {
   await seed(page);
   await expect(page.getByTestId("watch-title")).toHaveText("Take Charge of My Heart S01E03");
   const stage = (await page.getByTestId("watch-stage").boundingBox())!;
@@ -238,6 +248,17 @@ test("Qt Watch column, overlay controls, tracks, captions, seek and progress", a
       ),
     )
     .toBe(true);
+});
+
+test("switching local subtitle tracks refreshes tokenized text", async ({ page }) => {
+  await seed(page);
+  await expect(page.getByTestId("primary-caption")).toContainText("학교에");
+  await page.getByRole("button", { name: "Subtitle and audio settings" }).click();
+  await chooseTrack(page, "Primary subtitle track", "3 · Alternative");
+  await expect(page.getByTestId("primary-caption")).toContainText("대안 자막입니다.");
+  await expect(page.getByTestId("primary-caption")).not.toContainText("학교에");
+  await expect(page.getByTestId("transcript")).toContainText("대안 자막입니다.");
+  await expect(page.getByTestId("transcript")).not.toContainText("학교에");
 });
 
 test("caption lookup pauses and resumes playback; full sidebar saves video context", async ({
@@ -365,6 +386,16 @@ test("YouTube destination shares transcript and saves source-specific words", as
     .toMatchObject({ kind: "youtube", id: "dQw4w9WgXcQ", title: "YouTube sample" });
 });
 
+test("YouTube watch reports a saved-position failure without blocking playback", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).libraryStateFails = true;
+  });
+  await seed(page, true);
+  await page.goto("/#/watch?v=dQw4w9WgXcQ");
+  await expect(page.getByTestId("watch-error")).toContainText("Could not read the library.");
+  await expect(page.getByTestId("youtube-player")).toBeVisible();
+});
+
 test("YouTube lists captions, defaults to Korean and lazily fetches selected languages", async ({
   page,
 }) => {
@@ -372,9 +403,7 @@ test("YouTube lists captions, defaults to Korean and lazily fetches selected lan
   await expect(page.getByTestId("primary-caption")).toContainText("학교에");
   await expect(page.getByTestId("secondary-caption")).toHaveCount(0);
   const requests = () =>
-    page.evaluate(() =>
-      (window as any).watchCalls.filter((c: any) => c.name === "captions:fetch"),
-    );
+    page.evaluate(() => (window as any).watchCalls.filter((c: any) => c.name === "captions:fetch"));
   expect(await requests()).toHaveLength(0);
   await page.getByRole("button", { name: "Subtitle settings", exact: true }).click();
   await expect(
@@ -390,6 +419,22 @@ test("YouTube lists captions, defaults to Korean and lazily fetches selected lan
   expect(await requests()).toHaveLength(1);
   await chooseTrack(page, "Secondary subtitle track", "Japanese (auto generated)");
   expect(await requests()).toHaveLength(2);
+});
+
+test("YouTube captions hide while the embedded settings sheet is open", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).watchEmbedSettings = true;
+  });
+  await seed(page, true);
+  await page.goto("/#/watch?v=dQw4w9WgXcQ");
+  await expect(page.getByTestId("primary-caption")).toBeAttached();
+  await expect(page.getByTestId("subtitle-overlay")).toHaveCSS("opacity", "0");
+  // Detection must use its own IPC channel; the core bridge has no such command.
+  const routed = await page.evaluate(() =>
+    (window as any).watchCalls.filter((call: any) => call.name === "youtube:embedSettings"),
+  );
+  expect(routed.length).toBeGreaterThan(0);
+  expect(routed.every((call: any) => call.channel === "youtube:embedSettings")).toBe(true);
 });
 
 test("another primary caption language preserves saved Korean captions when reopened offline", async ({
@@ -465,6 +510,15 @@ test("YouTube overlay fades, wakes on embedded pointer activity and stays in ful
   await page.locator("body").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Space");
   await expect(overlay).toHaveCSS("opacity", "0", { timeout: 5000 });
+  const embedCalls = () =>
+    page.evaluate(
+      () =>
+        (window as any).watchCalls.filter((call: any) => call.name === "youtube:embedSettings").length,
+    );
+  await page.waitForTimeout(600);
+  const settled = await embedCalls();
+  await page.waitForTimeout(1000);
+  expect(await embedCalls()).toBe(settled);
   await page.evaluate(() => {
     const box = document.querySelector('[data-testid="watch-stage"]')!.getBoundingClientRect();
     (window as any).watchEvent({

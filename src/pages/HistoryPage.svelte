@@ -72,7 +72,7 @@
           <HistoryRow
             {entry}
             opening={history.opening === entry.key}
-            onOpen={(event) => void open(event, entry)}
+            onOpen={(event: MouseEvent) => void open(event, entry)}
             onVisible={() => history.requestThumbnail(entry)}
             onArtworkError={() => history.requestThumbnail(entry, true)}
             artworkVersion={entry.id ? (history.artworkVersions[entry.id] ?? 0) : 0}
