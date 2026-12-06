@@ -96,26 +96,28 @@
         bind:value={vocabulary.query}
       />
     </div>
-    <Select
-      class="font-medium"
-      label="Filter by type"
-      value={vocabulary.typeFilter}
-      options={vocabulary.types.map((type) => ({ value: type, label: type }))}
-      style="width: 132px"
-      onValueChange={(value: string) => (vocabulary.typeFilter = value)}
-    >
-      {#snippet icon()}<Filter size={14} aria-hidden="true" />{/snippet}
-    </Select>
-    <Select
-      class="font-medium"
-      label="Sort vocabulary"
-      value={vocabulary.sort}
-      options={sortOptions.map((sort) => ({ value: sort, label: sort }))}
-      style="width: 132px"
-      onValueChange={(value) => (vocabulary.sort = value as WordSort)}
-    >
-      {#snippet icon()}<ArrowUpDown size={14} aria-hidden="true" />{/snippet}
-    </Select>
+    <div class="filters-end">
+      <Select
+        class="font-medium"
+        label="Filter by type"
+        value={vocabulary.typeFilter}
+        options={vocabulary.types.map((type) => ({ value: type, label: type }))}
+        style="width: 132px"
+        onValueChange={(value: string) => (vocabulary.typeFilter = value)}
+      >
+        {#snippet icon()}<Filter size={14} aria-hidden="true" />{/snippet}
+      </Select>
+      <Select
+        class="font-medium"
+        label="Sort vocabulary"
+        value={vocabulary.sort}
+        options={sortOptions.map((sort) => ({ value: sort, label: sort }))}
+        style="width: 132px"
+        onValueChange={(value) => (vocabulary.sort = value as WordSort)}
+      >
+        {#snippet icon()}<ArrowUpDown size={14} aria-hidden="true" />{/snippet}
+      </Select>
+    </div>
   </div>
   {#if vocabulary.error}<div role="alert" class="load-error" data-testid="vocabulary-error">
       <p>{vocabulary.error}</p>
@@ -251,12 +253,19 @@
     gap: 8px;
     margin-bottom: 14px;
     align-items: center;
+    justify-content: space-between;
     flex-wrap: wrap;
   }
   .search-field {
     position: relative;
     flex: 1;
     min-width: 200px;
+    max-width: 560px;
+  }
+  .filters-end {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
   }
   .search-field :global(svg) {
     position: absolute;
