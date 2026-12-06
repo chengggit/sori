@@ -264,7 +264,7 @@
         <span>Text</span>
         <textarea
           aria-label="Text"
-          class="[field-sizing:fixed] max-h-none min-h-16 flex-1 rounded-xl border border-input bg-card p-3 font-[family-name:var(--font-mixed)] text-[15px] font-normal outline-none placeholder:text-muted-foreground"
+          class="[field-sizing:fixed] max-h-none min-h-16 flex-1 rounded-xl border border-border bg-input p-3 font-[family-name:var(--font-mixed)] text-[15px] font-normal outline-none placeholder:text-muted-foreground"
           placeholder="Paste or type Korean text"
           bind:value={draftText}
           disabled={library.busy}></textarea>

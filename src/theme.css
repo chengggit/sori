@@ -29,7 +29,8 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --input: oklch(0.915 0.006 130);
+  --input: oklch(0.991 0.002 145);
+  --control: oklch(0.915 0.006 130);
   --ring: oklch(0.708 0 0);
   --accent: oklch(0.469 0.114 131);
   --on-accent: oklch(0.985 0 0);
@@ -64,7 +65,8 @@
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
-  --input: oklch(1 0 0 / 15%);
+  --input: oklch(0.205 0 0);
+  --control: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
   --accent: oklch(0.772 0.108 130);
   --on-accent: oklch(0.205 0 0);

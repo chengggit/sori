@@ -149,7 +149,7 @@
             </label>
             <label class="grid gap-2">
               Text<textarea
-                class="min-h-36 rounded-xl border border-input bg-card p-3"
+                class="min-h-36 rounded-xl border border-border bg-input p-3"
                 placeholder="Paste or type Korean text"
                 bind:value={model.text}
                 disabled={model.busy || moving}></textarea>
