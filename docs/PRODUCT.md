@@ -49,10 +49,11 @@ Recent lookup results are cached only for the open document session.
 - Fetch available Korean captions first, select a second language on demand, and
   reuse saved Korean transcripts offline.
 - Show subscribed uploads on Home from each channel's public `UU...` uploads
-  playlist, with Shorts and live streams filtered out by duration and title;
-  search and browse topics in Explore. The stored uploads playlist ID drives the
-  feed. Public RSS is a fallback when a playlist page is unavailable, and there
-  Shorts are also dropped by comparing against the channel's Shorts tab. If both
+  playlist, with Shorts, ongoing live streams and titled live broadcasts filtered
+  out by length, badge and title; search and browse topics in Explore. The stored
+  uploads playlist ID drives the feed. Public RSS is a fallback when a playlist
+  page is unavailable, and there Shorts are also dropped by comparing against the
+  channel's Shorts tab. If both
   fail for some channels while others load, the feed keeps the successful videos
   and shows a non-blocking notice with Retry. There is no older-history
   pagination.

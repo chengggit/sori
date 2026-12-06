@@ -372,7 +372,7 @@ fn badge_seconds(text: &str) -> Option<u64> {
 pub fn playlist_videos(data: &Value, channel: &str) -> Vec<Video> {
     let mut found = Vec::new();
     collect_by_key(data, "lockupViewModel", &mut found);
-    found
+    let videos: Vec<Video> = found
         .into_iter()
         .filter(|lock| {
             lock.get("contentType").and_then(Value::as_str) == Some("LOCKUP_CONTENT_TYPE_VIDEO")
@@ -439,6 +439,25 @@ pub fn playlist_videos(data: &Value, channel: &str) -> Vec<Video> {
                 duration_seconds: seconds,
             })
         })
+        .collect();
+    drop_unbadged_streams(videos)
+}
+
+/// Ongoing live streams carry no duration badge on the playlist page. They are
+/// dropped only when the page badges at least four in five rows, so a page
+/// variant that omits badges does not empty the channel.
+fn drop_unbadged_streams(videos: Vec<Video>) -> Vec<Video> {
+    let total = videos.len();
+    let badged = videos
+        .iter()
+        .filter(|video| video.duration_seconds.is_some())
+        .count();
+    if total == 0 || badged * 5 < total * 4 {
+        return videos;
+    }
+    videos
+        .into_iter()
+        .filter(|video| video.duration_seconds.is_some())
         .collect()
 }
 
@@ -726,5 +745,60 @@ mod tests {
             videos[0].channel_thumbnail.as_deref(),
             Some("https://yt3.ggpht.com/channel-avatar")
         );
+    }
+
+    fn badge_row(id: &str, title: &str, badge: Option<&str>) -> serde_json::Value {
+        let overlays = match badge {
+            Some(text) => json!([{"thumbnailBottomOverlayViewModel": {"badges": [
+                {"thumbnailBadgeViewModel": {"text": text}}
+            ]}}]),
+            None => json!([]),
+        };
+        json!({"lockupViewModel": {
+            "contentId": id,
+            "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+            "metadata": {"lockupMetadataViewModel": {
+                "title": {"content": title},
+                "metadata": {"contentMetadataViewModel": {"metadataRows": [
+                    {"metadataParts": [{"text": {"content": "Channel"}}]},
+                    {"metadataParts": [{"text": {"content": "조회수 9,300회"}}, {"text": {"content": "5일 전"}}]}
+                ]}}
+            }},
+            "contentImage": {"thumbnailViewModel": {"overlays": overlays}}
+        }})
+    }
+
+    #[test]
+    fn playlist_parsing_drops_an_ongoing_stream_when_rows_carry_badges() {
+        // An ongoing live stream has no duration badge, unlike its neighbours.
+        let data = json!({"contents": {"items": [
+            badge_row("dQw4w9WgXcQ", "A long lesson", Some("34:18")),
+            badge_row("abcdefghijk", "Ongoing stream", None),
+            badge_row("abcdefghijl", "Another lesson", Some("21:00")),
+            badge_row("abcdefghijm", "A third lesson", Some("1:02:00")),
+            badge_row("abcdefghijn", "A fourth lesson", Some("12:30"))
+        ]}});
+        let videos = playlist_videos(&data, "Channel");
+        assert_eq!(
+            videos
+                .iter()
+                .map(|video| video.id.as_str())
+                .collect::<Vec<_>>(),
+            ["dQw4w9WgXcQ", "abcdefghijl", "abcdefghijm", "abcdefghijn"]
+        );
+    }
+
+    #[test]
+    fn playlist_parsing_keeps_unknown_durations_when_a_page_omits_badges() {
+        // A page variant without badges must not empty the channel.
+        let data = json!({"contents": {"items": [
+            badge_row("dQw4w9WgXcQ", "A lesson", None),
+            badge_row("abcdefghijk", "Another lesson", None),
+            badge_row("abcdefghijl", "A badged lesson", Some("12:00")),
+            badge_row("abcdefghijm", "A last lesson", None)
+        ]}});
+        let videos = playlist_videos(&data, "Channel");
+        assert_eq!(videos.len(), 4);
+        assert_eq!(videos[0].duration_seconds, None);
     }
 }
