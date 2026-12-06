@@ -24,6 +24,28 @@ and YouTube features need an internet connection.
 
 Download the latest version from the [releases page](https://github.com/chengggit/sori/releases/latest).
 
+Windows builds are unsigned and macOS builds are not notarized, so the system
+may warn you the first time you open the app.
+
+- **Windows:** choose **More info**, then **Run anyway**.
+- **macOS:** macOS may say Sori is **damaged** or **corrupted**. That is the
+  missing notarization, not a broken download. Move Sori to **Applications**,
+  then clear the download flag:
+
+  ```sh
+  xattr -cr "/Applications/Sori.app"
+  ```
+
+  If it still refuses to open:
+
+  ```sh
+  sudo xattr -rd com.apple.quarantine "/Applications/Sori.app"
+  ```
+
+  Only do this for a build you trust; it removes macOS's download quarantine
+  from that app. If the dialog says **unidentified developer** instead,
+  right-click the app and choose **Open**.
+
 To build and run it from source, see [DEVELOPING.md](DEVELOPING.md#build-from-source).
 
 ### Usage
