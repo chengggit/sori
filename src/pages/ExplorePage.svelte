@@ -71,7 +71,6 @@
         aria-label="Search"
         class="bg-card dark:bg-card"
         data-testid="youtube-search"
-        disabled={!query.trim()}
       >
         <Search size={16} />
       </Button>

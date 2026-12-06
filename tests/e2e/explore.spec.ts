@@ -135,6 +135,11 @@ async function search(page: Page, query: string) {
   await input.press("Enter");
 }
 
+test("search is available before a query is typed", async ({ page }) => {
+  await seed(page);
+  await expect(page.getByTestId("youtube-search")).toBeEnabled();
+});
+
 test("topics, shared cards, Watch links and return context", async ({ page }) => {
   await seed(page);
   await page.getByRole("button", { name: "History", exact: true }).click();
