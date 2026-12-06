@@ -7,7 +7,6 @@ export type DocumentSummary = { id: number; title: string; pdf: boolean };
 export type VideoSummary = {
   id: number;
   title: string;
-  displayTitle: string;
   seconds: number;
   duration: number;
   thumbnailUrl: string | null;
@@ -20,7 +19,6 @@ export type YouTubeHistoryEntry = {
   seconds: number;
   duration: number;
   watchedAt: number;
-  thumbnailUrl: string;
 };
 export type LibraryState = {
   documents: DocumentSummary[];

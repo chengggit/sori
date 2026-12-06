@@ -14,7 +14,6 @@ async function seed(page: Page, empty = false) {
         : [3, 4, 5].map((id, i) => ({
             id,
             title: `Take.Charge.of.My.Heart.S01E0${3 - i}.1080p`,
-            displayTitle: `Take Charge of My Heart S01E0${3 - i}`,
             seconds: [348, 3563, 1591][i],
             duration: [3873, 3569, 3716][i],
             thumbnailUrl: null,
@@ -76,7 +75,6 @@ async function seed(page: Page, empty = false) {
             videos.push({
               id: 12,
               title: "Imported video",
-              displayTitle: "Imported video",
               seconds: 0,
               duration: 0,
               thumbnailUrl: null,

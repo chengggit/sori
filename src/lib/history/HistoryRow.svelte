@@ -8,7 +8,7 @@
   import { Film } from "@lucide/svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import { formatTime } from "$lib/video/time";
-  import { normalizeDisplayText } from "$lib/text";
+  import { displayTitle, normalizeDisplayText } from "$lib/text";
   import { historyLink, historyThumbnail, type HistoryEntry } from "./entries";
   let {
     entry,
@@ -28,7 +28,11 @@
   let row: HTMLAnchorElement;
   let failed = $state(false);
   const thumbnail = $derived(historyThumbnail(entry));
-  const title = $derived(normalizeDisplayText(entry.displayTitle || entry.title || "Untitled"));
+  const title = $derived(
+    normalizeDisplayText(
+      entry.kind === "local" ? displayTitle(entry.title || "Untitled") : entry.title || "Untitled",
+    ),
+  );
   const progress = $derived(
     entry.duration > 0 ? Math.min(100, Math.max(0, (entry.seconds / entry.duration) * 100)) : 0,
   );

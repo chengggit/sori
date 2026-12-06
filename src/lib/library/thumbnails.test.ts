@@ -13,7 +13,6 @@ function summary(id: number): VideoSummary {
   return {
     id,
     title: `Video ${id}`,
-    displayTitle: `Video ${id}`,
     seconds: 0,
     duration: 60,
     thumbnailUrl: "file:///managed/1.jpg",

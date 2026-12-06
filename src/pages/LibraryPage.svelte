@@ -18,7 +18,7 @@
     type VideoSummary,
   } from "$lib/library/commands";
   import { openVideoPicker } from "$lib/video/commands";
-  import { normalizeDisplayText } from "$lib/text";
+  import { displayTitle, normalizeDisplayText } from "$lib/text";
   import { platform } from "../platform";
 
   const library = new LibraryModel();
@@ -39,7 +39,9 @@
   );
   const videos = $derived(
     library.videos.filter((item) =>
-      normalizeDisplayText(`${item.displayTitle} ${item.title}`).toLocaleLowerCase().includes(search),
+      normalizeDisplayText(`${displayTitle(item.title)} ${item.title}`)
+        .toLocaleLowerCase()
+        .includes(search),
     ),
   );
 
@@ -309,7 +311,7 @@
     <Sheet.Header>
       <Sheet.Title>{removal?.video ? "Remove video" : "Delete text"}</Sheet.Title><Sheet.Description>
         {removal?.video
-          ? `Remove “${normalizeDisplayText((removal.item as VideoSummary).displayTitle || removal.item.title)}” from your library? The video file stays on disk.`
+          ? `Remove “${normalizeDisplayText(displayTitle(removal.item.title))}” from your library? The video file stays on disk.`
           : `Delete “${normalizeDisplayText(removal?.item.title ?? "")}” from your library?`}
       </Sheet.Description>
     </Sheet.Header>
