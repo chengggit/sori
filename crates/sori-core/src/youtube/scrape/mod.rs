@@ -154,11 +154,7 @@ fn rss_uploads(channel: &Channel) -> Result<Vec<Video>, ScrapeError> {
         .unwrap_or_default();
     Ok(rss::fetch(&channel.channel_id)?
         .into_iter()
-        .filter(|video| {
-            !shorts.contains(&video.id)
-                && !parse::short_by_title(&video.title)
-                && !parse::live_by_title(&video.title)
-        })
+        .filter(|video| !shorts.contains(&video.id) && !parse::short_by_title(&video.title))
         .collect())
 }
 

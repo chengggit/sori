@@ -182,8 +182,8 @@ pub fn valid_channel_id(id: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
 }
 
-/// Title-based fallback for Shorts and live broadcasts, matching the previous
-/// feed's behavior when per-video details are unavailable.
+/// Title-based fallback for Shorts, matching the previous feed's behavior when
+/// per-video details are unavailable.
 pub fn short_by_title(title: &str) -> bool {
     let lower = title.to_lowercase();
     lower.contains("#shorts")
@@ -191,14 +191,6 @@ pub fn short_by_title(title: &str) -> bool {
         || lower
             .split(|c: char| !c.is_alphanumeric())
             .any(|word| word == "shorts")
-}
-
-pub fn live_by_title(title: &str) -> bool {
-    let lower = title.to_lowercase();
-    lower.contains("라이브")
-        || lower
-            .split(|c: char| !c.is_alphanumeric())
-            .any(|word| word == "live" || word == "lives")
 }
 
 /// Walk search page JSON in display order, collecting video renderers.
@@ -384,7 +376,7 @@ pub fn playlist_videos(data: &Value, channel: &str) -> Vec<Video> {
             }
             let metadata = lock.get("metadata")?.get("lockupMetadataViewModel")?;
             let title = decode_html(metadata.get("title")?.get("content")?.as_str()?);
-            if title.is_empty() || short_by_title(&title) || live_by_title(&title) {
+            if title.is_empty() || short_by_title(&title) {
                 return None;
             }
             let mut badges = Vec::new();
@@ -691,10 +683,22 @@ mod tests {
 
     #[test]
     fn title_filters_handle_punctuation_and_case() {
-        assert!(live_by_title("A lesson (LIVE)"));
-        assert!(live_by_title("라이브 방송"));
         assert!(short_by_title("Quick tip #Shorts"));
-        assert!(!live_by_title("Living in Seoul"));
+        assert!(short_by_title("한국어 쇼츠 모음"));
+        assert!(!short_by_title("Shortsighted planning"));
+    }
+
+    #[test]
+    fn a_long_video_that_mentions_live_in_its_title_is_kept() {
+        // Only live status, never the title word, decides; the word alone
+        // dropped legitimate uploads such as "Live from Seoul".
+        let data = json!({"contents": {"items": [
+            badge_row("dQw4w9WgXcQ", "Live from Seoul", Some("42:10")),
+            badge_row("abcdefghijk", "[라이브] 예절 특집", Some("1:22:00")),
+            badge_row("abcdefghijl", "Where she lives", Some("18:05"))
+        ]}});
+        let videos = playlist_videos(&data, "Channel");
+        assert_eq!(videos.len(), 3);
     }
 
     #[test]
