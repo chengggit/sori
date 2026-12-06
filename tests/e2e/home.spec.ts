@@ -257,34 +257,30 @@ test("Home retains its feed across page switches and refreshes only on request",
   await expect.poll(feedCount).toBe(count + 1);
 });
 
-test("feed order switches between mixed and newest and persists", async ({ page }) => {
+test("feed order toggles between mixed and newest and persists", async ({ page }) => {
   await seed(page);
   await page.goto("/#/home");
   await expect(page.locator(".video-card")).toHaveCount(9);
-  const order = page.getByRole("group", { name: "Feed order" });
-  const mixed = order.getByRole("button", { name: "Mixed", exact: true });
-  const newest = order.getByRole("button", { name: "Newest", exact: true });
-  await expect(mixed).toHaveAttribute("aria-pressed", "true");
-  await expect(newest).toHaveAttribute("aria-pressed", "false");
-  expect(await mixed.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(
-    await newest.evaluate((element) => getComputedStyle(element).backgroundColor),
+  const toggle = page.getByTestId("feed-order");
+  await expect(toggle).toHaveText("Mixed");
+  await expect(toggle).toHaveAccessibleName("Feed order: Mixed. Switch to Newest.");
+  expect(await toggle.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+    "rgba(0, 0, 0, 0)",
   );
   const expected = await page.evaluate(() =>
     (window as any).homeFeedVideos.map((video: { title: string }) => video.title),
   );
-  await newest.click();
-  await expect(newest).toHaveAttribute("aria-pressed", "true");
+  await toggle.click();
+  await expect(toggle).toHaveText("Newest");
+  await expect(toggle).toHaveAccessibleName("Feed order: Newest. Switch to Mixed.");
   await expect(page.locator(".video-card h3")).toHaveText(expected);
   await page.reload();
   await expect(page.locator(".video-card")).toHaveCount(9);
-  await expect(
-    page.getByRole("group", { name: "Feed order" }).getByRole("button", { name: "Newest" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  const reloaded = page.getByTestId("feed-order");
+  await expect(reloaded).toHaveText("Newest");
   await expect(page.locator(".video-card h3")).toHaveText(expected);
-  await page.getByRole("group", { name: "Feed order" }).getByRole("button", { name: "Mixed" }).click();
-  await expect(
-    page.getByRole("group", { name: "Feed order" }).getByRole("button", { name: "Mixed" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await reloaded.click();
+  await expect(page.getByTestId("feed-order")).toHaveText("Mixed");
 });
 
 test("search discards obsolete responses and exposes recoverable errors", async ({ page }) => {

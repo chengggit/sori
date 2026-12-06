@@ -2,11 +2,6 @@ import type { YouTubeVideo } from "./commands";
 
 export type FeedOrder = "mixed" | "newest";
 
-export const feedOrders: { value: FeedOrder; label: string }[] = [
-  { value: "mixed", label: "Mixed" },
-  { value: "newest", label: "Newest" },
-];
-
 /** Rust supplies newest-first uploads. Keep the newest, then mix the remaining channels' videos. */
 export function mixSubscriptionFeed(videos: YouTubeVideo[], random = Math.random): YouTubeVideo[] {
   const mixed = [...videos];

@@ -3,7 +3,16 @@
   import { onMount, untrack } from "svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import LoadingIndicator from "$lib/youtube/LoadingIndicator.svelte";
-  import { ArrowRight, Film, Link, RefreshCw, Search, Users } from "@lucide/svelte";
+  import {
+    ArrowDownWideNarrow,
+    ArrowRight,
+    Film,
+    Link,
+    RefreshCw,
+    Search,
+    Shuffle,
+    Users,
+  } from "@lucide/svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import { Button } from "$lib/components/ui/button";
   import DiscoveryResults from "$lib/home/DiscoveryResults.svelte";
@@ -14,7 +23,6 @@
   import { loadVideoThumbnail } from "$lib/library/thumbnails";
   import type { Discovery } from "$lib/home/discovery.svelte";
   import { formatTime, recentVideo, watchLink, type ResumeEntry } from "$lib/home/resume";
-  import { feedOrders } from "$lib/youtube/feed";
   import { displayTitle } from "$lib/text";
   import { youtubeThumbnail } from "$lib/youtube/artwork";
 
@@ -29,6 +37,8 @@
   const progress = $derived(
     recent?.duration ? Math.min(100, Math.max(0, (recent.seconds / recent.duration) * 100)) : 0,
   );
+  const feedOrderLabel = $derived(discovery.feedOrder === "mixed" ? "Mixed" : "Newest");
+  const nextFeedOrderLabel = $derived(discovery.feedOrder === "mixed" ? "Newest" : "Mixed");
   const thumbnail = $derived(
     recent?.youtubeId
       ? youtubeThumbnail(recent.youtubeId, "mqdefault")
@@ -129,22 +139,28 @@
   <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
     <div>
       <p class="mb-1 text-xs font-medium tracking-widest text-muted-foreground">DISCOVER</p>
-      <h2 id="discover-heading" class="text-2xl font-semibold">
-        {discovery.query ? `Results for “${discovery.query}”` : "Videos on YouTube"}
-      </h2>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id="discover-heading" class="text-2xl font-semibold">
+          {discovery.query ? `Results for “${discovery.query}”` : "Videos on YouTube"}
+        </h2>
+        {#if !discovery.query}<Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            data-testid="feed-order"
+            class="h-7 px-1.5 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+            aria-label={`Feed order: ${feedOrderLabel}. Switch to ${nextFeedOrderLabel}.`}
+            title={`Switch to ${nextFeedOrderLabel.toLowerCase()} order`}
+            onclick={() => discovery.setFeedOrder(discovery.feedOrder === "mixed" ? "newest" : "mixed")}
+          >
+            {#if discovery.feedOrder === "mixed"}<Shuffle size={14} />{:else}<ArrowDownWideNarrow
+                size={14}
+              />{/if}
+            {feedOrderLabel}
+          </Button>{/if}
+      </div>
     </div>
     <div class="flex gap-2">
-      {#if !discovery.query}<div class="feed-order" role="group" aria-label="Feed order">
-          {#each feedOrders as option (option.value)}<Button
-              variant="outline"
-              size="sm"
-              type="button"
-              aria-pressed={discovery.feedOrder === option.value}
-              onclick={() => discovery.setFeedOrder(option.value)}
-            >
-              {option.label}
-            </Button>{/each}
-        </div>{/if}
       <Button
         variant="outline"
         size="sm"
@@ -269,15 +285,6 @@
     background: var(--chip);
     border-radius: 12px;
     overflow: hidden;
-  }
-  .feed-order {
-    display: inline-flex;
-    gap: 4px;
-  }
-  .feed-order :global(button[aria-pressed="true"]) {
-    background: var(--chip);
-    border-color: transparent;
-    box-shadow: none;
   }
   .video-results {
     position: relative;
