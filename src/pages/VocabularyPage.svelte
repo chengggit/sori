@@ -86,7 +86,6 @@
   }}
 />
 <div class="vocabulary-page" data-testid="vocabulary-page">
-  <p class="count" data-testid="vocabulary-count">{vocabulary.countLabel}</p>
   <div class="filters">
     <div class="search-field">
       <Search size={16} aria-hidden="true" /><Input
@@ -119,6 +118,7 @@
       </Select>
     </div>
   </div>
+  <p class="count" data-testid="vocabulary-count">{vocabulary.countLabel}</p>
   {#if vocabulary.error}<div role="alert" class="load-error" data-testid="vocabulary-error">
       <p>{vocabulary.error}</p>
       <Button
@@ -278,7 +278,7 @@
   }
   .search-field :global(input) {
     padding-left: 36px;
-    border-radius: 10px;
+    border-radius: 12px;
     height: 38px;
   }
   .word-list {

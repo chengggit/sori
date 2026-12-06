@@ -69,7 +69,7 @@
         size="icon"
         type="submit"
         aria-label="Search"
-        class="bg-card dark:bg-card"
+        class="h-[38px] w-[38px] bg-card dark:bg-card"
         data-testid="youtube-search"
       >
         <Search size={16} />
@@ -151,7 +151,7 @@
     align-items: center;
     gap: 16px;
     justify-content: space-between;
-    margin: 4px 0 14px;
+    margin: 0 0 14px;
     flex-wrap: wrap;
   }
   .search {
@@ -159,7 +159,7 @@
     gap: 8px;
     flex: 1;
     min-width: 240px;
-    max-width: 560px;
+    max-width: 606px;
   }
   .search-field {
     position: relative;
@@ -178,6 +178,7 @@
   .search-field :global(input) {
     padding-left: 36px;
     border-radius: 12px;
+    height: 38px;
   }
   .actions {
     display: flex;

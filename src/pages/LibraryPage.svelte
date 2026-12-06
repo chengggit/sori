@@ -124,11 +124,14 @@
 
 <div class="library-page">
   <div class="library-toolbar">
-    <div class="relative w-full max-w-[440px]">
-      <Search class="pointer-events-none absolute top-3 left-3 text-muted-foreground" size={15} />
+    <div class="relative w-full max-w-[560px]">
+      <Search
+        class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+        size={16}
+      />
       <Input
         bind:ref={searchField}
-        class="h-[38px] pl-9 text-[13px]"
+        class="h-[38px] rounded-xl pl-9"
         placeholder="Search your library"
         aria-label="Search your library"
         bind:value={query}
