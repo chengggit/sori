@@ -6,7 +6,15 @@ const none = { full: false, native: false, frontend: false, electron: false, set
 const full = { full: true, native: true, frontend: true, electron: true, setup: true };
 
 test("documentation-only changes do not select builds", () => {
-  assert.deepEqual(selectChecks(["README.md", "docs/ARCHITECTURE.md", ".github/releases/v1.md"]), none);
+  assert.deepEqual(
+    selectChecks([
+      "README.md",
+      "docs/ARCHITECTURE.md",
+      ".github/releases/v1.md",
+      "images/pdf_view.png",
+    ]),
+    none,
+  );
 });
 
 for (const [path, selected] of [
