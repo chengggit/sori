@@ -18,6 +18,13 @@ and YouTube features need an internet connection.
 
 ![](images/pdf_view.webp)
 
+## Known limitations
+
+- YouTube search, subscriptions and caption fetching read public YouTube
+  endpoints that can change or rate-limit, so those features can fail and ask
+  you to retry. Offline features keep working.
+- macOS builds target Apple silicon (arm64) only.
+
 ## Getting started
 
 ### Installation

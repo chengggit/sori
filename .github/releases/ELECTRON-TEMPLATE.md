@@ -5,22 +5,16 @@ an Electron release. A `v*` tag push builds package artifacts after validation.
 Use this file as the description when creating the GitHub release manually; CI
 does not create or publish the release.
 
-## What's included
+## What's new
 
-- Local reading, watching, Korean analysis and vocabulary, all offline.
-- Embedded dictionaries and optional YouTube features. YouTube search, channel
-  subscriptions from uploads playlists (RSS fallback), playback and captions
-  need no API key or account.
-
-## Platform notes
-
-- Linux AppImage, Windows per-user installer, and macOS DMG.
-- Windows builds are unsigned; macOS builds are not notarized.
-- Packages bundle Kiwi resources and FFmpeg/FFprobe; verify SHA256SUMS.txt.
+- Describe what this release adds or changes, in user-facing terms. App-wide
+  capabilities belong in the README, not in release notes.
 
 ## Known limitations
 
-- Search is best-effort: unofficial public endpoints can change or rate-limit,
-  and failures surface a readable error with Retry rather than placeholder results.
-- Review the known limitations in [the release guide](../../docs/RELEASING.md)
-  and record any additional issues found while validating these packages.
+- List only limitations of what this release adds or changes. App-wide
+  limitations belong in the README, not in release notes.
+- Delete this section when the release has none.
+
+This is an early release, so bug reports and feedback are very welcome. If
+something breaks or feels confusing, please open an issue.

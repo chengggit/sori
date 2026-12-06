@@ -78,7 +78,9 @@ npm run checksums  # hashes files in release/; does not build or publish
 1. Set the version in `package.json` and lockfile metadata. Installer filenames
    use that version and `electron-builder.yml`'s `artifactName`; the tag matches it.
 2. Copy [the template](../.github/releases/ELECTRON-TEMPLATE.md) to
-   `.github/releases/<tag>.md`, fill it in and commit it before tagging.
+   `.github/releases/<tag>.md`, fill it in and commit it before tagging. Notes
+   describe this release only; app-wide capabilities and limitations belong in
+   the README.
 3. Finish integration review and required checks, then push the `v*` tag from
    the reviewed commit.
 4. Wait for all three `(package)` jobs, download the artifacts and test the
