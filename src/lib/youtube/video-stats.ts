@@ -8,6 +8,56 @@ const koreanUnits = {
   개월: "month",
   년: "year",
 } as const;
+const minute = 60_000;
+const hour = 60 * minute;
+const day = 24 * hour;
+const week = 7 * day;
+const month = 30 * day;
+const year = 365 * day;
+const koreanAges: Record<string, number> = {
+  초: 1_000,
+  분: minute,
+  시간: hour,
+  일: day,
+  주: week,
+  개월: month,
+  달: month,
+  년: year,
+};
+const englishAges: Record<string, number> = {
+  second: 1_000,
+  minute,
+  hour,
+  day,
+  week,
+  month,
+  year,
+};
+const compactAges: Record<string, number> = { s: 1_000, h: hour, d: day, w: week, y: year };
+
+/** Parse ISO dates and the relative labels used by uploads playlists and search. */
+export function publishedTimestamp(date: string | null | undefined, now = Date.now()) {
+  if (!date) return null;
+  const timestamp = Date.parse(date);
+  if (Number.isFinite(timestamp)) return timestamp;
+  const text = date
+    .trim()
+    .replace(/^streamed\s+/i, "")
+    .replace(/^실시간\s*스트리밍\s*/, "");
+  if (/^(just now|today|오늘|방금 전)$/i.test(text)) return now;
+  if (/^(yesterday|어제)$/i.test(text)) return now - day;
+  const korean = /^(\d+)\s*(초|분|시간|일|주|개월|달|년)\s*전$/.exec(text);
+  const english = /^(\d+)\s*(second|minute|hour|day|week|month|year)s?\s*ago$/i.exec(text);
+  const compact = /^(\d+)\s*(s|h|d|w|y)\s*ago$/i.exec(text);
+  const amount = Number(korean?.[1] ?? english?.[1] ?? compact?.[1]);
+  if (!Number.isFinite(amount)) return null;
+  const size = korean
+    ? koreanAges[korean[2]]
+    : english
+      ? englishAges[english[2].toLowerCase()]
+      : compactAges[compact![2].toLowerCase()];
+  return size ? now - amount * size : null;
+}
 function koreanRelativeLabel(date: string) {
   const text = date.trim();
   if (text === "방금 전") return "Just now";

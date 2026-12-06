@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { postedLabel, viewLabel } from "./video-stats";
+import { postedLabel, publishedTimestamp, viewLabel } from "./video-stats";
 it("formats actual counts without inventing unavailable statistics", () => {
   expect(viewLabel(9300)).toBe("9.3K views");
   expect(viewLabel(0)).toBe("0 views");
@@ -20,4 +20,18 @@ it("formats relative publish times and omits invalid dates", () => {
   expect(postedLabel("1시간 전", now)).toBe("1 hour ago");
   expect(postedLabel("방금 전", now)).toBe("Just now");
   expect(postedLabel("어제", now)).toBe("Yesterday");
+});
+it("parses actual and relative publish labels for ordering", () => {
+  const now = Date.parse("2026-11-30T00:00:00Z");
+  const day = 86_400_000;
+  expect(publishedTimestamp("2026-11-29T00:00:00Z", now)).toBe(Date.parse("2026-11-29T00:00:00Z"));
+  expect(publishedTimestamp("2 days ago", now)).toBe(now - 2 * day);
+  expect(publishedTimestamp("5일 전", now)).toBe(now - 5 * day);
+  expect(publishedTimestamp("3 hours ago", now)).toBe(now - 3 * 3_600_000);
+  expect(publishedTimestamp("2d ago", now)).toBe(now - 2 * day);
+  expect(publishedTimestamp("2개월 전", now)).toBe(now - 60 * day);
+  expect(publishedTimestamp("방금 전", now)).toBe(now);
+  expect(publishedTimestamp("어제", now)).toBe(now - day);
+  expect(publishedTimestamp("unknown", now)).toBeNull();
+  expect(publishedTimestamp(null, now)).toBeNull();
 });

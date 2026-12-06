@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isFeedOrder, mixSubscriptionFeed, orderFeed } from "./feed";
+import { isFeedOrder, mixSubscriptionFeed, newestFirst, orderFeed } from "./feed";
 import type { YouTubeVideo } from "./commands";
 
 const videos: YouTubeVideo[] = Array.from({ length: 6 }, (_, i) => ({
@@ -31,11 +31,33 @@ describe("subscription feed ordering", () => {
 });
 
 describe("feed order", () => {
-  it("keeps backend order for newest without changing the source", () => {
+  it("sorts all channels by published date without changing the source", () => {
+    const interleaved: YouTubeVideo[] = [
+      { id: "a", title: "A", channel: "Channel A", thumbnail: "", publishedAt: "2 days ago" },
+      { id: "b", title: "B", channel: "Channel B", thumbnail: "", publishedAt: "5일 전" },
+      { id: "c", title: "C", channel: "Channel A", thumbnail: "", publishedAt: "3 hours ago" },
+      { id: "d", title: "D", channel: "Channel B", thumbnail: "", publishedAt: "2026-12-02T00:00:00Z" },
+      { id: "e", title: "E", channel: "Channel A", thumbnail: "", publishedAt: "unknown" },
+    ];
+    const now = Date.parse("2026-12-06T12:00:00Z");
+    expect(newestFirst(interleaved, now).map((video) => video.id)).toEqual(["c", "a", "d", "b", "e"]);
+    expect(interleaved.map((video) => video.id)).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  it("sorts newest without changing the source", () => {
     const newest = orderFeed(videos, "newest");
     expect(newest).toEqual(videos);
     expect(newest).not.toBe(videos);
     expect(newest[0]).toBe(videos[0]);
+  });
+
+  it("pins the actual newest upload before shuffling", () => {
+    const interleaved: YouTubeVideo[] = [
+      { id: "old", title: "Old", channel: "Channel A", thumbnail: "", publishedAt: "1 week ago" },
+      { id: "new", title: "New", channel: "Channel B", thumbnail: "", publishedAt: "1 hour ago" },
+      { id: "mid", title: "Mid", channel: "Channel A", thumbnail: "", publishedAt: "2 days ago" },
+    ];
+    expect(orderFeed(interleaved, "shuffle", () => 0)[0].id).toBe("new");
   });
 
   it("pins and mixes only for the shuffle order", () => {

@@ -19,6 +19,17 @@ async function seed(page: Page) {
       title,
       channel: index % 2 ? "한국 일상" : "Korean Culture Podcast",
     }));
+    const feedDates = [
+      "2 days ago",
+      "5일 전",
+      "3 hours ago",
+      "1 week ago",
+      "1 hour ago",
+      "4 days ago",
+      "30 minutes ago",
+      "2 weeks ago",
+      "1 year ago",
+    ];
     (window as any).homeFeedVideos = videos;
     (window as any).homeRequests = [];
     (window as any).sori = {
@@ -64,12 +75,13 @@ async function seed(page: Page) {
         if (command === "youtube:feed") {
           await new Promise((resolve) => setTimeout(resolve, (window as any).homeDelay ?? 0));
           const updated = (window as any).homeUpdated;
-          const feedVideos = videos.map((video) => ({
+          const feedVideos = videos.map((video, index) => ({
             ...video,
             ...((window as any).homeFeedAvatars
               ? { channelThumbnail: "https://yt3.ggpht.com/feed-avatar" }
               : {}),
             ...((window as any).homeFeedDurations ? { durationSeconds: 2058 } : {}),
+            ...((window as any).homeFeedDates ? { publishedAt: feedDates[index] } : {}),
             ...((window as any).homeFeedStats
               ? { viewCount: 9300, publishedAt: "2026-11-29T00:00:00Z" }
               : {}),
@@ -259,28 +271,33 @@ test("Home retains its feed across page switches and refreshes only on request",
 
 test("feed order toggles between shuffle and newest and persists", async ({ page }) => {
   await seed(page);
+  await page.addInitScript(() => {
+    (window as any).homeFeedDates = true;
+  });
   await page.goto("/#/home");
   await expect(page.locator(".video-card")).toHaveCount(9);
   const toggle = page.getByTestId("feed-order");
+  const hrefs = () =>
+    page.locator(".video-card").evaluateAll((cards) => cards.map((card) => card.getAttribute("href")));
+  const newestOrder = [6, 4, 2, 0, 5, 1, 3, 7, 8].map((index) => `#/watch?v=abcdefghij${index}`);
   await expect(toggle).toHaveText("Shuffle");
   await expect(toggle).toHaveAccessibleName("Feed order: Shuffle. Switch to Newest.");
   expect(await toggle.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
     "rgba(0, 0, 0, 0)",
   );
-  const expected = await page.evaluate(() =>
-    (window as any).homeFeedVideos.map((video: { title: string }) => video.title),
-  );
+  expect((await hrefs())[0]).toBe("#/watch?v=abcdefghij6");
   await toggle.click();
   await expect(toggle).toHaveText("Newest");
   await expect(toggle).toHaveAccessibleName("Feed order: Newest. Switch to Shuffle.");
-  await expect(page.locator(".video-card h3")).toHaveText(expected);
+  expect(await hrefs()).toEqual(newestOrder);
   await page.reload();
   await expect(page.locator(".video-card")).toHaveCount(9);
   const reloaded = page.getByTestId("feed-order");
   await expect(reloaded).toHaveText("Newest");
-  await expect(page.locator(".video-card h3")).toHaveText(expected);
+  expect(await hrefs()).toEqual(newestOrder);
   await reloaded.click();
   await expect(page.getByTestId("feed-order")).toHaveText("Shuffle");
+  expect((await hrefs())[0]).toBe("#/watch?v=abcdefghij6");
 });
 
 test("search discards obsolete responses and exposes recoverable errors", async ({ page }) => {

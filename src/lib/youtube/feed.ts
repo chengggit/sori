@@ -1,8 +1,21 @@
 import type { YouTubeVideo } from "./commands";
+import { publishedTimestamp } from "./video-stats";
 
 export type FeedOrder = "shuffle" | "newest";
 
-/** Rust supplies newest-first uploads. Keep the newest, then mix the remaining channels' videos. */
+/** Sort videos across channels by published date, keeping unknown dates last. */
+export function newestFirst(videos: YouTubeVideo[], now = Date.now()): YouTubeVideo[] {
+  return [...videos].sort((left, right) => {
+    const leftTime = publishedTimestamp(left.publishedAt, now);
+    const rightTime = publishedTimestamp(right.publishedAt, now);
+    if (leftTime == null && rightTime == null) return 0;
+    if (leftTime == null) return 1;
+    if (rightTime == null) return -1;
+    return rightTime - leftTime;
+  });
+}
+
+/** Rust supplies uploads per channel. Keep the newest, then mix the remaining channels' videos. */
 export function mixSubscriptionFeed(videos: YouTubeVideo[], random = Math.random): YouTubeVideo[] {
   const mixed = [...videos];
   // Fisher–Yates over the tail only, keeping the newest upload pinned first.
@@ -19,7 +32,8 @@ export function orderFeed(
   order: FeedOrder,
   random = Math.random,
 ): YouTubeVideo[] {
-  return order === "newest" ? [...videos] : mixSubscriptionFeed(videos, random);
+  const newest = newestFirst(videos);
+  return order === "newest" ? newest : mixSubscriptionFeed(newest, random);
 }
 
 export function isFeedOrder(value: unknown): value is FeedOrder {
