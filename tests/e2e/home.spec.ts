@@ -343,6 +343,11 @@ test("home visual baselines fit desktop, dark mode and narrow windows", async ({
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-slot="sheet-content"]')).toHaveCount(0);
   await page.screenshot({ path: "test-results/home-baseline/dark.png", animations: "disabled" });
+  const searchField = page.getByRole("textbox", { name: "Search YouTube", exact: true });
+  const searchButton = page.getByRole("button", { name: "Search", exact: true });
+  expect(await searchField.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+    await searchButton.evaluate((element) => getComputedStyle(element).backgroundColor),
+  );
   await page.setViewportSize({ width: 960, height: 720 });
   await expect(page.locator(".resume-thumbnail")).toHaveCSS("width", "224px");
   expect((await page.getByTestId("resume-card").boundingBox())!.height).toBeGreaterThanOrEqual(126);
