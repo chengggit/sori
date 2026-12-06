@@ -16,7 +16,7 @@ Your library, vocabulary, and progress are stored locally. Reading, playback,
 and Korean analysis work offline, with no account. Online dictionary lookups
 and YouTube features need an internet connection.
 
-![](images/pdf_view.png)
+![](images/pdf_view.webp)
 
 ## Getting started
 
@@ -37,10 +37,10 @@ device. There is no account, no analytics and no data collection by the project.
 
 Optional online features contact third parties from your device when you use
 them: dictionary lookups (Wiktionary, KRDict), embedded dictionary websites, and
-YouTube playback, captions and discovery. YouTube features need no API key or
-account: search queries, video and channel IDs go from your device directly to
-YouTube. These requests send only what the feature needs. Sori does not upload
-your library or saved words. The optional KRDict key you enter is stored locally.
+YouTube playback, captions and discovery. Each request carries only what that
+feature needs — a word to look up, a video or channel ID, or a search query —
+and goes straight from your device to the service. Sori does not upload your
+library or saved words, and the optional KRDict key is stored locally.
 Third-party services have their own terms and privacy policies, and Sori is not
 affiliated with them.
 
@@ -49,10 +49,6 @@ affiliated with them.
 Contributions are welcome! Feel free to open issues, share ideas, report a problem, or submit PRs. A small fix, a clearer explanation, or a bug report all help.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) is a good place to start.
-
-## AI usage disclosure
-
-This project was built with the help of AI. Codex and Opencode helped with coding, debugging, and documentation. I decide what goes into Sori and how it should feel, and I test and iterate on the app as I build it.
 
 ## Acknowledgements
 
