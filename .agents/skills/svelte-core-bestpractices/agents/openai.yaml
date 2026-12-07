@@ -1,0 +1,7 @@
+interface:
+  display_name: "Svelte Core Best Practices"
+  short_description: "Modern Svelte 5 reactivity, styling and component guidance"
+  default_prompt: "Use $svelte-core-bestpractices to review this Svelte code for modern, idiomatic patterns."
+
+policy:
+  allow_implicit_invocation: true

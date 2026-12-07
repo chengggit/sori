@@ -1,0 +1,7 @@
+interface:
+  display_name: "Svelte Code Writer"
+  short_description: "Official Svelte 5 docs lookup and component validation"
+  default_prompt: "Use $svelte-code-writer to look up Svelte 5 documentation and validate this component."
+
+policy:
+  allow_implicit_invocation: true
