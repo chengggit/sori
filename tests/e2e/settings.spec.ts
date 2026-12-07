@@ -200,9 +200,10 @@ test("Embedded dictionaries can be disabled/re-enabled, reordered and custom URL
 });
 
 test("Embedded dictionary fields match the settings surface in dark mode", async ({ page }) => {
+  // Set the theme before boot so the sheet's background transition cannot race the assertion.
+  await page.addInitScript(() => localStorage.setItem("sori-appearance", "dark"));
   await seed(page, "/#/library");
   await page.getByTestId("nav-settings").click();
-  await page.evaluate(() => document.documentElement.classList.add("dark"));
   await category(page, "Dictionaries").click();
   const sheet = page.getByRole("dialog", { name: "Settings", exact: true });
   const name = page.getByLabel("Dictionary name", { exact: true });

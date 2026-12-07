@@ -5,13 +5,19 @@ import { selectChecks, planForEvent } from "../../scripts/ci-changes.mjs";
 const none = { full: false, native: false, frontend: false, electron: false, setup: false };
 const full = { full: true, native: true, frontend: true, electron: true, setup: true };
 
-test("documentation-only changes do not select builds", () => {
+test("documentation and tooling changes do not select builds", () => {
   assert.deepEqual(
     selectChecks([
       "README.md",
       "docs/ARCHITECTURE.md",
       ".github/releases/v1.md",
       "images/pdf_view.png",
+      ".agents/skills/svelte-code-writer/SKILL.md",
+      ".opencode/opencode.json",
+      ".vscode/settings.json",
+      ".github/ISSUE_TEMPLATE/bug_report.yml",
+      ".github/dependabot.yml",
+      ".gitignore",
     ]),
     none,
   );
@@ -51,6 +57,9 @@ test("mixed changes select the union; documentation cannot hide code changes", (
 for (const path of [
   "package-lock.json",
   ".github/workflows/build-electron.yml",
+  ".github/actions/setup/action.yml",
+  ".prettierignore",
+  ".prettierrc",
   "scripts/ci-changes.mjs",
   "scripts/build-native.mjs",
   "src/platform.ts",

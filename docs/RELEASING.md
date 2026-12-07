@@ -18,23 +18,24 @@ Pull requests and pushes compare the changed files against the base commit. Each
 changed path selects one or more check groups, mixed changes run the union, and
 anything the detector does not recognise selects every group.
 
-| Changed paths                                                                       | Checks selected                                                                   |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Root `*.md`, `docs/**`, `images/**`, `.github/releases/*.md`                        | None                                                                              |
-| `src/**`, `tests/e2e/**`, `tests/fixtures/**`, `assets/*.{otf,ttf,txt}`             | Frontend: typecheck, unit tests, renderer build and browser tests (Linux)         |
-| `crates/**`, `scripts/smoke-*.mjs`                                                  | Native: clippy, core tests, addon build and database/media smokes (all platforms) |
-| `electron/**`                                                                       | Native (all platforms), plus Electron and frontend checks (Linux)                 |
-| `tests/electron/**`                                                                 | Electron tests (Linux)                                                            |
-| `scripts/setup-kiwi.mjs`, `assets/kiwi/**`                                          | Native (all platforms) and setup tests (Linux)                                    |
-| `tests/scripts/**`                                                                  | Setup and script tests (Linux)                                                    |
-| `src/platform.ts`, `src/bridge.ts`, dependencies, build or CI config, unknown paths | Full validation (all platforms)                                                   |
+| Changed paths                                                                                                                                 | Checks selected                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Root `*.md`, `docs/**`, `images/**`, `.agents/**`, `.opencode/**`, `.vscode/**`, `.gitignore`, `.github/` outside `workflows/` and `actions/` | None                                                                              |
+| `src/**`, `tests/e2e/**`, `tests/fixtures/**`, `assets/*.{otf,ttf,txt}`                                                                       | Frontend: typecheck, unit tests, renderer build and browser tests (Linux)         |
+| `crates/**`, `scripts/smoke-*.mjs`                                                                                                            | Native: clippy, core tests, addon build and database/media smokes (all platforms) |
+| `electron/**`                                                                                                                                 | Native (all platforms), plus Electron and frontend checks (Linux)                 |
+| `tests/electron/**`                                                                                                                           | Electron tests (Linux)                                                            |
+| `scripts/setup-kiwi.mjs`, `assets/kiwi/**`                                                                                                    | Native (all platforms) and setup tests (Linux)                                    |
+| `tests/scripts/**`                                                                                                                            | Setup and script tests (Linux)                                                    |
+| `src/platform.ts`, `src/bridge.ts`, dependencies, build or CI config, unknown paths                                                           | Full validation (all platforms)                                                   |
 
 - **Full validation** means every group on every platform, including migration
   checks against temporary libraries. Manual runs, version tags, empty diffs and
   missing event history also select it, so a tag always packages after a complete
   check.
 - **Static checks** — Prettier, ESLint, Stylelint and Knip run once on Linux
-  whenever any non-documentation path changes; rustfmt runs with native checks.
+  whenever any non-exempt path changes; rustfmt runs with native checks. Workflow
+  and action changes are not exempt and select full validation.
 - **Always reported** — all three platform jobs always produce a result. A
   platform with nothing selected runs a short Linux job with no steps, so a
   skipped job never leaves a required check waiting. Detection failures fail the
