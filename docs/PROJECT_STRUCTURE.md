@@ -85,10 +85,9 @@ packages to validate installed resource paths.
 
 ## CI and package output
 
-The workflow validates PRs, pushes to `main` and manual runs. Only pushes of `v*`
-tags run the package/checksum/upload steps. Local `npm run package` and
-`npm run checksums` provide manual build verification. Package artifacts
-are not automatically published as GitHub releases; see [RELEASING.md](RELEASING.md).
+Check selection, packaging and publication are documented in
+[RELEASING.md](RELEASING.md). Locally, `npm run package` builds an installer and
+`npm run checksums` hashes it in `release/`; neither publishes anything.
 
 ## Data and diagnostics
 
@@ -98,9 +97,9 @@ a temporary directory when running smoke checks; feature smoke routes create
 and edit sample data.
 
 With Vite running, launch Electron with `--smoke` for a mount check.
-`SORI_SMOKE_HASH` selects a feature check: `home`, `bridge`, `analysis`, `library`,
-`reader`, `vocabulary`, `pdf`, `watch`, `subtitles`, `dictionary`, `youtube`, or
-`settings`. For example, on Linux/macOS:
+`SORI_SMOKE_HASH` selects a feature check: `home`, `history`, `bridge`,
+`analysis`, `library`, `reader`, `vocabulary`, `pdf`, `watch`, `subtitles`,
+`dictionary`, `youtube`, or `settings`. For example, on Linux/macOS:
 
 ```sh
 SORI_DATA_DIR="$(mktemp -d)" SORI_SMOKE_HASH=reader npx electron . --smoke

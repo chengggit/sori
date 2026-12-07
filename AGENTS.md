@@ -9,6 +9,7 @@ ownership, data flow and invariants are in `docs/ARCHITECTURE.md`.
 Read only the documentation relevant to the task. Treat these documents as the
 documentation index and source of truth; inspect other files when needed.
 
+- `README.md` — overview, capabilities, install caveats and limitations.
 - `docs/PRODUCT.md` — scope, user workflows and online features.
 - `docs/ARCHITECTURE.md` — ownership, data flow, invariants and persistence.
 - `docs/PROJECT_STRUCTURE.md` — repository and module layout.
