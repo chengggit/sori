@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BitsConfig } from "bits-ui";
   import { ArrowLeft } from "@lucide/svelte";
   import { normalizeDisplayText } from "$lib/text";
   import { onMount, onDestroy, untrack } from "svelte";
@@ -68,69 +69,73 @@
   });
 </script>
 
-{#if route === "#bridge"}
-  <BridgePage />
-{:else if route === "#analysis"}
-  <AnalysisPage />
-{:else}
-  <AppShell
-    {page}
-    discovery={homeDiscovery}
-    pageScale={ui.pageScale}
-    onScale={(value: number) => (ui.pageScale = value)}
-    titleOverride={page === "reader"
-      ? "Reader"
-      : page === "watch"
-        ? "Watch"
-        : page === "settings"
-          ? "Settings"
-          : undefined}
-  >
-    {#snippet header()}
-      {#if page === "reader"}
-        <a href="#/library" class="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
-          <ArrowLeft size={16} /> Library
-        </a>
-        <span class="truncate font-semibold" lang="ko">{normalizeDisplayText(readerTitle)}</span>
+<div id="sori-portal" class="sori-portal"></div>
+
+<BitsConfig defaultPortalTo="#sori-portal">
+  {#if route === "#bridge"}
+    <BridgePage />
+  {:else if route === "#analysis"}
+    <AnalysisPage />
+  {:else}
+    <AppShell
+      {page}
+      discovery={homeDiscovery}
+      pageScale={ui.pageScale}
+      onScale={(value: number) => (ui.pageScale = value)}
+      titleOverride={page === "reader"
+        ? "Reader"
+        : page === "watch"
+          ? "Watch"
+          : page === "settings"
+            ? "Settings"
+            : undefined}
+    >
+      {#snippet header()}
+        {#if page === "reader"}
+          <a href="#/library" class="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
+            <ArrowLeft size={16} /> Library
+          </a>
+          <span class="truncate font-semibold" lang="ko">{normalizeDisplayText(readerTitle)}</span>
+        {/if}
+        {#if page === "home"}<HomeSearch
+            onSearch={(query: string) => {
+              homeRequest = { query, sequence: homeRequest.sequence + 1 };
+            }}
+          />{/if}
+      {/snippet}
+      {#if page === "home"}
+        <HomePage discovery={homeDiscovery} />
+      {:else if page === "library"}
+        <LibraryPage />
+      {:else if page === "reader"}
+        {#key readerId}<ReaderPage
+            documentId={readerId}
+            onTitle={(title: string) => (readerTitle = title)}
+          />{/key}
+      {:else if page === "vocabulary"}
+        <VocabularyPage />
+      {:else if page === "watch"}
+        {#key `${watchId}:${watchYouTubeId}`}<WatchPage
+            videoId={watchId}
+            youtubeId={watchYouTubeId}
+            onBack={() =>
+              goTo(
+                watchOrigin === "history"
+                  ? "history"
+                  : watchYouTubeId
+                    ? watchOrigin === "explore"
+                      ? "explore"
+                      : "home"
+                    : "library",
+              )}
+          />{/key}
+      {:else if page === "history"}
+        <HistoryPage />
+      {:else if page === "explore"}
+        <ExplorePage />
+      {:else if page === "settings"}
+        <SettingsPage />
       {/if}
-      {#if page === "home"}<HomeSearch
-          onSearch={(query: string) => {
-            homeRequest = { query, sequence: homeRequest.sequence + 1 };
-          }}
-        />{/if}
-    {/snippet}
-    {#if page === "home"}
-      <HomePage discovery={homeDiscovery} />
-    {:else if page === "library"}
-      <LibraryPage />
-    {:else if page === "reader"}
-      {#key readerId}<ReaderPage
-          documentId={readerId}
-          onTitle={(title: string) => (readerTitle = title)}
-        />{/key}
-    {:else if page === "vocabulary"}
-      <VocabularyPage />
-    {:else if page === "watch"}
-      {#key `${watchId}:${watchYouTubeId}`}<WatchPage
-          videoId={watchId}
-          youtubeId={watchYouTubeId}
-          onBack={() =>
-            goTo(
-              watchOrigin === "history"
-                ? "history"
-                : watchYouTubeId
-                  ? watchOrigin === "explore"
-                    ? "explore"
-                    : "home"
-                  : "library",
-            )}
-        />{/key}
-    {:else if page === "history"}
-      <HistoryPage />
-    {:else if page === "explore"}
-      <ExplorePage />
-    {:else if page === "settings"}
-      <SettingsPage />
-    {/if}
-  </AppShell>
-{/if}
+    </AppShell>
+  {/if}
+</BitsConfig>
