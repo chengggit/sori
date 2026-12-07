@@ -8,6 +8,8 @@ look up words as you go, and save them with the context you found them in.
 
 - **Read** text files and PDFs, in book or scrolling view.
 - **Watch** local videos with interactive subtitles, or play embeddable YouTube videos.
+- **Discover** videos with YouTube search and subscriptions, and browse recent
+  uploads from your channels on Home.
 - **Explore words** with local Korean morphological analysis, definitions, and dictionaries.
 - **Collect vocabulary** with meanings, notes, tags, and the context you found it in.
 - **Pick up where you left off** with saved reading and playback progress.
@@ -24,6 +26,8 @@ and YouTube features need an internet connection.
   endpoints that can change or rate-limit, so those features can fail and ask
   you to retry. Offline features keep working.
 - macOS builds target Apple silicon (arm64) only.
+- Playback uses Chromium's built-in codecs, so a file that plays in another
+  player may not play here.
 
 ## Getting started
 

@@ -12,6 +12,7 @@ details are in [RELEASING.md](docs/RELEASING.md).
 - [Development](#development)
 - [Library data](#library-data)
 - [Testing](#testing)
+- [Dependency auditing](#dependency-auditing)
 - [Additional options](#additional-options)
 
 ## Dependencies
@@ -82,17 +83,15 @@ npm run test:core        # Rust domain tests
 npm run test:native      # Kiwi analysis through the addon
 npm run test:thumbnail   # background thumbnails keep the library responsive
 npm run test:http-bridge # real HTTP client dispatch with offline proxy failures
-npm run test:youtube-live # opt-in live keyless discovery smoke (not in CI)
+npm run test:youtube-live # opt-in live discovery smoke
 npm run test:persistence # CRUD through the bridge on a temp DB
 node scripts/smoke-watch.mjs # Watch transcripts, sidecars and vocabulary on temp DBs
 npm run test:migration   # database upgrade compatibility (temporary DB)
 npm run test:unit        # Vitest helpers
 npm run test:electron    # Electron IPC/security regressions (no display)
 npm run test:e2e         # Playwright renderer tests
-npm run knip             # unused files, exports and dependencies; CI runs it on Linux
-npm run format:check             # Prettier (Svelte and Tailwind plugins)
-npm audit               # npm advisory audit; does not modify the lockfile
-npm run audit:rust       # RustSec audit against crates/Cargo.lock
+npm run knip             # unused files, exports and dependencies
+npm run format:check     # Prettier (Svelte and Tailwind plugins)
 ```
 
 Knip reads `knip.jsonc` and covers the Vite renderer, Electron main/preload,
@@ -115,7 +114,7 @@ pin patched releases for the packager's dependency tree; re-run the audits and a
 packaging check after changing them. Verify packaging changes with
 `npx electron-builder --dir --publish never`.
 
-`npm run test:youtube-live [query]` checks keyless search, channel resolution,
+`npm run test:youtube-live [query]` checks live search, channel resolution,
 uploads-playlist feed (with RSS fallback) and metadata against live YouTube on a
 temporary library. It is an
 opt-in developer smoke, not a CI job: unofficial endpoints can change or

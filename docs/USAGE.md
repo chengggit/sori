@@ -5,9 +5,9 @@ covers setup, so this page sticks to everyday use.
 
 ## Finding your way around
 
-- **Home** shows your latest video with a **Resume** link, plus a feed from your YouTube subscriptions.
+- **Home** shows **Continue Watching** for your latest video, plus a feed from your YouTube subscriptions.
 - **Library** holds your documents and local videos.
-- **Explore** is for searching YouTube and managing channel subscriptions.
+- **Explore** is for searching YouTube, browsing topics, and managing channel subscriptions.
 - **History** lists what you've watched, newest first. Open a row to pick up where you left off.
 - **Vocabulary** is your saved words.
 
@@ -15,7 +15,6 @@ covers setup, so this page sticks to everyday use.
 
 - **Documents:** in Library, choose **Import text** to paste text or pick a TXT or PDF file.
 - **Local videos:** import them from Library. Your original file stays where it is, even if you remove it from Sori later.
-- **YouTube:** use **Paste YouTube link** on Home. No API key is needed for any YouTube feature.
 
 ## Reading
 
@@ -36,23 +35,20 @@ Open a video from Library, Home, or History.
 
 ## YouTube discovery
 
-Search in **Explore**, add channels from the **Subscriptions** dialog, and see
-their recent uploads in the Home feed. No API key or account is needed.
+Search or browse topics in **Explore**, add channels from the **Subscriptions**
+dialog, and see their recent uploads in the Home feed. No account is needed.
 
-- **Search is best-effort.** It reads public YouTube pages from your device. If
-  YouTube is busy or blocks a request, the error says what happened and offers
-  **Retry**; Sori never shows placeholder results. Results vary with YouTube's
-  responses and can include a next page of more videos.
-- **Subscriptions use each channel's uploads playlist.** The feed shows a full
-  page of recent uploads, with Shorts and live streams removed. There is no
-  older-history pagination. Public RSS remains a fallback. If some channels fail
-  while others load, the feed stays visible and shows a non-blocking notice with
-  Retry. On Home, the feed-order control beside **Videos on YouTube** switches
-  between **Shuffle** (newest upload pinned, the rest mixed across channels) and
-  **Newest** (every channel's videos sorted together by publish date, newest
-  first); Sori remembers the choice.
-- **Video metadata and captions** use separate public endpoints, so they can
-  keep working when search is unavailable.
+- **Search** can fail when YouTube is busy or blocks requests. Sori shows what
+  went wrong and offers **Retry** instead of placeholder results. Results can
+  include more pages of videos.
+- **Subscriptions** show recent uploads from your channels on Home, without
+  Shorts or live streams. Older uploads are not shown.
+- If some channels cannot load, the feed keeps the channels that did and shows a
+  notice with **Retry**.
+- The feed-order control beside **Videos on YouTube** switches between
+  **Shuffle** (newest upload pinned, the rest mixed across channels) and
+  **Newest** (all channels sorted by publish date, newest first). Sori remembers
+  your choice.
 
 ## Looking up and saving words
 
@@ -72,8 +68,7 @@ context even if you delete the original document or video.
 
 ## Dictionaries and API keys
 
-YouTube needs no key. Only the optional KRDict analysis dictionary uses one,
-added in **Settings**:
+Only the optional KRDict analysis dictionary requires a key.
 
 | Setting             | What it does                                                                                                                 |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -81,9 +76,6 @@ added in **Settings**:
 | Embedded tabs       | Naver, KRDict, Papago, and custom dictionaries show up beside Analysis. Turn them on or off and drag to reorder in settings. |
 
 Custom dictionaries need a name and an HTTPS link, with `{word}` where the word goes.
-
-The saved KRDict key is write-only: Sori never shows it again. Enter a new key
-to replace it, or use **Remove key** to delete it.
 
 We recommend KRDict as your main dictionary.
 Request a key through the
@@ -107,5 +99,3 @@ then add it in Settings.
 | Reading and Korean analysis   | Dictionary lookups      |
 | Local video playback          | YouTube search and feed |
 | Vocabulary and saved meanings | YouTube captions        |
-
-No account or AI service is ever required.

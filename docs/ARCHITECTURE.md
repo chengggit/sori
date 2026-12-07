@@ -55,32 +55,26 @@ typed by `Command` in `src/bridge.ts`.
 
 ## Repository layout
 
-| Path                                                   | Owns                                                              |
-| ------------------------------------------------------ | ----------------------------------------------------------------- |
-| `electron/main/`                                       | lifecycle, IPC, protocols, security, caption service, KRDict view |
-| `electron/preload/index.cjs`                           | sandboxed channel allowlist                                       |
-| `src/`                                                 | renderer: `pages/`, `dev/`, `lib/`                                |
-| `crates/sori-core/`                                    | application services, persistence, Kiwi                           |
-| `crates/sori-node/`                                    | napi binding: `init`, `initLibrary`, `invoke`                     |
-| `scripts/`, `resources/`, `assets/`, `tests/fixtures/` | build, packaged resources, fixtures                               |
-| `native/`, `dist/`, `release/`                         | generated output, ignored                                         |
-
-One npm application plus a Cargo workspace. Main and preload are CommonJS; Vite
-bundles the renderer.
+The directory tree, module ownership and build artifacts are listed in
+[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md). Ownership is split between one npm
+application and a Cargo workspace.
 
 ## Rust services
 
-| Module                               | Responsibility                                             |
-| ------------------------------------ | ---------------------------------------------------------- |
-| `db.rs`, `schema.sql`                | SQLite initialization and schema updates                   |
-| `library_service.rs`                 | library state and domain operations; no UI dependency      |
-| `documents.rs`, `document_import.rs` | TXT/PDF import validation and storage                      |
-| `vocabulary.rs`                      | saved words, meanings, tags, source snapshots              |
-| `nlp.rs`                             | dedicated Kiwi thread with UTF-16 token offsets            |
-| `video_library.rs`                   | canonical video paths, FFmpeg/FFprobe helpers, checkpoints |
-| `youtube.rs` + `youtube/*`           | HTTP, parsing, settings, local store                       |
-| `dictionary.rs`, `krdict.rs`         | Wiktionary and KRDict lookup                               |
-| `youtube_transcript.rs`              | caption validation, attached text, persistent cache        |
+| Module                                | Responsibility                                             |
+| ------------------------------------- | ---------------------------------------------------------- |
+| `db.rs`, `schema.sql`                 | SQLite initialization and schema updates                   |
+| `library_service.rs`                  | library state and domain operations; no UI dependency      |
+| `documents.rs`, `document_import.rs`  | TXT/PDF import validation and storage                      |
+| `vocabulary.rs`                       | saved words, meanings, tags, source snapshots              |
+| `nlp.rs`                              | dedicated Kiwi thread with UTF-16 token offsets            |
+| `progress.rs`                         | reading positions                                          |
+| `video_library.rs`                    | canonical video paths, FFmpeg/FFprobe helpers, checkpoints |
+| `library_jobs.rs`                     | background thumbnail and metadata jobs                     |
+| `subtitles.rs`, `video_transcript.rs` | subtitle extraction helpers and attached TXT transcripts   |
+| `youtube.rs` + `youtube/*`            | HTTP, parsing, settings, local store                       |
+| `dictionary.rs`, `krdict.rs`          | Wiktionary and KRDict lookup                               |
+| `youtube_transcript.rs`               | caption validation, attached text, persistent cache        |
 
 Renderer-side helpers live in `src/lib`: `reader/{tokens,breakdown,progress}.ts`
 split bounded passages and group tokens; `video/subtitles.ts` parses SRT/VTT;
@@ -112,16 +106,16 @@ resource origins stay restricted.
 
 ## Reading and media
 
-| Topic          | Constraint                                                                                                                                                                                                        |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Import         | TXT is UTF-8, at most 2 MiB; PDF at most 50 MiB, stored page-only in `pdfs/`.                                                                                                                                     |
-| PDF display    | pdf.js Book and Scroll views; clickable words need an embedded text layer. Scroll evicts distant pages; analysis uses bounded passages with UTF-16 offsets.                                                       |
-| Analysis input | At most 16 KiB, no null characters. Kiwi loads lazily on a dedicated thread with pinned local models.                                                                                                             |
-| Local playback | Chromium `<video>` via the privileged `sori-media://` Range protocol.                                                                                                                                             |
-| Thumbnails     | `sori-thumbnail://video/<id>.jpg` serves managed JPEGs only; Rust prepares missing metadata through `video:thumbnail`. Display titles and YouTube artwork URLs are presentation and stay in the renderer.         |
-| Subtitles      | FFprobe inspects tracks; FFmpeg extracts text subtitles. SRT/VTT attachments keep their original text through Rust, including a native TXT picker for transcripts.                                                |
-| Watch session  | Owns source, track generations, captions and attached text. Superseded or disposed jobs cannot apply results.                                                                                                     |
-| YouTube        | IFrame player; keyless scraper in Rust owns search, channel and uploads-playlist discovery (RSS fallback); caption listing/fetching runs in Electron main. Online features are never required for core workflows. |
+| Topic          | Constraint                                                                                                                                                                                                |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Import         | TXT is UTF-8, at most 2 MiB; PDF at most 50 MiB, stored page-only in `pdfs/`.                                                                                                                             |
+| PDF display    | pdf.js Book and Scroll views; clickable words need an embedded text layer. Scroll evicts distant pages; analysis uses bounded passages with UTF-16 offsets.                                               |
+| Analysis input | At most 16 KiB, no null characters. Kiwi loads lazily on a dedicated thread with pinned local models.                                                                                                     |
+| Local playback | Chromium `<video>` via the privileged `sori-media://` Range protocol.                                                                                                                                     |
+| Thumbnails     | `sori-thumbnail://video/<id>.jpg` serves managed JPEGs only; Rust prepares missing metadata through `video:thumbnail`. Display titles and YouTube artwork URLs are presentation and stay in the renderer. |
+| Subtitles      | FFprobe inspects tracks; FFmpeg extracts text subtitles. SRT/VTT attachments keep their original text through Rust, including a native TXT picker for transcripts.                                        |
+| Watch session  | Owns source, track generations, captions and attached text. Superseded or disposed jobs cannot apply results.                                                                                             |
+| YouTube        | IFrame player; scraper in Rust owns search, channel and uploads-playlist discovery (RSS fallback); caption listing/fetching runs in Electron main. Online features are never required for core workflows. |
 
 Playback and reading checkpoints are debounced and flushed on leave.
 

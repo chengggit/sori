@@ -42,21 +42,17 @@ Recent lookup results are cached only for the open document session.
 
 ## YouTube
 
-- Play pasted embeddable links online without a developer API key or account.
-- Search and channel discovery are keyless and best-effort: Rust reads public
-  YouTube pages on the user's device and surfaces readable failures with a retry
-  affordance instead of placeholder results.
+- Play pasted embeddable links online.
+- Search and channel discovery are best-effort: Rust reads public YouTube pages
+  on the user's device and surfaces readable failures with a retry affordance
+  instead of placeholder results.
 - Fetch available Korean captions first, select a second language on demand, and
   reuse saved Korean transcripts offline.
-- Show subscribed uploads on Home from each channel's public `UU...` uploads
-  playlist, with Shorts and ongoing live streams filtered out by length and
-  badge; search and browse topics in Explore. The stored uploads playlist ID
-  drives the feed. Public RSS is a fallback when a playlist page is unavailable,
-  and there Shorts are also dropped by comparing against the channel's Shorts
-  tab. If both
-  fail for some channels while others load, the feed keeps the successful videos
-  and shows a non-blocking notice with Retry. There is no older-history
-  pagination.
+- Show subscribed uploads on Home from each channel's uploads playlist, with
+  Shorts and ongoing live streams omitted; public RSS is the fallback when a
+  playlist page is unavailable. Search and browse topics in Explore. If some
+  channels fail while others load, keep the successful videos and show a
+  non-blocking notice with Retry. There is no older-history pagination.
 - Show channel avatars, views and posting dates on discovery cards when available.
   Continue Watching omits completed latest history and excludes its current video
   from Home discovery; History keeps channel names and metadata without avatars.
