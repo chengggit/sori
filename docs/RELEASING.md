@@ -76,8 +76,10 @@ npm run checksums  # hashes files in release/; does not build or publish
 
 ## Publishing
 
-1. Set the version in `package.json` and lockfile metadata. Installer filenames
-   use that version and `electron-builder.yml`'s `artifactName`; the tag matches it.
+1. Set the same version in `package.json`, `package-lock.json`,
+   `crates/sori-core/Cargo.toml`, `crates/sori-node/Cargo.toml` and
+   `crates/Cargo.lock`. Installer filenames use the `package.json` version and
+   `electron-builder.yml`'s `artifactName`; the tag matches it.
 2. Copy [the template](../.github/releases/ELECTRON-TEMPLATE.md) to
    `.github/releases/<tag>.md`, fill it in and commit it before tagging. Notes
    describe this release only; app-wide capabilities and limitations belong in
@@ -94,21 +96,19 @@ npm run checksums  # hashes files in release/; does not build or publish
 
 ## Before publishing
 
-- **Packaged smoke** — open an existing library, play a local MKV, read a PDF,
-  analyze Korean text and save vocabulary. Use a copy or temporary library for
-  anything that writes; never reset a user's library.
+- **Packaged smoke** — open a copy of an existing library, play a local MKV,
+  read a PDF, analyze Korean text and save vocabulary. Work on a copy or
+  temporary library; never reset a user's library.
+- **YouTube** — run `npm run test:youtube-live` to check live search,
+  continuation, channel resolution and the uploads feed, then confirm a Korean
+  caption fetch in the packaged app. These use unofficial endpoints and can
+  change without notice.
 - **Checksums** — verify them against the actual attached files.
 - **Notices** — confirm license texts in `resources/licenses/` and `resources/kiwi/`.
 - **Gaps** — record platform behavior and live online responses not exercised.
 
-## Known limitations
+## Build limitations
 
-- Caption fetching needs internet and uses unofficial YouTube endpoints; verify
-  a live Korean fetch in a packaged app.
-- Keyless discovery is best-effort and uses unofficial public endpoints; verify
-  live search, continuation, channel resolution and the uploads feed with
-  `npm run test:youtube-live` before release. YouTube can change or rate-limit
-  these responses; search has no key-based fallback.
-- macOS packaging targets arm64 only.
-- Playback depends on Chromium's codecs; alternate audio tracks are not exposed.
-- Production renderer builds report a large-chunk advisory.
+- Production renderer builds report a large-chunk advisory for the renderer
+  bundle. Review it when the build output changes; it is not a release blocker
+  on its own.
