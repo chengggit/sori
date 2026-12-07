@@ -18,16 +18,15 @@ Your library, vocabulary, and progress are stored locally. Reading, playback,
 and Korean analysis work offline, with no account. Online dictionary lookups
 and YouTube features need an internet connection.
 
+## Previews
+
+### PDF
+
 ![](images/pdf_view.webp)
 
-## Known limitations
+### Video
 
-- YouTube search, subscriptions and caption fetching read public YouTube
-  endpoints that can change or rate-limit, so those features can fail and ask
-  you to retry. Offline features keep working.
-- macOS builds target Apple silicon (arm64) only.
-- Playback uses Chromium's built-in codecs, so a file that plays in another
-  player may not play here.
+![](images/youtube_video.webp)
 
 ## Getting started
 
@@ -62,6 +61,15 @@ To build and run it from source, see [DEVELOPING.md](DEVELOPING.md#build-from-so
 ### Usage
 
 Sori opens with a short welcome screen that walks you through the basics. For more details, check out the [usage guide](docs/USAGE.md).
+
+### Known limitations
+
+- YouTube search, subscriptions and caption fetching read public YouTube
+  endpoints that can change or rate-limit, so those features can fail and ask
+  you to retry. Offline features keep working.
+- macOS builds target Apple silicon (arm64) only.
+- Playback uses Chromium's built-in codecs, so a file that plays in another
+  player may not play here.
 
 ## Privacy notice
 
