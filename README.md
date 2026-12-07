@@ -18,16 +18,15 @@ Your library, vocabulary, and progress are stored locally. Reading, playback,
 and Korean analysis work offline, with no account. Online dictionary lookups
 and YouTube features need an internet connection.
 
+## Preview
+
+### PDF
+
 ![](images/pdf_view.webp)
 
-## Known limitations
+### Video
 
-- YouTube search, subscriptions and caption fetching read public YouTube
-  endpoints that can change or rate-limit, so those features can fail and ask
-  you to retry. Offline features keep working.
-- macOS builds target Apple silicon (arm64) only.
-- Playback uses Chromium's built-in codecs, so a file that plays in another
-  player may not play here.
+![](images/youtube_video.webp)
 
 ## Getting started
 
@@ -76,6 +75,15 @@ and goes straight from your device to the service. Sori does not upload your
 library or saved words, and the optional KRDict key is stored locally.
 Third-party services have their own terms and privacy policies, and Sori is not
 affiliated with them.
+
+### Known limitations
+
+- YouTube search, subscriptions and caption fetching read public YouTube
+  endpoints that can change or rate-limit, so those features can fail and ask
+  you to retry. Offline features keep working.
+- macOS builds target Apple silicon (arm64) only.
+- Playback uses Chromium's built-in codecs, so a file that plays in another
+  player may not play here.
 
 ## Contributing
 
