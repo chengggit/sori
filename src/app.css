@@ -105,6 +105,18 @@ a:not([data-slot="button"]) {
   box-shadow: inset 0 0 0 1px var(--destructive);
 }
 
+/* Shared portal host with `contain: layout` so Floating UI measures root zoom on it. */
+.sori-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  contain: layout;
+}
+:where(.sori-portal) > * {
+  pointer-events: auto;
+}
+
 /* Slim scrollbar thumbs appear while scrolling or moving the pointer over scrollable content. */
 @property --sori-scrollbar-opacity {
   syntax: "<number>";

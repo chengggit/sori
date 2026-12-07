@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, waitForLayoutAnimations, type Page } from "./fixtures";
 
 async function seed(page: Page, route = "/#/settings", failing = false) {
   await page.addInitScript(
@@ -341,4 +341,34 @@ test("dictionary rows drag from text or whitespace while only checkbox clicks to
     .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("sori-embeds")!).order))
     .toEqual(["naver-ko", "krdict", "papago"]);
   await expect(naver).not.toBeChecked();
+});
+
+test("Appearance dropdown aligns with trigger and toggles properly when page is zoomed", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("sori-page-scale", "0.8");
+  });
+  await seed(page, "/#/library");
+  await page.getByTestId("nav-settings").click();
+  const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(dialog).toBeVisible();
+  await waitForLayoutAnimations(dialog);
+
+  const trigger = page.getByRole("combobox", { name: "Appearance", exact: true });
+  const triggerBox = (await trigger.boundingBox())!;
+  await trigger.click();
+
+  const listbox = page.getByRole("listbox");
+  await expect(listbox).toBeVisible();
+  const listboxBox = (await listbox.boundingBox())!;
+  expect(Math.abs(listboxBox.x - triggerBox.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(listboxBox.width - triggerBox.width)).toBeLessThanOrEqual(2);
+  expect(listboxBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
+
+  await trigger.click();
+  await expect(listbox).toHaveCount(0);
+
+  await chooseAppearance(page, "Dark");
+  await expect(page.locator("html")).toHaveClass(/dark/);
 });

@@ -44,25 +44,27 @@
             aria-label="Transcript options"
           >
             <MoreVertical size={16} />
-          </Popover.Trigger><Popover.Content side="bottom" align="end" class="transcript-options">
-            <button
-              type="button"
-              onclick={() => {
-                optionsOpen = false;
-                void session.attachText();
-              }}
-            >
-              Replace transcript (.txt)
-            </button><button
-              type="button"
-              onclick={() => {
-                optionsOpen = false;
-                void session.removeText();
-              }}
-            >
-              Remove transcript
-            </button>
-          </Popover.Content>
+          </Popover.Trigger><Popover.Portal>
+            <Popover.Content side="bottom" align="end" class="transcript-options">
+              <button
+                type="button"
+                onclick={() => {
+                  optionsOpen = false;
+                  void session.attachText();
+                }}
+              >
+                Replace transcript (.txt)
+              </button><button
+                type="button"
+                onclick={() => {
+                  optionsOpen = false;
+                  void session.removeText();
+                }}
+              >
+                Remove transcript
+              </button>
+            </Popover.Content>
+          </Popover.Portal>
         </Popover.Root>
       {:else}<Button
           variant="outline"
