@@ -62,6 +62,15 @@ To build and run it from source, see [DEVELOPING.md](DEVELOPING.md#build-from-so
 
 Sori opens with a short welcome screen that walks you through the basics. For more details, check out the [usage guide](docs/USAGE.md).
 
+### Known limitations
+
+- YouTube search, subscriptions and caption fetching read public YouTube
+  endpoints that can change or rate-limit, so those features can fail and ask
+  you to retry. Offline features keep working.
+- macOS builds target Apple silicon (arm64) only.
+- Playback uses Chromium's built-in codecs, so a file that plays in another
+  player may not play here.
+
 ## Privacy notice
 
 Sori is local-first. Your library, vocabulary, progress and settings stay on your
@@ -75,15 +84,6 @@ and goes straight from your device to the service. Sori does not upload your
 library or saved words, and the optional KRDict key is stored locally.
 Third-party services have their own terms and privacy policies, and Sori is not
 affiliated with them.
-
-### Known limitations
-
-- YouTube search, subscriptions and caption fetching read public YouTube
-  endpoints that can change or rate-limit, so those features can fail and ask
-  you to retry. Offline features keep working.
-- macOS builds target Apple silicon (arm64) only.
-- Playback uses Chromium's built-in codecs, so a file that plays in another
-  player may not play here.
 
 ## Contributing
 
