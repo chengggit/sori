@@ -16,7 +16,7 @@ CI validates and packages; publication is manual. The workflow is
 
 | Changed files                                                  | Validation                                                                     |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Documentation only                                             | No builds or tests                                                             |
+| Documentation and local tooling                                | No builds or tests                                                             |
 | Renderer, frontend tests or fixtures                           | Typecheck, unit tests, renderer build, browser tests on Linux                  |
 | Rust or native smoke scripts                                   | Clippy, core tests, addon build, native/database/media smokes on all platforms |
 | Electron code                                                  | Native checks on all platforms, plus Electron and renderer checks on Linux     |
@@ -26,11 +26,13 @@ CI validates and packages; publication is manual. The workflow is
 | Bridge contracts, dependencies, build/CI config, unknown paths | Full validation on all platforms                                               |
 
 - **Union** — mixed changes run the union of affected checks; formatting runs
-  once on Linux for non-documentation changes.
+  once on Linux for non-exempt changes.
 - **Static checks** — Prettier, ESLint, Stylelint and Knip run on Linux whenever
-  any non-documentation path changed; Rust formatting runs with native checks.
-- **Docs exemption** — root Markdown, `docs/**` and release notes under
-  `.github/releases/` skip builds and tests.
+  any non-exempt path changed; Rust formatting runs with native checks.
+- **Docs and tooling exemption** — root Markdown, `docs/**`, `images/**`,
+  `.agents/**`, `.opencode/**`, `.vscode/**`, `.gitignore` and `.github/` files
+  outside `workflows/` and `actions/` skip builds and tests. Workflow and action
+  changes still run full validation.
 - **Full validation** — manual runs, version tags, unknown files, empty diffs and
   missing event history. Migration checks use temporary libraries to verify
   schema initialization preserves stored documents and media.

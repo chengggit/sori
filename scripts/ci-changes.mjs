@@ -4,18 +4,25 @@ import { pathToFileURL } from "node:url";
 
 const groups = ["native", "frontend", "electron", "setup"];
 const fullPlan = () => ({ full: true, ...Object.fromEntries(groups.map((key) => [key, true])) });
-const documentation = (path) =>
+/** Paths that do not affect bundled code, tests or static checks. */
+const nonBuild = (path) =>
   path.startsWith("docs/") ||
   path.startsWith("images/") ||
-  (!path.includes("/") && path.endsWith(".md")) ||
-  (path.startsWith(".github/releases/") && path.endsWith(".md"));
+  path.startsWith(".agents/") ||
+  path.startsWith(".opencode/") ||
+  path.startsWith(".vscode/") ||
+  path === ".gitignore" ||
+  (path.startsWith(".github/") &&
+    !path.startsWith(".github/workflows/") &&
+    !path.startsWith(".github/actions/")) ||
+  (!path.includes("/") && path.endsWith(".md"));
 
 /** Unknown paths and empty diffs deliberately select full validation. */
 export function selectChecks(paths) {
   const plan = { full: false, ...Object.fromEntries(groups.map((key) => [key, false])) };
   if (!paths?.length) return fullPlan();
   for (const path of paths) {
-    if (documentation(path)) continue;
+    if (nonBuild(path)) continue;
     if (["src/platform.ts", "src/bridge.ts"].includes(path)) return fullPlan();
     if (path.startsWith("crates/") || /^scripts\/smoke-[^/]+\.mjs$/.test(path)) {
       plan.native = true;

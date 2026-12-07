@@ -97,9 +97,8 @@ npm run audit:rust       # RustSec audit against crates/Cargo.lock
 
 Knip reads `knip.jsonc` and covers the Vite renderer, Electron main/preload,
 scripts, tests and the shadcn-svelte barrels. Run `npx knip --production` to
-focus on shipped code. Knip and ESLint run in CI on Linux for every
-non-documentation change. The OpenCode Knip MCP server is configured in
-`.opencode/opencode.json`.
+focus on shipped code. Knip and ESLint run in CI on Linux for every non-exempt
+change. The OpenCode Knip MCP server is configured in `.opencode/opencode.json`.
 
 Stylelint uses `stylelint-config-recommended` for correctness only; Prettier
 owns formatting. `stylelint.config.js` parses Svelte `<style>` blocks with
