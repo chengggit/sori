@@ -14,36 +14,36 @@ CI validates and packages; publication is manual. The workflow is
 
 ## Check selection
 
-| Changed files                                                  | Validation                                                                     |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Documentation and local tooling                                | No builds or tests                                                             |
-| Renderer, frontend tests or fixtures                           | Typecheck, unit tests, renderer build, browser tests on Linux                  |
-| Rust or native smoke scripts                                   | Clippy, core tests, addon build, native/database/media smokes on all platforms |
-| Electron code                                                  | Native checks on all platforms, plus Electron and renderer checks on Linux     |
-| Electron tests only                                            | Electron tests on Linux                                                        |
-| Kiwi setup or licenses                                         | Native checks on all platforms and setup tests on Linux                        |
-| Script tests only                                              | Script/setup tests on Linux                                                    |
-| Bridge contracts, dependencies, build/CI config, unknown paths | Full validation on all platforms                                               |
+Pull requests and pushes compare the changed files against the base commit. Each
+changed path selects one or more check groups, mixed changes run the union, and
+anything the detector does not recognise selects every group.
 
-- **Union** — mixed changes run the union of affected checks; formatting runs
-  once on Linux for non-exempt changes.
-- **Static checks** — Prettier, ESLint, Stylelint and Knip run on Linux whenever
-  any non-exempt path changed; Rust formatting runs with native checks.
-- **Docs and tooling exemption** — root Markdown, `docs/**`, `images/**`,
-  `.agents/**`, `.opencode/**`, `.vscode/**`, `.gitignore` and `.github/` files
-  outside `workflows/` and `actions/` skip builds and tests. Workflow and action
-  changes still run full validation.
-- **Full validation** — manual runs, version tags, unknown files, empty diffs and
-  missing event history. Migration checks use temporary libraries to verify
-  schema initialization preserves stored documents and media.
-- **Always report** — detection and all three platform checks report a result;
-  platforms with no selected checks use lightweight Linux jobs. No workflow path
-  filters; detection failures fail the required checks.
+| Changed paths                                                                                                                                 | Checks selected                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Root `*.md`, `docs/**`, `images/**`, `.agents/**`, `.opencode/**`, `.vscode/**`, `.gitignore`, `.github/` outside `workflows/` and `actions/` | None                                                                              |
+| `src/**`, `tests/e2e/**`, `tests/fixtures/**`, `assets/*.{otf,ttf,txt}`                                                                       | Frontend: typecheck, unit tests, renderer build and browser tests (Linux)         |
+| `crates/**`, `scripts/smoke-*.mjs`                                                                                                            | Native: clippy, core tests, addon build and database/media smokes (all platforms) |
+| `electron/**`                                                                                                                                 | Native (all platforms), plus Electron and frontend checks (Linux)                 |
+| `tests/electron/**`                                                                                                                           | Electron tests (Linux)                                                            |
+| `scripts/setup-kiwi.mjs`, `assets/kiwi/**`                                                                                                    | Native (all platforms) and setup tests (Linux)                                    |
+| `tests/scripts/**`                                                                                                                            | Setup and script tests (Linux)                                                    |
+| `src/platform.ts`, `src/bridge.ts`, dependencies, build or CI config, unknown paths                                                           | Full validation (all platforms)                                                   |
+
+- **Full validation** means every group on every platform, including migration
+  checks against temporary libraries. Manual runs, version tags, empty diffs and
+  missing event history also select it, so a tag always packages after a complete
+  check.
+- **Static checks** — Prettier, ESLint, Stylelint and Knip run once on Linux
+  whenever any non-exempt path changes; rustfmt runs with native checks. Workflow
+  and action changes are not exempt and select full validation.
+- **Always reported** — all three platform jobs always produce a result. A
+  platform with nothing selected runs a short Linux job with no steps, so a
+  skipped job never leaves a required check waiting. Detection failures fail the
+  checks instead of silently passing.
 - **Required checks** — `Ubuntu 24.04 LTS x86_64 (check)`,
-  `Windows x86_64 (check)` and `macOS arm64 (check)`. Resolve failures; squash
-  merging is permitted. Branch pushes rely on the open PR's checks.
-- **Tag packaging** — tag jobs use `(package)`. Packaging, checksums and uploads
-  require a push to `refs/tags/v`; manual runs never package.
+  `Windows x86_64 (check)` and `macOS arm64 (check)`.
+- **Packaging** — only a push of a `v*` tag builds packages, writes checksums and
+  uploads artifacts; those jobs are named `(package)`. Manual runs never package.
 
 ## CI caching and dependency installation
 
@@ -77,8 +77,10 @@ npm run checksums  # hashes files in release/; does not build or publish
 
 ## Publishing
 
-1. Set the version in `package.json` and lockfile metadata. Installer filenames
-   use that version and `electron-builder.yml`'s `artifactName`; the tag matches it.
+1. Set the same version in `package.json`, `package-lock.json`,
+   `crates/sori-core/Cargo.toml`, `crates/sori-node/Cargo.toml` and
+   `crates/Cargo.lock`. Installer filenames use the `package.json` version and
+   `electron-builder.yml`'s `artifactName`; the tag matches it.
 2. Copy [the template](../.github/releases/ELECTRON-TEMPLATE.md) to
    `.github/releases/<tag>.md`, fill it in and commit it before tagging. Notes
    describe this release only; app-wide capabilities and limitations belong in
@@ -95,23 +97,19 @@ npm run checksums  # hashes files in release/; does not build or publish
 
 ## Before publishing
 
-- **Packaged smoke** — open an existing library, play a local MKV, read a PDF,
-  analyze Korean text and save vocabulary. Use a copy or temporary library for
-  anything that writes; never reset a user's library.
+- **Packaged smoke** — open a copy of an existing library, play a local MKV,
+  read a PDF, analyze Korean text and save vocabulary. Work on a copy or
+  temporary library; never reset a user's library.
+- **YouTube** — run `npm run test:youtube-live` to check live search,
+  continuation, channel resolution and the uploads feed, then confirm a Korean
+  caption fetch in the packaged app. These use unofficial endpoints and can
+  change without notice.
 - **Checksums** — verify them against the actual attached files.
 - **Notices** — confirm license texts in `resources/licenses/` and `resources/kiwi/`.
 - **Gaps** — record platform behavior and live online responses not exercised.
-- **Signing** — arrange Windows signing and macOS notarization if needed; neither
-  is configured by default.
 
-## Known limitations
+## Build limitations
 
-- Caption fetching needs internet and uses unofficial YouTube endpoints; verify
-  a live Korean fetch in a packaged app.
-- Keyless discovery is best-effort and uses unofficial public endpoints; verify
-  live search, continuation, channel resolution and the uploads feed with
-  `npm run test:youtube-live` before release. YouTube can change or rate-limit
-  these responses; search has no key-based fallback.
-- macOS packaging targets arm64 only.
-- Playback depends on Chromium's codecs; alternate audio tracks are not exposed.
-- Production renderer builds report a large-chunk advisory.
+- Production renderer builds report a large-chunk advisory for the renderer
+  bundle. Review it when the build output changes; it is not a release blocker
+  on its own.
