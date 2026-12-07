@@ -42,11 +42,12 @@ use `type/description`, such as `fix/reader-zoom`.
 
 ## CI and release builds
 
-CI selects checks by affected files; documentation-only changes (including
-`images/`) skip builds and tests. Manual runs validate all platforms, and only
-`v*` tag pushes package artifacts. See [RELEASING.md](docs/RELEASING.md) for the
-matrix and publication process. Keep the platform check names ending in
-`(check)`: repository rules require them before merging.
+CI selects checks by affected files; documentation and local tooling changes
+(including `images/`, `.agents/`, `.opencode/` and `.vscode/`) skip builds and
+tests. Manual runs validate all platforms, and only `v*` tag pushes package
+artifacts. See [RELEASING.md](docs/RELEASING.md) for the matrix and publication
+process. Keep the platform check names ending in `(check)`: repository rules
+require them before merging.
 
 ## Pull requests
 
