@@ -37,9 +37,35 @@
       providerChoice = model.provider;
     });
   }
-  function commitKrdictKey() {
-    if (model.dictionary.busy || !model.dictionary.ready) return;
-    void model.commitKrdict(providerChoice === "krdict");
+  // The saved key never reaches the renderer, so the field shows a fixed
+  // sentinel. Editing it swaps in the draft; clearing it and pressing Enter
+  // removes the saved key.
+  const keyMask = "•".repeat(32);
+  let keyDirty = $state(false);
+  const keyValue = $derived(keyDirty ? model.krdictKey : model.hasKrdictKey ? keyMask : "");
+  const keyCleared = $derived(keyDirty && !model.krdictKey.trim() && model.hasKrdictKey);
+  function editKrdictKey(event: Event) {
+    keyDirty = true;
+    model.krdictKey = (event.currentTarget as HTMLInputElement).value;
+  }
+  function focusKrdictKey(event: FocusEvent) {
+    if (!keyDirty) (event.currentTarget as HTMLInputElement).select();
+  }
+  async function commitKrdictKey() {
+    if (model.dictionary.busy || !model.dictionary.ready || !keyDirty) return;
+    const key = model.krdictKey.trim();
+    if (key) await model.commitKrdict(providerChoice === "krdict");
+    else if (model.hasKrdictKey) await model.removeKrdict();
+    if (!model.dictionary.error) keyDirty = false;
+  }
+  function blurKrdictKey() {
+    // Leaving an emptied field restores the sentinel; Enter removes the key.
+    if (keyDirty && !model.krdictKey.trim()) {
+      keyDirty = false;
+      model.krdictKey = "";
+      return;
+    }
+    void commitKrdictKey();
   }
   let category = $state<string>(untrack(() => initialCategory));
   const categories = [
@@ -108,30 +134,26 @@
             placeholder={model.hasKrdictKey
               ? "Enter a new 32-character key to replace it"
               : "Paste your 32-character KRDict key"}
-            bind:value={model.krdictKey}
+            value={keyValue}
+            oninput={editKrdictKey}
+            onfocus={focusKrdictKey}
             disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
             onkeydown={(event: KeyboardEvent) => {
               if (event.key === "Enter") {
                 event.preventDefault();
-                commitKrdictKey();
+                void commitKrdictKey();
               }
             }}
-            onblur={commitKrdictKey}
+            onblur={blurKrdictKey}
           />
           {#if model.hasKrdictKey}
             <p class="hint" data-testid="krdict-key-saved">
-              A key is saved. It is never shown again; enter a new key to replace it.
+              {#if keyCleared}
+                Press Enter to remove the saved key.
+              {:else}
+                A key is saved. Type a new key to replace it, or clear the field to remove it.
+              {/if}
             </p>
-            <Button
-              variant="outline"
-              size="sm"
-              class="justify-self-start"
-              data-testid="remove-krdict-key"
-              disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
-              onclick={() => void model.removeKrdict()}
-            >
-              Remove key
-            </Button>
           {/if}
         </div>
       {/if}

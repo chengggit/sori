@@ -104,6 +104,7 @@ test("KRDict selection, validation, write-only replacement and removal show cano
   const provider = page.getByRole("combobox", { name: "Analysis provider" });
   const key = page.getByLabel("KRDict API key", { exact: true });
   const saved = "0123456789abcdef0123456789abcdef";
+  const mask = "•".repeat(32);
   await expect(key).toHaveCount(0);
   await choose(page, "Analysis provider", "KRDict");
   await expect(provider).toHaveText("KRDict");
@@ -116,29 +117,30 @@ test("KRDict selection, validation, write-only replacement and removal show cano
   await expect(key).toHaveValue("bad");
   await key.fill(saved);
   await key.press("Enter");
-  await expect(key).toHaveValue("");
+  await expect(key).toHaveValue(mask);
   await expect(page.getByText("KRDict API key saved.", { exact: true })).toBeVisible();
-  await expect(page.getByTestId("krdict-key-saved")).toContainText("never shown again");
+  await expect(page.getByTestId("krdict-key-saved")).toContainText("A key is saved");
   await expect(provider).toHaveText("KRDict");
 
   const replacement = "fedcba9876543210fedcba9876543210";
   await key.fill(replacement);
   await key.press("Enter");
-  await expect(key).toHaveValue("");
+  await expect(key).toHaveValue(mask);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(provider).toHaveText("KRDict");
 
   await page.evaluate(() => {
     (window as any).settingsMutationFail = true;
   });
-  await page.getByTestId("remove-krdict-key").click();
+  await key.fill("");
+  await key.press("Enter");
   await expect(page.getByRole("alert")).toContainText("Could not save");
   await expect(provider).toHaveText("KRDict");
   await expect(page.getByTestId("krdict-key-saved")).toBeVisible();
   await page.evaluate(() => {
     (window as any).settingsMutationFail = false;
   });
-  await page.getByTestId("remove-krdict-key").click();
+  await key.press("Enter");
   await expect(provider).toHaveText("Wiktionary");
   await expect(key).toHaveCount(0);
   await expect(page.getByText("KRDict key removed.", { exact: true })).toBeVisible();
