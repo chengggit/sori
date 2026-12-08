@@ -250,7 +250,7 @@
   }
   .suggestions p {
     padding: 10px;
-    font-size: 13px;
+    font-size: 12px;
     color: var(--muted-foreground);
   }
   .suggestions button {

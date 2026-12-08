@@ -238,7 +238,7 @@
     gap: 8px;
     padding: 7px 9px;
     border-radius: 5px;
-    font-size: 13px;
+    font-size: 12px;
     cursor: pointer;
     outline: none;
   }

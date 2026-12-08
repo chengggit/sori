@@ -131,7 +131,7 @@
     text-overflow: ellipsis;
   }
   .hanja {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--muted-foreground);
     white-space: nowrap;
     overflow: hidden;
@@ -158,7 +158,7 @@
   .context {
     color: var(--muted-foreground);
     font-family: var(--font-korean);
-    font-size: 13px;
+    font-size: 12px;
   }
   .note {
     font-size: 12px;

@@ -149,7 +149,7 @@
         onlostpointercapture={() => (drag = null)}
       >
         <Checkbox label={label(id)} checked={enabled} showLabel={false} onchange={() => toggle(id)} />
-        <span class="min-w-0 flex-1 text-[13px] break-words">{label(id)}</span>
+        <span class="min-w-0 flex-1 text-xs break-words">{label(id)}</span>
         {#if id.startsWith("custom-")}
           <Button
             variant="ghost"

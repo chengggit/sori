@@ -245,7 +245,7 @@
 <style>
   .count {
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: 12px;
     margin-bottom: 14px;
   }
   .filters {

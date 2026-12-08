@@ -26,7 +26,7 @@
     align-items: center;
     gap: 10px;
     min-width: 0;
-    font-size: 13px;
+    font-size: 12px;
     cursor: pointer;
   }
   .sori-checkbox input {

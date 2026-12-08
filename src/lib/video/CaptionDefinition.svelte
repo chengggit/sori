@@ -72,7 +72,7 @@
   .definition-body {
     max-height: 25vh;
     overflow: auto;
-    font-size: 13px;
+    font-size: 12px;
   }
   .definition-body p {
     margin-top: 10px;

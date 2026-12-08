@@ -66,7 +66,7 @@
   .hanja {
     padding-top: 2px;
     font-family: var(--font-korean);
-    font-size: 13px;
+    font-size: 12px;
     color: var(--muted-foreground);
   }
 </style>

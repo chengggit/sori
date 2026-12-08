@@ -214,7 +214,7 @@
     flex: 1 0 auto;
     min-width: 90px;
     padding: 10px 15px;
-    font-size: 13px;
+    font-size: 12px;
     color: var(--muted-foreground);
     border: 1px solid transparent;
     border-bottom: 0;
@@ -238,7 +238,7 @@
     display: grid;
     place-items: center;
     padding: 10px 15px;
-    font-size: 13px;
+    font-size: 12px;
     color: var(--foreground);
     border-radius: 10px;
     background: var(--card);

@@ -42,7 +42,7 @@
               <Sidebar.MenuButton
                 isActive={current === label}
                 tooltipContent={label}
-                class="h-[34px] rounded-xl px-3 text-[13px] data-active:text-dashboard-accent"
+                class="h-[34px] rounded-xl px-3 text-xs data-active:text-dashboard-accent"
               >
                 {#snippet child({ props })}
                   <a
@@ -78,7 +78,7 @@
           aria-current={page === "settings" ? "page" : undefined}
           aria-label="Settings"
           tooltipContent="Settings"
-          class="h-[34px] rounded-xl px-3 text-[13px]"
+          class="h-[34px] rounded-xl px-3 text-xs"
         >
           <Settings />
           <span class="group-data-[collapsible=icon]:hidden">Settings</span>

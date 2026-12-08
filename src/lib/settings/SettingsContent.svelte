@@ -188,7 +188,7 @@
     padding: 8px 10px;
     text-align: left;
     border-radius: 8px;
-    font-size: 13px;
+    font-size: 12px;
   }
   nav button:hover {
     background: var(--neutral-hover);
@@ -213,7 +213,7 @@
   }
   .field-label {
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
   }
   :global(.settings-form) {
     display: grid;
@@ -241,7 +241,7 @@
   }
   .settings-error {
     color: var(--destructive);
-    font-size: 13px;
+    font-size: 12px;
   }
   @media (max-width: 640px) {
     .settings-layout {
