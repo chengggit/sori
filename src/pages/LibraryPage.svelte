@@ -244,7 +244,7 @@
         <Button
           type="button"
           variant="outline"
-          class="h-[38px] shrink-0 self-start bg-transparent px-3 text-[13px] shadow-none"
+          class="h-[38px] shrink-0 self-start bg-transparent px-3 text-xs shadow-none"
           onclick={chooseFile}
           disabled={library.busy}
           data-testid="choose-file"
@@ -279,7 +279,7 @@
         <Button
           type="button"
           variant="outline"
-          class="h-[38px] bg-transparent px-4 text-[13px] shadow-none"
+          class="h-[38px] bg-transparent px-4 text-xs shadow-none"
           disabled={library.busy}
           onclick={() => (editorOpen = false)}
         >
@@ -288,7 +288,7 @@
         <Button
           type="submit"
           variant="default"
-          class="h-[38px] px-4 text-[13px]"
+          class="h-[38px] px-4 text-xs"
           disabled={library.busy || !draftText.trim() || (!!editing && !draftTitle.trim())}
           data-testid="save-document"
         >
@@ -355,7 +355,7 @@
     margin-bottom: 10px;
   }
   .shelf-title span {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 400;
     color: var(--muted-foreground);
   }

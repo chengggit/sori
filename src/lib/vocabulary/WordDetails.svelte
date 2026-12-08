@@ -166,7 +166,7 @@
     flex-shrink: 0;
   }
   header p {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--muted-foreground);
   }
@@ -185,7 +185,7 @@
   }
   .metadata {
     margin-top: 8px;
-    font-size: 13px;
+    font-size: 12px;
     color: var(--muted-foreground);
   }
   section {
@@ -194,7 +194,7 @@
     padding-top: 18px;
   }
   h3 {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
     margin-bottom: 8px;
   }
@@ -209,7 +209,7 @@
   }
   .note {
     margin-top: 8px;
-    font-size: 13px;
+    font-size: 12px;
     line-height: 20px;
     white-space: pre-wrap;
   }

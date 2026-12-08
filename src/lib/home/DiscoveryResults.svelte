@@ -94,7 +94,7 @@
     align-items: center;
     justify-content: center;
     gap: 12px;
-    font-size: 13px;
+    font-size: 12px;
     color: var(--muted-foreground);
   }
 </style>

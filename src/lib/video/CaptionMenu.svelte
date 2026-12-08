@@ -104,7 +104,7 @@
     box-shadow: 0 6px 25px #0002;
     display: grid;
     gap: 12px;
-    font-size: 13px;
+    font-size: 12px;
   }
   :global(.track-menu .track-field > span) {
     color: var(--foreground);

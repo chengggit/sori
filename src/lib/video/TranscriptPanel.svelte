@@ -161,7 +161,7 @@
     text-align: left;
     padding: 8px 12px;
     border-radius: 4px;
-    font-size: 13px;
+    font-size: 12px;
   }
   :global(.transcript-options button:hover) {
     background: var(--neutral-hover);

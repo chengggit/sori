@@ -80,7 +80,7 @@
     border: 1px solid var(--border);
     border-radius: 8px;
     background: var(--card);
-    font-size: 13px;
+    font-size: 12px;
     text-align: left;
     cursor: pointer;
   }
@@ -125,7 +125,7 @@
   :global(.sori-select-item) {
     padding: 8px 10px;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: 12px;
     cursor: pointer;
     outline: none;
   }

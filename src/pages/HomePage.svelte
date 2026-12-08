@@ -273,7 +273,7 @@
     gap: 6px;
     flex-shrink: 0;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: 12px;
   }
   .resume-thumbnail {
     width: 224px;
