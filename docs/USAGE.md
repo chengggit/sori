@@ -80,7 +80,8 @@ Custom dictionaries need a name and an HTTPS link, with `{word}` where the word 
 We recommend KRDict as your main dictionary.
 Request a key through the
 [KRDict API application page](https://krdict.korean.go.kr/eng/openApi/openApiRegister),
-then add it in Settings.
+then add it in Settings. A saved key is never shown again: type a new key to
+replace it, or clear the field and press Enter to remove it.
 
 ## Shortcuts
 

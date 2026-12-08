@@ -135,9 +135,14 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         await waitFor(
           `document.querySelector('[data-testid=dictionary-settings] [role=combobox]').textContent.includes('KRDict')`,
         );
-        await waitFor(`document.querySelector('[aria-label="KRDict API key"]').value === ''`);
+        await waitFor(
+          `document.querySelector('[aria-label="KRDict API key"]').value === '•'.repeat(32)`,
+        );
         const dictionary = await js(`window.sori.invoke('core:invoke', 'dictionary:settings', {})`);
-        await js(`document.querySelector('[data-testid=remove-krdict-key]').click()`);
+        await fill("KRDict API key", "");
+        await js(
+          `document.querySelector('[aria-label="KRDict API key"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`,
+        );
         await waitFor(
           `document.querySelector('[data-testid=dictionary-settings] [role=combobox]').textContent.includes('Wiktionary')`,
         );
