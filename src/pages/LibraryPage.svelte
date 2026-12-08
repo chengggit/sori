@@ -124,7 +124,7 @@
 
 <div class="library-page">
   <div class="library-toolbar">
-    <div class="relative w-full max-w-[560px]">
+    <div class="relative max-w-[560px] min-w-[200px] flex-1">
       <Search
         class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
         size={16}
@@ -137,7 +137,7 @@
         bind:value={query}
       />
     </div>
-    <div class="flex gap-2">
+    <div class="flex flex-wrap gap-2">
       <Button variant="outline" disabled={library.busy} onclick={openImport} data-testid="import-text">
         <Plus size={15} />Import text
       </Button>
