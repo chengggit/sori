@@ -6,8 +6,13 @@ async function seed(page: Page, empty = false) {
       let documents = empty
         ? []
         : [
-            { id: 1, title: "Ep. 162 한국인은 다 아는 무서운 이야기-1".normalize("NFD"), pdf: true },
-            { id: 2, title: "KAIST", pdf: false },
+            {
+              id: 1,
+              title: "Ep. 162 한국인은 다 아는 무서운 이야기-1".normalize("NFD"),
+              pdf: true,
+              position: 0.42,
+            },
+            { id: 2, title: "KAIST", pdf: false, position: 0 },
           ];
       let videos = empty
         ? []
@@ -48,7 +53,7 @@ async function seed(page: Page, empty = false) {
           }
           if (command === "document:add") {
             const id = 10;
-            documents.push({ id, title: payload.title || "Pasted text", pdf: false });
+            documents.push({ id, title: payload.title || "Pasted text", pdf: false, position: 0 });
             contents[id] = payload.content;
             changed();
           }
@@ -68,7 +73,7 @@ async function seed(page: Page, empty = false) {
             changed();
           }
           if (command === "document:import") {
-            documents.push({ id: 11, title: "Imported PDF", pdf: true });
+            documents.push({ id: 11, title: "Imported PDF", pdf: true, position: 0 });
             changed();
           }
           if (command === "video:import") {
@@ -107,14 +112,27 @@ test("library renders portrait covers, video progress and searches display and o
   await seed(page);
   await page.goto("/#/library");
   await expect(page.locator(".document-shelf .media-card")).toHaveCount(2);
-  await expect(page.locator(".type-badge")).toHaveText(["PDF", "TEXT"]);
+  await expect(page.locator(".type-badge")).toHaveText(["TEXT", "PDF"]);
   await expect(page.locator(".video-shelf .media-card")).toHaveCount(3);
-  await expect(page.locator(".metadata").first()).toHaveText("5:48 / 1:04:33");
+  await expect(page.locator(".video-shelf .metadata").first()).toHaveText("5:48 / 1:04:33");
   await page.getByRole("textbox", { name: "Search your library" }).fill("1080p");
   await expect(page.locator(".video-shelf .media-card")).toHaveCount(3);
   await expect(page.locator(".document-shelf")).toHaveCount(0);
   await page.getByRole("textbox", { name: "Search your library" }).fill("nothing matches");
   await expect(page.getByRole("status")).toContainText("No matching items");
+});
+
+test("library sorts shelves by title and shows document reading progress", async ({ page }) => {
+  await seed(page);
+  await page.goto("/#/library");
+  const documents = page.locator(".document-shelf .media-card a[data-testid^='open-document-']");
+  await expect(documents.first()).toHaveAttribute("data-testid", "open-document-2");
+  await expect(page.getByTestId("open-document-1")).toContainText("42% read");
+  await page.getByTestId("library-sort").click();
+  await expect(page.getByTestId("library-sort")).toContainText("Title A–Z");
+  await expect(documents.first()).toHaveAttribute("data-testid", "open-document-1");
+  const videos = page.locator(".video-shelf .media-card a[data-testid^='open-video-']");
+  await expect(videos.first()).toHaveAttribute("data-testid", "open-video-5");
 });
 
 test("library titles and text editor use Inter with a Korean fallback", async ({ page }) => {

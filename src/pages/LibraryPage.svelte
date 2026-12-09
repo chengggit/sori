@@ -1,11 +1,18 @@
 <script lang="ts">
-  import { FolderOpen, FileText, Film, Plus, Search } from "@lucide/svelte";
+  import { ArrowDownWideNarrow, FolderOpen, FileText, Film, Plus, Search } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import * as Sheet from "$lib/components/ui/sheet";
   import MediaCard from "$lib/library/MediaCard.svelte";
   import { LibraryModel } from "$lib/library/state.svelte";
+  import {
+    loadLibrarySort,
+    saveLibrarySort,
+    sortDocuments,
+    sortVideos,
+    type LibrarySort,
+  } from "$lib/library/sort";
   import {
     addDocument,
     importDocument,
@@ -29,6 +36,7 @@
 
   const library = new LibraryModel();
   let query = $state("");
+  let sort = $state<LibrarySort>(loadLibrarySort());
   let editorOpen = $state(false);
   let editing = $state<DocumentSummary | null>(null);
   let draftTitle = $state("");
@@ -42,18 +50,29 @@
   let titleField = $state<HTMLInputElement | null>(null);
   let searchField = $state<HTMLInputElement | null>(null);
   const search = $derived(normalizeDisplayText(query.trim()).toLocaleLowerCase());
+  const sortLabel = $derived(sort === "recent" ? "Newest first" : "Title A–Z");
   const documents = $derived(
-    library.documents.filter((item) =>
-      normalizeDisplayText(item.title).toLocaleLowerCase().includes(search),
+    sortDocuments(
+      library.documents.filter((item) =>
+        normalizeDisplayText(item.title).toLocaleLowerCase().includes(search),
+      ),
+      sort,
     ),
   );
   const videos = $derived(
-    library.videos.filter((item) =>
-      normalizeDisplayText(`${displayTitle(item.title)} ${item.title}`)
-        .toLocaleLowerCase()
-        .includes(search),
+    sortVideos(
+      library.videos.filter((item) =>
+        normalizeDisplayText(`${displayTitle(item.title)} ${item.title}`)
+          .toLocaleLowerCase()
+          .includes(search),
+      ),
+      sort,
     ),
   );
+  function toggleSort() {
+    sort = sort === "recent" ? "title" : "recent";
+    saveLibrarySort(sort);
+  }
 
   onMount(() => {
     void library.load();
@@ -177,6 +196,14 @@
       />
     </div>
     <div class="flex flex-wrap gap-2">
+      <Button
+        variant="outline"
+        onclick={toggleSort}
+        data-testid="library-sort"
+        aria-label={`Library sort: ${sortLabel}. Activate to switch to ${sort === "recent" ? "Title A–Z" : "Newest first"}.`}
+      >
+        <ArrowDownWideNarrow size={15} />{sortLabel}
+      </Button>
       <Button variant="outline" disabled={library.busy} onclick={openImport} data-testid="import-text">
         <Plus size={15} />Import text
       </Button>
