@@ -7,6 +7,7 @@
 
 mod channel;
 mod http;
+mod parallel;
 mod parse;
 mod playlist;
 mod rss;
@@ -22,6 +23,9 @@ use url::Url;
 
 const CACHE_TTL: Duration = Duration::from_secs(15 * 60);
 const MAX_BATCH: usize = 50;
+/// Requests per batch run at once. YouTube pushback is the limiting factor, not
+/// this machine, so keep the bound low.
+const BATCH_WORKERS: usize = 8;
 
 /// A channel that could not be refreshed by either playlist or RSS.
 #[derive(Debug, Serialize)]
@@ -219,22 +223,18 @@ pub fn video_details(ids: &[String]) -> Result<Details, ScrapeError> {
             "Invalid YouTube video IDs.".into(),
         ));
     }
-    let mut result = Details::new();
-    for id in ids {
+    let found = parallel::parallel_map(ids, BATCH_WORKERS, |id| {
         let url = format!("https://www.youtube.com/watch?v={id}");
-        let body = match http::cached(&format!("video:{id}"), CACHE_TTL, || http::get(&url)) {
-            Ok(body) => body,
-            Err(_) => continue, // optional metadata never fails a card render
-        };
+        // Optional metadata never fails a card render.
+        let body = http::cached(&format!("video:{id}"), CACHE_TTL, || http::get(&url)).ok()?;
         let html = String::from_utf8_lossy(&body);
         let player = parse::player_response(&html);
         let page = parse::initial_data(&html);
         let data = player.as_ref().or(page.as_ref());
-        if let Some(details) = data.and_then(|data| parse::player_details(data, page.as_ref())) {
-            result.insert(id.clone(), details);
-        }
-    }
-    Ok(result)
+        let details = data.and_then(|data| parse::player_details(data, page.as_ref()))?;
+        Some((id.clone(), details))
+    });
+    Ok(found.into_iter().flatten().collect())
 }
 
 /// Channel avatars, capped like the previous API batch.
@@ -242,15 +242,12 @@ pub fn channel_profiles(ids: &[String]) -> Result<Profiles, ScrapeError> {
     if ids.len() > MAX_BATCH || ids.iter().any(|id| !parse::valid_channel_id(id)) {
         return Err(ScrapeError::InvalidInput("Invalid channel IDs.".into()));
     }
-    let mut result = Profiles::new();
-    for id in ids {
-        if let Ok(data) = channel::page_for_id(id) {
-            if let Some(url) = parse::first_value(&data, "avatar").and_then(parse::avatar_url) {
-                result.insert(id.clone(), url);
-            }
-        }
-    }
-    Ok(result)
+    let found = parallel::parallel_map(ids, BATCH_WORKERS, |id| {
+        let data = channel::page_for_id(id).ok()?;
+        let url = parse::first_value(&data, "avatar").and_then(parse::avatar_url)?;
+        Some((id.clone(), url))
+    });
+    Ok(found.into_iter().flatten().collect())
 }
 
 #[cfg(test)]
@@ -299,6 +296,55 @@ mod tests {
         assert!(feed(&[]).unwrap().videos.is_empty());
         assert!(search(" ", "").unwrap().videos.is_empty());
         assert!(search_channels(" ").unwrap().is_empty());
+    }
+
+    const WATCH_PAGE: &str = r#"<script>var ytInitialPlayerResponse = {
+        "videoDetails": {"viewCount": "1234"},
+        "microformat": {"playerMicroformatRenderer": {"publishDate": "2025-01-02"}}
+    };</script>"#;
+
+    const CHANNEL_PAGE: &str = r#"<script>var ytInitialData = {"header": {"avatar": {
+        "thumbnails": [{"url": "https://yt3.ggpht.com/avatar"}]
+    }}};</script>"#;
+
+    #[test]
+    fn details_batch_reads_every_seeded_watch_page() {
+        let _guard = http::test_lock();
+        http::reset();
+        let ids = vec!["dQw4w9WgXcQ".into(), "abcdefghijk".into()];
+        for id in &ids {
+            http::cache_for_test(&format!("video:{id}"), WATCH_PAGE.as_bytes());
+        }
+
+        let result = video_details(&ids).unwrap();
+
+        assert_eq!(result.len(), 2);
+        assert_eq!(result["dQw4w9WgXcQ"].view_count, Some(1234));
+        assert_eq!(
+            result["dQw4w9WgXcQ"].published_at.as_deref(),
+            Some("2025-01-02")
+        );
+    }
+
+    #[test]
+    fn profile_batch_reads_every_seeded_channel_page() {
+        let _guard = http::test_lock();
+        http::reset();
+        let ids = vec![
+            GOOD_CHANNEL.to_owned(),
+            "UCbbbbbbbbbbbbbbbbbbbbbb".to_owned(),
+        ];
+        for id in &ids {
+            http::cache_for_test(
+                &format!("channel:https://www.youtube.com/channel/{id}"),
+                CHANNEL_PAGE.as_bytes(),
+            );
+        }
+
+        let result = channel_profiles(&ids).unwrap();
+
+        assert_eq!(result.len(), 2);
+        assert_eq!(result[GOOD_CHANNEL], "https://yt3.ggpht.com/avatar");
     }
 
     #[test]
