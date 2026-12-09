@@ -1,6 +1,6 @@
 <script lang="ts">
   import MediaTitle from "$lib/components/media/MediaTitle.svelte";
-  import { EllipsisVertical, Film, PenLine, Pencil, Trash2 } from "@lucide/svelte";
+  import { EllipsisVertical, Film, ImageOff, ImagePlus, PenLine, Pencil, Trash2 } from "@lucide/svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import { DropdownMenu } from "bits-ui";
   import { Button } from "$lib/components/ui/button";
@@ -14,6 +14,8 @@
     onRename,
     onEdit,
     onRemove,
+    onSetThumbnail,
+    onRemoveThumbnail,
   }: {
     item: DocumentSummary | VideoSummary;
     video?: boolean;
@@ -21,6 +23,8 @@
     onRename?: () => void;
     onEdit?: () => void;
     onRemove: () => void;
+    onSetThumbnail?: () => void;
+    onRemoveThumbnail?: () => void;
   } = $props();
   let failed = $state(false);
   let menuOpen = $state(false);
@@ -30,9 +34,10 @@
   const media = $derived(isVideoSummary(item) ? item : null);
   const document = $derived(isVideoSummary(item) ? null : item);
   const title = $derived(normalizeDisplayText(media ? displayTitle(item.title) : item.title));
-  const thumbnail = $derived(
-    video && media?.thumbnailUrl ? `sori-thumbnail://video/${item.id}.jpg` : "",
-  );
+  const thumbnail = $derived.by(() => {
+    const basename = item.thumbnailUrl?.split(/[\\/]/).pop();
+    return basename ? `sori-thumbnail://${video ? "video" : "document"}/${basename}` : "";
+  });
   $effect(() => {
     // Re-read the thumbnail so a changed source resets the fallback.
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
@@ -62,7 +67,12 @@
               loading="lazy"
               onerror={() => (failed = true)}
             />{:else}<span class="fallback-film"><Film size={36} aria-hidden="true" /></span>{/if}
-        {:else}
+        {:else if thumbnail && !failed}<img
+            src={thumbnail}
+            alt=""
+            loading="lazy"
+            onerror={() => (failed = true)}
+          /><span class="type-badge">{document?.pdf ? "PDF" : "TEXT"}</span>{:else}
           <span class="watermark" aria-hidden="true">
             {Array.from(title.trim())[0]?.toLocaleUpperCase()}
           </span>
@@ -133,6 +143,20 @@
               class="menu-item"
             >
               <Pencil size={15} />Edit
+            </DropdownMenu.Item>{/if}
+          {#if onSetThumbnail}<DropdownMenu.Item
+              disabled={busy}
+              onSelect={() => onSetThumbnail?.()}
+              class="menu-item"
+            >
+              <ImagePlus size={15} />{item.thumbnailUrl ? "Change thumbnail" : "Add thumbnail"}
+            </DropdownMenu.Item>{/if}
+          {#if onRemoveThumbnail && item.thumbnailUrl?.includes("custom-")}<DropdownMenu.Item
+              disabled={busy}
+              onSelect={() => onRemoveThumbnail?.()}
+              class="menu-item"
+            >
+              <ImageOff size={15} />Remove thumbnail
             </DropdownMenu.Item>{/if}
           <DropdownMenu.Item
             disabled={busy}

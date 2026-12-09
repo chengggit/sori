@@ -45,6 +45,8 @@ const desktopPlatform: Platform = {
         return replied(() => host.invoke<Response<T>>("dev:emit", payload));
       case "dialog:openDocument":
         return native(() => host.invoke<T>("dialog:openDocument"));
+      case "dialog:openImage":
+        return native(() => host.invoke<T>("dialog:openImage"));
       case "dialog:openTranscript":
         return native(() => host.invoke<T>("dialog:openTranscript"));
       case "dialog:openVideo":

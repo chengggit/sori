@@ -3,7 +3,12 @@ import type { VocabularyEntry } from "../vocabulary/types";
 import type { Response } from "../../envelope";
 import { platform } from "../../platform";
 
-export type DocumentSummary = { id: number; title: string; pdf: boolean };
+export type DocumentSummary = {
+  id: number;
+  title: string;
+  pdf: boolean;
+  thumbnailUrl: string | null;
+};
 export type VideoSummary = {
   id: number;
   title: string;
@@ -69,6 +74,14 @@ export function renameDocument(id: number, title: string) {
   return platform.invoke<null>("document:rename", { id, title });
 }
 
+export function setDocumentThumbnail(id: number, path: string) {
+  return platform.invoke<null>("document:setThumbnail", { id, path });
+}
+
+export function removeDocumentThumbnail(id: number) {
+  return platform.invoke<null>("document:removeThumbnail", { id });
+}
+
 export function removeDocument(id: number) {
   return platform.invoke<null>("document:remove", { id });
 }
@@ -99,6 +112,14 @@ export function saveVideoSubtitles(id: number, path: string) {
 
 export function renameVideo(id: number, title: string) {
   return platform.invoke<null>("video:rename", { id, title });
+}
+
+export function setVideoThumbnail(id: number, path: string) {
+  return platform.invoke<null>("video:setThumbnail", { id, path });
+}
+
+export function removeVideoThumbnail(id: number) {
+  return platform.invoke<null>("video:removeThumbnail", { id });
 }
 
 export function removeVideo(id: number) {

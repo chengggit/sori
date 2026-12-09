@@ -11,9 +11,13 @@
     importDocument,
     readDocument,
     removeDocument,
+    removeDocumentThumbnail,
     removeVideo,
+    removeVideoThumbnail,
     renameDocument,
     renameVideo,
+    setDocumentThumbnail,
+    setVideoThumbnail,
     updateDocument,
     importVideo,
     type DocumentSummary,
@@ -111,6 +115,18 @@
     });
     if (success) query = "";
   }
+  async function chooseThumbnail(item: DocumentSummary | VideoSummary, video: boolean) {
+    await library.run(async () => {
+      const picked = await platform.invoke<string | null>("dialog:openImage");
+      if (!picked.ok || !picked.data) return picked;
+      return video
+        ? setVideoThumbnail(item.id, picked.data)
+        : setDocumentThumbnail(item.id, picked.data);
+    });
+  }
+  async function removeThumbnail(item: DocumentSummary | VideoSummary, video: boolean) {
+    await library.run(() => (video ? removeVideoThumbnail(item.id) : removeDocumentThumbnail(item.id)));
+  }
   function requestRemoval(item: DocumentSummary | VideoSummary, video: boolean) {
     library.error = "";
     removal = { item, video };
@@ -198,6 +214,8 @@
                   busy={library.busy}
                   onRename={() => requestRename(item, false)}
                   onEdit={item.pdf ? undefined : () => edit(item)}
+                  onSetThumbnail={() => chooseThumbnail(item, false)}
+                  onRemoveThumbnail={() => removeThumbnail(item, false)}
                   onRemove={() => requestRemoval(item, false)}
                 />
               </li>{/each}
@@ -220,6 +238,8 @@
                   video
                   busy={library.busy}
                   onRename={() => requestRename(item, true)}
+                  onSetThumbnail={() => chooseThumbnail(item, true)}
+                  onRemoveThumbnail={() => removeThumbnail(item, true)}
                   onRemove={() => requestRemoval(item, true)}
                 />
               </li>{/each}

@@ -141,6 +141,29 @@ pub fn metadata(connection: &Connection, id: i64) -> Result<VideoMetadata, Strin
         .ok_or_else(|| "Video not found.".to_string())
 }
 
+pub fn set_thumbnail(
+    connection: &Connection,
+    id: i64,
+    thumbnail: Option<&Path>,
+) -> Result<(), String> {
+    let thumbnail = thumbnail
+        .map(|path| {
+            path.to_str()
+                .ok_or("The thumbnail path must be valid Unicode.")
+        })
+        .transpose()?;
+    let changed = connection
+        .execute(
+            "UPDATE videos SET thumbnail = ?2 WHERE id = ?1",
+            params![id, thumbnail],
+        )
+        .map_err(|error| error.to_string())?;
+    if changed == 0 {
+        return Err("Video not found.".into());
+    }
+    Ok(())
+}
+
 pub fn rename(connection: &Connection, id: i64, title: &str) -> Result<(), String> {
     let title = title.trim();
     if title.is_empty() {
@@ -396,6 +419,44 @@ mod tests {
         assert_eq!(summary(&connection, id).unwrap().title, "새 제목");
         assert_eq!(
             rename(&connection, id + 1, "제목").unwrap_err(),
+            "Video not found."
+        );
+    }
+
+    #[test]
+    fn custom_thumbnail_survives_metadata_backfill_until_cleared() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(include_str!("schema.sql"))
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO videos(path,title) VALUES('example.mkv','Example')",
+                [],
+            )
+            .unwrap();
+        let id = connection.last_insert_rowid();
+        #[cfg(windows)]
+        let cover = Path::new("C:/sori-test/custom-video-1.png");
+        #[cfg(not(windows))]
+        let cover = Path::new("/tmp/custom-video-1.png");
+
+        set_thumbnail(&connection, id, Some(cover)).unwrap();
+        let url = summary(&connection, id).unwrap().thumbnail_url.unwrap();
+        assert!(url.ends_with("custom-video-1.png"), "{url}");
+        // The auto-thumbnail job backfills duration with no new thumbnail and
+        // must not clobber the custom cover.
+        assert!(update_metadata(&connection, id, 42.0, None).unwrap());
+        assert!(summary(&connection, id)
+            .unwrap()
+            .thumbnail_url
+            .unwrap()
+            .ends_with("custom-video-1.png"));
+
+        set_thumbnail(&connection, id, None).unwrap();
+        assert!(summary(&connection, id).unwrap().thumbnail_url.is_none());
+        assert_eq!(
+            set_thumbnail(&connection, id + 1, Some(cover)).unwrap_err(),
             "Video not found."
         );
     }

@@ -1,20 +1,23 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
+use std::path::Path;
 
 pub const MAX_TEXT_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_PDF_BYTES: u64 = 50 * 1024 * 1024;
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LibraryItem {
     pub id: i64,
     pub title: String,
     pub pdf: bool,
+    pub thumbnail_url: Option<String>,
 }
 
 pub fn list(database: &Connection) -> Result<Vec<LibraryItem>, String> {
     let mut statement = database
         .prepare(
-            "SELECT id, title, pdf_path IS NOT NULL AND pdf_path <> '' \
+            "SELECT id, title, pdf_path IS NOT NULL AND pdf_path <> '', thumbnail \
              FROM documents ORDER BY id DESC",
         )
         .map_err(|error| error.to_string())?;
@@ -24,6 +27,9 @@ pub fn list(database: &Connection) -> Result<Vec<LibraryItem>, String> {
                 id: row.get(0)?,
                 title: row.get(1)?,
                 pdf: row.get(2)?,
+                thumbnail_url: row
+                    .get::<_, Option<String>>(3)?
+                    .and_then(|path| url::Url::from_file_path(path).ok().map(String::from)),
             })
         })
         .map_err(|error| error.to_string())?;
@@ -148,6 +154,41 @@ pub fn update(database: &Connection, id: i64, title: &str, content: &str) -> Res
     transaction.commit().map_err(|error| error.to_string())
 }
 
+pub fn read_thumbnail_path(database: &Connection, id: i64) -> Result<Option<String>, String> {
+    database
+        .query_row(
+            "SELECT thumbnail FROM documents WHERE id = ?1",
+            [id],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "Document not found.".into())
+}
+
+pub fn set_thumbnail(
+    database: &Connection,
+    id: i64,
+    thumbnail: Option<&Path>,
+) -> Result<(), String> {
+    let thumbnail = thumbnail
+        .map(|path| {
+            path.to_str()
+                .ok_or("The thumbnail path must be valid Unicode.")
+        })
+        .transpose()?;
+    let changed = database
+        .execute(
+            "UPDATE documents SET thumbnail = ?2 WHERE id = ?1",
+            params![id, thumbnail],
+        )
+        .map_err(|error| error.to_string())?;
+    if changed == 0 {
+        return Err("Document not found.".into());
+    }
+    Ok(())
+}
+
 pub fn rename(database: &Connection, id: i64, title: &str) -> Result<(), String> {
     let title = title.trim();
     if title.is_empty() {
@@ -219,6 +260,28 @@ mod tests {
         assert_eq!(list(&database).unwrap()[0].title, "새 제목");
         assert_eq!(
             rename(&database, id + 1, "제목").unwrap_err(),
+            "Document not found."
+        );
+    }
+
+    #[test]
+    fn custom_thumbnail_round_trips() {
+        let database = database();
+        let id = import_pdf(&database, "책.pdf").unwrap();
+        #[cfg(windows)]
+        let cover = Path::new("C:/sori-test/custom-document-1.png");
+        #[cfg(not(windows))]
+        let cover = Path::new("/tmp/custom-document-1.png");
+
+        assert!(list(&database).unwrap()[0].thumbnail_url.is_none());
+        set_thumbnail(&database, id, Some(cover)).unwrap();
+        let url = list(&database).unwrap()[0].thumbnail_url.clone().unwrap();
+        assert!(url.ends_with("custom-document-1.png"), "{url}");
+
+        set_thumbnail(&database, id, None).unwrap();
+        assert!(list(&database).unwrap()[0].thumbnail_url.is_none());
+        assert_eq!(
+            set_thumbnail(&database, id + 1, Some(cover)).unwrap_err(),
             "Document not found."
         );
     }
