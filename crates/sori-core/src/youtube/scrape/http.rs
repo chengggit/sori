@@ -7,7 +7,7 @@ use reqwest::header::{ACCEPT, ACCEPT_LANGUAGE, RETRY_AFTER};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::io::Read;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
@@ -16,7 +16,7 @@ const CACHE_LIMIT: usize = 200;
 const CACHE_BYTES_LIMIT: usize = 64 * 1024 * 1024;
 
 struct CacheEntry {
-    body: Vec<u8>,
+    body: Arc<[u8]>,
     expires: Instant,
 }
 
@@ -188,25 +188,26 @@ fn trim_cache(cache: &mut HashMap<String, CacheEntry>, bytes_limit: usize) {
 }
 
 /// Serve a bounded, short-lived response from memory so one card render does
-/// not turn into a request per video or channel.
+/// not turn into a request per video or channel. Callers share one decoded
+/// buffer, so a cache miss does not keep a second copy alive.
 pub fn cached(
     key: &str,
     ttl: Duration,
     fetch: impl FnOnce() -> Result<Vec<u8>, ScrapeError>,
-) -> Result<Vec<u8>, ScrapeError> {
+) -> Result<Arc<[u8]>, ScrapeError> {
     let guard = cache().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(entry) = guard.get(key) {
         if entry.expires > Instant::now() {
-            return Ok(entry.body.clone());
+            return Ok(Arc::clone(&entry.body));
         }
     }
     drop(guard);
-    let body = fetch()?;
+    let body = Arc::<[u8]>::from(fetch()?);
     let mut guard = cache().lock().unwrap_or_else(|e| e.into_inner());
     guard.insert(
         key.to_owned(),
         CacheEntry {
-            body: body.clone(),
+            body: Arc::clone(&body),
             expires: Instant::now() + ttl,
         },
     );
@@ -234,7 +235,7 @@ pub fn cache_for_test(key: &str, body: &[u8]) {
     cache().lock().unwrap_or_else(|e| e.into_inner()).insert(
         key.to_owned(),
         CacheEntry {
-            body: body.to_vec(),
+            body: Arc::from(body),
             expires: Instant::now() + Duration::from_secs(60),
         },
     );
@@ -304,14 +305,14 @@ mod tests {
         cache.insert(
             "old".into(),
             CacheEntry {
-                body: vec![0; 4],
+                body: Arc::from(vec![0u8; 4]),
                 expires: now + Duration::from_secs(10),
             },
         );
         cache.insert(
             "new".into(),
             CacheEntry {
-                body: vec![0; 4],
+                body: Arc::from(vec![0u8; 4]),
                 expires: now + Duration::from_secs(20),
             },
         );
@@ -328,7 +329,7 @@ mod tests {
         cache.insert(
             "expired".into(),
             CacheEntry {
-                body: vec![0; 4],
+                body: Arc::from(vec![0u8; 4]),
                 expires: Instant::now() - Duration::from_secs(1),
             },
         );
@@ -350,14 +351,12 @@ mod tests {
             count.fetch_add(1, Ordering::Relaxed);
             Ok::<_, ScrapeError>(b"body".to_vec())
         };
-        assert_eq!(
-            cached("k", Duration::from_secs(60), fetch).unwrap(),
-            b"body"
-        );
-        assert_eq!(
-            cached("k", Duration::from_secs(60), fetch).unwrap(),
-            b"body"
-        );
+        let first = cached("k", Duration::from_secs(60), fetch).unwrap();
+        let second = cached("k", Duration::from_secs(60), fetch).unwrap();
+        assert_eq!(&*first, b"body");
+        assert_eq!(&*second, b"body");
+        // A cache hit shares one buffer instead of copying the body.
+        assert!(Arc::ptr_eq(&first, &second));
         assert_eq!(calls.load(Ordering::Relaxed), 1);
         reset();
     }
