@@ -26,6 +26,9 @@ const MAX_BATCH: usize = 50;
 /// Requests per batch run at once. YouTube pushback is the limiting factor, not
 /// this machine, so keep the bound low.
 const BATCH_WORKERS: usize = 8;
+/// The feed fans out further than a card batch (each worker may fall back to a
+/// Shorts page and RSS), so it commits fewer requests at once.
+const FEED_WORKERS: usize = 6;
 
 /// A channel that could not be refreshed by either playlist or RSS.
 #[derive(Debug, Serialize)]
@@ -199,8 +202,10 @@ pub fn feed(channels: &[Channel]) -> Result<Feed, ScrapeError> {
     let mut failures = Vec::new();
     let mut seen = HashSet::new();
     let mut first_error = None;
-    for channel in channels {
-        let (items, error) = channel_uploads(channel);
+    // Results stay in subscription order, so dedupe and failure reporting do
+    // not depend on which worker finished first.
+    let uploads = parallel::parallel_map(channels, FEED_WORKERS, channel_uploads);
+    for (channel, (items, error)) in channels.iter().zip(uploads) {
         if let Some(error) = error {
             let message = error.message();
             first_error.get_or_insert(error);
@@ -276,6 +281,18 @@ mod tests {
     const GOOD_CHANNEL: &str = "UCaaaaaaaaaaaaaaaaaaaaaa";
     const BAD_PLAYLIST: &str = "not-a-playlist";
     const RSS_VIDEO: &str = r#"<feed><entry><videoId>dQw4w9WgXcQ</videoId><title>RSS video</title><author><name>Channel</name></author></entry></feed>"#;
+
+    fn rss_feed(ids: &[&str]) -> String {
+        let entries: String = ids
+            .iter()
+            .map(|id| {
+                format!(
+                    r#"<entry><videoId>{id}</videoId><title>Video {id}</title><author><name>Channel</name></author></entry>"#
+                )
+            })
+            .collect();
+        format!("<feed>{entries}</feed>")
+    }
 
     fn test_channel(id: &str, title: &str, playlist: &str) -> Channel {
         Channel {
@@ -473,6 +490,60 @@ mod tests {
 
         assert!(result.videos.is_empty());
         assert!(result.failures.is_empty());
+    }
+
+    #[test]
+    fn feed_keeps_channel_order_and_dedupes_across_channels() {
+        let _guard = http::test_lock();
+        http::reset();
+        let other = "UCbbbbbbbbbbbbbbbbbbbbbb";
+        http::cache_for_test(
+            &format!("rss:{GOOD_CHANNEL}"),
+            rss_feed(&["dQw4w9WgXcQ", "abcdefghijk"]).as_bytes(),
+        );
+        http::cache_for_test(
+            &format!("rss:{other}"),
+            rss_feed(&["dQw4w9WgXcQ", "hijklmnopqr"]).as_bytes(),
+        );
+        cache_shorts(GOOD_CHANNEL, NO_SHORTS);
+        cache_shorts(other, NO_SHORTS);
+
+        let result = feed(&[
+            test_channel(GOOD_CHANNEL, "First", BAD_PLAYLIST),
+            test_channel(other, "Second", BAD_PLAYLIST),
+        ])
+        .unwrap();
+
+        let ids: Vec<_> = result
+            .videos
+            .iter()
+            .map(|video| video.id.as_str())
+            .collect();
+        assert_eq!(ids, ["dQw4w9WgXcQ", "abcdefghijk", "hijklmnopqr"]);
+        assert!(result.failures.is_empty());
+    }
+
+    #[test]
+    fn parallel_feed_reports_failures_in_channel_order() {
+        let _guard = http::test_lock();
+        http::reset();
+        http::cache_for_test(&format!("rss:{GOOD_CHANNEL}"), RSS_VIDEO.as_bytes());
+        cache_shorts(GOOD_CHANNEL, NO_SHORTS);
+
+        let result = feed(&[
+            test_channel("bad1", "First broken", BAD_PLAYLIST),
+            test_channel(GOOD_CHANNEL, "Healthy", BAD_PLAYLIST),
+            test_channel("bad2", "Second broken", BAD_PLAYLIST),
+        ])
+        .unwrap();
+
+        assert_eq!(result.videos.len(), 1);
+        let failed: Vec<_> = result
+            .failures
+            .iter()
+            .map(|failure| failure.channel_id.as_str())
+            .collect();
+        assert_eq!(failed, ["bad1", "bad2"]);
     }
 
     #[test]
