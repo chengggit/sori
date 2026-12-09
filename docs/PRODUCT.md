@@ -50,7 +50,9 @@ Recent lookup results are cached only for the open document session.
   reuse saved Korean transcripts offline.
 - Show subscribed uploads on Home from each channel's uploads playlist, with
   Shorts and ongoing live streams omitted; public RSS is the fallback when a
-  playlist page is unavailable. Search and browse topics in Explore. If some
+  playlist page is unavailable. The feed keeps each channel's newest uploads,
+  about 300 videos in total shared across subscriptions and at least five from
+  every channel that loads. Search and browse topics in Explore. If some
   channels fail while others load, keep the successful videos and show a
   non-blocking notice with Retry. There is no older-history pagination.
 - Show channel avatars, views and posting dates on discovery cards when available.
