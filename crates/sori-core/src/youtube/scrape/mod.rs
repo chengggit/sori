@@ -29,6 +29,20 @@ const BATCH_WORKERS: usize = 8;
 /// The feed fans out further than a card batch (each worker may fall back to a
 /// Shorts page and RSS), so it commits fewer requests at once.
 const FEED_WORKERS: usize = 6;
+/// Target number of videos returned by one feed. The renderer builds a card
+/// per video, so its cost scales with this total rather than with the request
+/// count; the budget is shared across subscriptions.
+const MAX_FEED_VIDEOS: usize = 300;
+/// Newest uploads kept per subscription once the budget is divided up, so
+/// every channel that loads stays represented even in a large library.
+const MIN_FEED_PER_CHANNEL: usize = 5;
+
+/// Videos kept from each subscription: the shared budget divided evenly, never
+/// below the per-channel floor. Based on the subscription count rather than
+/// the channels that loaded, so a failed channel cannot reshuffle the quotas.
+fn feed_quota(subscriptions: usize) -> usize {
+    (MAX_FEED_VIDEOS / subscriptions.max(1)).max(MIN_FEED_PER_CHANNEL)
+}
 
 /// A channel that could not be refreshed by either playlist or RSS.
 #[derive(Debug, Serialize)]
@@ -191,6 +205,8 @@ fn channel_uploads(channel: &Channel) -> (Vec<Video>, Option<ScrapeError>) {
 /// The playlist page carries duration badges, so Shorts are removed while
 /// leaving many more long-form rows than the 15-entry RSS feed. RSS is a
 /// fallback when a playlist is unavailable. One page per channel; no pagination.
+/// Each subscription contributes its newest `feed_quota` uploads, bounding the
+/// rendered feed to roughly `MAX_FEED_VIDEOS` videos.
 pub fn feed(channels: &[Channel]) -> Result<Feed, ScrapeError> {
     if channels.is_empty() {
         return Ok(Feed {
@@ -204,7 +220,11 @@ pub fn feed(channels: &[Channel]) -> Result<Feed, ScrapeError> {
     let mut first_error = None;
     // Results stay in subscription order, so dedupe and failure reporting do
     // not depend on which worker finished first.
-    let uploads = parallel::parallel_map(channels, FEED_WORKERS, channel_uploads);
+    let mut uploads = parallel::parallel_map(channels, FEED_WORKERS, channel_uploads);
+    let quota = feed_quota(channels.len());
+    for (items, _) in &mut uploads {
+        items.truncate(quota);
+    }
     for (channel, (items, error)) in channels.iter().zip(uploads) {
         if let Some(error) = error {
             let message = error.message();
@@ -521,6 +541,79 @@ mod tests {
             .collect();
         assert_eq!(ids, ["dQw4w9WgXcQ", "abcdefghijk", "hijklmnopqr"]);
         assert!(result.failures.is_empty());
+    }
+
+    #[test]
+    fn feed_quota_shares_the_budget_and_keeps_a_floor() {
+        assert_eq!(feed_quota(0), MAX_FEED_VIDEOS);
+        assert_eq!(feed_quota(1), MAX_FEED_VIDEOS);
+        assert_eq!(feed_quota(10), 30);
+        assert_eq!(feed_quota(20), 15);
+        assert_eq!(feed_quota(50), 6);
+        assert_eq!(feed_quota(60), MIN_FEED_PER_CHANNEL);
+        assert_eq!(feed_quota(500), MIN_FEED_PER_CHANNEL);
+    }
+
+    #[test]
+    fn feed_keeps_only_the_newest_quota_per_channel() {
+        let _guard = http::test_lock();
+        http::reset();
+        // 60 subscriptions put the quota at the 5-per-channel floor; seed 7
+        // uploads each so trimming, not availability, decides the total.
+        let channels: Vec<Channel> = (0..60)
+            .map(|index| {
+                let channel_id = format!("UC{index:022}");
+                cache_shorts(&channel_id, NO_SHORTS);
+                let ids: Vec<String> = (0..7)
+                    .map(|slot| format!("{:011}", index * 10 + slot))
+                    .collect();
+                let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+                http::cache_for_test(&format!("rss:{channel_id}"), rss_feed(&refs).as_bytes());
+                test_channel(&channel_id, "Channel", BAD_PLAYLIST)
+            })
+            .collect();
+
+        let result = feed(&channels).unwrap();
+
+        assert_eq!(result.videos.len(), MAX_FEED_VIDEOS);
+        assert!(result.failures.is_empty());
+        // The newest five of the first and last channels survive, in order.
+        let first: Vec<_> = result
+            .videos
+            .iter()
+            .take(5)
+            .map(|video| video.id.as_str())
+            .collect();
+        assert_eq!(
+            first,
+            [
+                "00000000000",
+                "00000000001",
+                "00000000002",
+                "00000000003",
+                "00000000004"
+            ]
+        );
+        let last: Vec<_> = result
+            .videos
+            .iter()
+            .rev()
+            .take(5)
+            .map(|video| video.id.as_str())
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect::<Vec<_>>();
+        assert_eq!(
+            last,
+            [
+                "00000000590",
+                "00000000591",
+                "00000000592",
+                "00000000593",
+                "00000000594"
+            ]
+        );
     }
 
     #[test]
