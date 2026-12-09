@@ -7,6 +7,7 @@
   import type { DocumentSummary, VideoSummary } from "./commands";
   import { displayTitle, normalizeDisplayText } from "$lib/text";
   import { formatTime } from "$lib/video/time";
+  import { managedThumbnailUrl } from "./thumbnails";
   let {
     item,
     video = false,
@@ -34,10 +35,7 @@
   const media = $derived(isVideoSummary(item) ? item : null);
   const document = $derived(isVideoSummary(item) ? null : item);
   const title = $derived(normalizeDisplayText(media ? displayTitle(item.title) : item.title));
-  const thumbnail = $derived.by(() => {
-    const basename = item.thumbnailUrl?.split(/[\\/]/).pop();
-    return basename ? `sori-thumbnail://${video ? "video" : "document"}/${basename}` : "";
-  });
+  const thumbnail = $derived(managedThumbnailUrl(item.thumbnailUrl, video ? "video" : "document"));
   $effect(() => {
     // Re-read the thumbnail so a changed source resets the fallback.
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions

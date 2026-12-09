@@ -20,7 +20,7 @@
   import { Subscriptions } from "$lib/youtube/subscriptions.svelte";
   import VideoLinkDialog from "$lib/youtube/VideoLinkDialog.svelte";
   import { loadLibraryState } from "$lib/library/commands";
-  import { loadVideoThumbnail } from "$lib/library/thumbnails";
+  import { loadVideoThumbnail, managedThumbnailUrl } from "$lib/library/thumbnails";
   import type { Discovery } from "$lib/home/discovery.svelte";
   import { formatTime, recentVideo, watchLink, type ResumeEntry } from "$lib/home/resume";
   import { displayTitle } from "$lib/text";
@@ -42,9 +42,7 @@
   const thumbnail = $derived(
     recent?.youtubeId
       ? youtubeThumbnail(recent.youtubeId, "mqdefault")
-      : recent?.thumbnailUrl && recent.id
-        ? `sori-thumbnail://video/${recent.id}.jpg`
-        : "",
+      : managedThumbnailUrl(recent?.thumbnailUrl, "video"),
   );
 
   onMount(() => {
