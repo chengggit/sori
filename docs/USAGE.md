@@ -6,7 +6,7 @@ covers setup, so this page sticks to everyday use.
 ## Finding your way around
 
 - **Home** shows **Continue Watching** for your latest video, plus a feed from your YouTube subscriptions.
-- **Library** holds your documents and local videos.
+- **Library** holds your documents and local videos. Sort both shelves newest-first or by title with the sort button in the toolbar; document cards show how far you've read.
 - **Explore** is for searching YouTube, browsing topics, and managing channel subscriptions.
 - **History** lists what you've watched, newest first. Open a row to pick up where you left off.
 - **Vocabulary** is your saved words.
