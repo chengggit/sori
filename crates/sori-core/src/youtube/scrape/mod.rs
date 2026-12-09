@@ -7,6 +7,7 @@
 
 mod channel;
 mod http;
+mod parallel;
 mod parse;
 mod playlist;
 mod rss;
@@ -22,6 +23,12 @@ use url::Url;
 
 const CACHE_TTL: Duration = Duration::from_secs(15 * 60);
 const MAX_BATCH: usize = 50;
+/// Requests per batch run at once. YouTube pushback is the limiting factor, not
+/// this machine, so keep the bound low.
+const BATCH_WORKERS: usize = 8;
+/// The feed fans out further than a card batch (each worker may fall back to a
+/// Shorts page and RSS), so it commits fewer requests at once.
+const FEED_WORKERS: usize = 6;
 
 /// A channel that could not be refreshed by either playlist or RSS.
 #[derive(Debug, Serialize)]
@@ -158,6 +165,28 @@ fn rss_uploads(channel: &Channel) -> Result<Vec<Video>, ScrapeError> {
         .collect())
 }
 
+/// Uploads for one subscription: its `UU...` playlist, falling back to RSS.
+/// An empty playlist page delegates to RSS but still swallows an RSS failure,
+/// because the playlist itself answered; only a failed playlist reports the
+/// RSS error to the feed caller.
+fn channel_uploads(channel: &Channel) -> (Vec<Video>, Option<ScrapeError>) {
+    let playlist = if channel.uploads_playlist_id.is_empty() {
+        format!("UU{}", &channel.channel_id[2..])
+    } else {
+        channel.uploads_playlist_id.clone()
+    };
+    match playlist::fetch(&playlist, &channel.title) {
+        Ok(items) if !items.is_empty() => (items, None),
+        // An empty or unavailable playlist page falls back to RSS, so a page
+        // variant never empties a channel or skips the Shorts filter.
+        Ok(_) => (rss_uploads(channel).unwrap_or_default(), None),
+        Err(_) => match rss_uploads(channel) {
+            Ok(items) => (items, None),
+            Err(error) => (Vec::new(), Some(error)),
+        },
+    }
+}
+
 /// Recent uploads for each subscription, from its `UU...` uploads playlist.
 /// The playlist page carries duration badges, so Shorts are removed while
 /// leaving many more long-form rows than the 15-entry RSS feed. RSS is a
@@ -173,31 +202,20 @@ pub fn feed(channels: &[Channel]) -> Result<Feed, ScrapeError> {
     let mut failures = Vec::new();
     let mut seen = HashSet::new();
     let mut first_error = None;
-    for channel in channels {
-        let playlist = if channel.uploads_playlist_id.is_empty() {
-            format!("UU{}", &channel.channel_id[2..])
-        } else {
-            channel.uploads_playlist_id.clone()
-        };
-        let items = match playlist::fetch(&playlist, &channel.title) {
-            Ok(items) if !items.is_empty() => items,
-            // An empty or unavailable playlist page falls back to RSS, so a
-            // page variant never empties a channel or skips the Shorts filter.
-            Ok(_) => rss_uploads(channel).unwrap_or_default(),
-            Err(_) => match rss_uploads(channel) {
-                Ok(items) => items,
-                Err(error) => {
-                    let message = error.message();
-                    first_error.get_or_insert(error);
-                    failures.push(FeedFailure {
-                        channel_id: channel.channel_id.clone(),
-                        channel_title: channel.title.clone(),
-                        message,
-                    });
-                    continue;
-                }
-            },
-        };
+    // Results stay in subscription order, so dedupe and failure reporting do
+    // not depend on which worker finished first.
+    let uploads = parallel::parallel_map(channels, FEED_WORKERS, channel_uploads);
+    for (channel, (items, error)) in channels.iter().zip(uploads) {
+        if let Some(error) = error {
+            let message = error.message();
+            first_error.get_or_insert(error);
+            failures.push(FeedFailure {
+                channel_id: channel.channel_id.clone(),
+                channel_title: channel.title.clone(),
+                message,
+            });
+            continue;
+        }
         for video in items {
             if seen.insert(video.id.clone()) {
                 videos.push(video);
@@ -219,22 +237,18 @@ pub fn video_details(ids: &[String]) -> Result<Details, ScrapeError> {
             "Invalid YouTube video IDs.".into(),
         ));
     }
-    let mut result = Details::new();
-    for id in ids {
+    let found = parallel::parallel_map(ids, BATCH_WORKERS, |id| {
         let url = format!("https://www.youtube.com/watch?v={id}");
-        let body = match http::cached(&format!("video:{id}"), CACHE_TTL, || http::get(&url)) {
-            Ok(body) => body,
-            Err(_) => continue, // optional metadata never fails a card render
-        };
+        // Optional metadata never fails a card render.
+        let body = http::cached(&format!("video:{id}"), CACHE_TTL, || http::get(&url)).ok()?;
         let html = String::from_utf8_lossy(&body);
         let player = parse::player_response(&html);
         let page = parse::initial_data(&html);
         let data = player.as_ref().or(page.as_ref());
-        if let Some(details) = data.and_then(|data| parse::player_details(data, page.as_ref())) {
-            result.insert(id.clone(), details);
-        }
-    }
-    Ok(result)
+        let details = data.and_then(|data| parse::player_details(data, page.as_ref()))?;
+        Some((id.clone(), details))
+    });
+    Ok(found.into_iter().flatten().collect())
 }
 
 /// Channel avatars, capped like the previous API batch.
@@ -242,15 +256,12 @@ pub fn channel_profiles(ids: &[String]) -> Result<Profiles, ScrapeError> {
     if ids.len() > MAX_BATCH || ids.iter().any(|id| !parse::valid_channel_id(id)) {
         return Err(ScrapeError::InvalidInput("Invalid channel IDs.".into()));
     }
-    let mut result = Profiles::new();
-    for id in ids {
-        if let Ok(data) = channel::page_for_id(id) {
-            if let Some(url) = parse::first_value(&data, "avatar").and_then(parse::avatar_url) {
-                result.insert(id.clone(), url);
-            }
-        }
-    }
-    Ok(result)
+    let found = parallel::parallel_map(ids, BATCH_WORKERS, |id| {
+        let data = channel::page_for_id(id).ok()?;
+        let url = parse::first_value(&data, "avatar").and_then(parse::avatar_url)?;
+        Some((id.clone(), url))
+    });
+    Ok(found.into_iter().flatten().collect())
 }
 
 #[cfg(test)]
@@ -270,6 +281,18 @@ mod tests {
     const GOOD_CHANNEL: &str = "UCaaaaaaaaaaaaaaaaaaaaaa";
     const BAD_PLAYLIST: &str = "not-a-playlist";
     const RSS_VIDEO: &str = r#"<feed><entry><videoId>dQw4w9WgXcQ</videoId><title>RSS video</title><author><name>Channel</name></author></entry></feed>"#;
+
+    fn rss_feed(ids: &[&str]) -> String {
+        let entries: String = ids
+            .iter()
+            .map(|id| {
+                format!(
+                    r#"<entry><videoId>{id}</videoId><title>Video {id}</title><author><name>Channel</name></author></entry>"#
+                )
+            })
+            .collect();
+        format!("<feed>{entries}</feed>")
+    }
 
     fn test_channel(id: &str, title: &str, playlist: &str) -> Channel {
         Channel {
@@ -299,6 +322,55 @@ mod tests {
         assert!(feed(&[]).unwrap().videos.is_empty());
         assert!(search(" ", "").unwrap().videos.is_empty());
         assert!(search_channels(" ").unwrap().is_empty());
+    }
+
+    const WATCH_PAGE: &str = r#"<script>var ytInitialPlayerResponse = {
+        "videoDetails": {"viewCount": "1234"},
+        "microformat": {"playerMicroformatRenderer": {"publishDate": "2025-01-02"}}
+    };</script>"#;
+
+    const CHANNEL_PAGE: &str = r#"<script>var ytInitialData = {"header": {"avatar": {
+        "thumbnails": [{"url": "https://yt3.ggpht.com/avatar"}]
+    }}};</script>"#;
+
+    #[test]
+    fn details_batch_reads_every_seeded_watch_page() {
+        let _guard = http::test_lock();
+        http::reset();
+        let ids = vec!["dQw4w9WgXcQ".into(), "abcdefghijk".into()];
+        for id in &ids {
+            http::cache_for_test(&format!("video:{id}"), WATCH_PAGE.as_bytes());
+        }
+
+        let result = video_details(&ids).unwrap();
+
+        assert_eq!(result.len(), 2);
+        assert_eq!(result["dQw4w9WgXcQ"].view_count, Some(1234));
+        assert_eq!(
+            result["dQw4w9WgXcQ"].published_at.as_deref(),
+            Some("2025-01-02")
+        );
+    }
+
+    #[test]
+    fn profile_batch_reads_every_seeded_channel_page() {
+        let _guard = http::test_lock();
+        http::reset();
+        let ids = vec![
+            GOOD_CHANNEL.to_owned(),
+            "UCbbbbbbbbbbbbbbbbbbbbbb".to_owned(),
+        ];
+        for id in &ids {
+            http::cache_for_test(
+                &format!("channel:https://www.youtube.com/channel/{id}"),
+                CHANNEL_PAGE.as_bytes(),
+            );
+        }
+
+        let result = channel_profiles(&ids).unwrap();
+
+        assert_eq!(result.len(), 2);
+        assert_eq!(result[GOOD_CHANNEL], "https://yt3.ggpht.com/avatar");
     }
 
     #[test]
@@ -402,6 +474,76 @@ mod tests {
 
         assert!(result.videos.is_empty());
         assert!(result.failures.is_empty());
+    }
+
+    #[test]
+    fn an_empty_playlist_page_swallows_an_rss_failure() {
+        let _guard = http::test_lock();
+        http::reset();
+        // The playlist answered, so the RSS fallback is tried; an invalid
+        // channel id makes that fallback fail without touching the network.
+        let playlist = "UUaaaaaaaaaaaaaaaaaaaaaa";
+        let page = r#"<html><script id="yt-initial-data" type="application/json">{"contents": {"items": []}}</script></html>"#;
+        http::cache_for_test(&format!("playlist:{playlist}"), page.as_bytes());
+
+        let result = feed(&[test_channel("bad", "Broken", playlist)]).unwrap();
+
+        assert!(result.videos.is_empty());
+        assert!(result.failures.is_empty());
+    }
+
+    #[test]
+    fn feed_keeps_channel_order_and_dedupes_across_channels() {
+        let _guard = http::test_lock();
+        http::reset();
+        let other = "UCbbbbbbbbbbbbbbbbbbbbbb";
+        http::cache_for_test(
+            &format!("rss:{GOOD_CHANNEL}"),
+            rss_feed(&["dQw4w9WgXcQ", "abcdefghijk"]).as_bytes(),
+        );
+        http::cache_for_test(
+            &format!("rss:{other}"),
+            rss_feed(&["dQw4w9WgXcQ", "hijklmnopqr"]).as_bytes(),
+        );
+        cache_shorts(GOOD_CHANNEL, NO_SHORTS);
+        cache_shorts(other, NO_SHORTS);
+
+        let result = feed(&[
+            test_channel(GOOD_CHANNEL, "First", BAD_PLAYLIST),
+            test_channel(other, "Second", BAD_PLAYLIST),
+        ])
+        .unwrap();
+
+        let ids: Vec<_> = result
+            .videos
+            .iter()
+            .map(|video| video.id.as_str())
+            .collect();
+        assert_eq!(ids, ["dQw4w9WgXcQ", "abcdefghijk", "hijklmnopqr"]);
+        assert!(result.failures.is_empty());
+    }
+
+    #[test]
+    fn parallel_feed_reports_failures_in_channel_order() {
+        let _guard = http::test_lock();
+        http::reset();
+        http::cache_for_test(&format!("rss:{GOOD_CHANNEL}"), RSS_VIDEO.as_bytes());
+        cache_shorts(GOOD_CHANNEL, NO_SHORTS);
+
+        let result = feed(&[
+            test_channel("bad1", "First broken", BAD_PLAYLIST),
+            test_channel(GOOD_CHANNEL, "Healthy", BAD_PLAYLIST),
+            test_channel("bad2", "Second broken", BAD_PLAYLIST),
+        ])
+        .unwrap();
+
+        assert_eq!(result.videos.len(), 1);
+        let failed: Vec<_> = result
+            .failures
+            .iter()
+            .map(|failure| failure.channel_id.as_str())
+            .collect();
+        assert_eq!(failed, ["bad1", "bad2"]);
     }
 
     #[test]

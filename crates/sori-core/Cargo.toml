@@ -6,7 +6,7 @@ edition = "2021"
 [dependencies]
 kiwi-rs = "=2026.10.17"
 roxmltree = "0.21"
-reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "brotli", "gzip", "rustls"] }
 rusqlite = { version = "0.42", features = ["bundled"] }
 scraper = { version = "0.24", default-features = false }
 serde = { version = "1", features = ["derive"] }
