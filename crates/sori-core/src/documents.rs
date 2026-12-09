@@ -148,6 +148,23 @@ pub fn update(database: &Connection, id: i64, title: &str, content: &str) -> Res
     transaction.commit().map_err(|error| error.to_string())
 }
 
+pub fn rename(database: &Connection, id: i64, title: &str) -> Result<(), String> {
+    let title = title.trim();
+    if title.is_empty() {
+        return Err("Enter a title.".into());
+    }
+    let changed = database
+        .execute(
+            "UPDATE documents SET title = ?2 WHERE id = ?1",
+            params![id, title],
+        )
+        .map_err(|error| error.to_string())?;
+    if changed == 0 {
+        return Err("Document not found.".into());
+    }
+    Ok(())
+}
+
 pub fn remove(database: &Connection, id: i64) -> Result<(), String> {
     database
         .execute("DELETE FROM documents WHERE id = ?1", [id])
@@ -183,6 +200,27 @@ mod tests {
         remove(&database, id).unwrap();
         assert!(list(&database).unwrap().is_empty());
         assert!(update(&database, id, "제목", "내용").is_err());
+    }
+
+    #[test]
+    fn rename_changes_only_the_title() {
+        let database = database();
+        database.pragma_update(None, "foreign_keys", true).unwrap();
+        let id = import_pdf(&database, "Ep. 162 이야기-1.pdf").unwrap();
+        crate::progress::save(&database, id, 0.5).unwrap();
+
+        rename(&database, id, "  새 제목  ").unwrap();
+
+        let item = &list(&database).unwrap()[0];
+        assert_eq!(item.title, "새 제목");
+        assert_eq!(read(&database, id).unwrap(), "");
+        assert_eq!(crate::progress::read(&database, id).unwrap(), 0.5);
+        assert_eq!(rename(&database, id, " ").unwrap_err(), "Enter a title.");
+        assert_eq!(list(&database).unwrap()[0].title, "새 제목");
+        assert_eq!(
+            rename(&database, id + 1, "제목").unwrap_err(),
+            "Document not found."
+        );
     }
 
     #[test]

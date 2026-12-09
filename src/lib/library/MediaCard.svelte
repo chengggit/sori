@@ -1,6 +1,6 @@
 <script lang="ts">
   import MediaTitle from "$lib/components/media/MediaTitle.svelte";
-  import { EllipsisVertical, Film, Pencil, Trash2 } from "@lucide/svelte";
+  import { EllipsisVertical, Film, PenLine, Pencil, Trash2 } from "@lucide/svelte";
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import { DropdownMenu } from "bits-ui";
   import { Button } from "$lib/components/ui/button";
@@ -11,12 +11,14 @@
     item,
     video = false,
     busy = false,
+    onRename,
     onEdit,
     onRemove,
   }: {
     item: DocumentSummary | VideoSummary;
     video?: boolean;
     busy?: boolean;
+    onRename?: () => void;
     onEdit?: () => void;
     onRemove: () => void;
   } = $props();
@@ -112,6 +114,16 @@
           }}
           class="z-50 min-w-36 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
         >
+          {#if onRename}<DropdownMenu.Item
+              disabled={busy}
+              onSelect={() => {
+                openingDialog = true;
+                onRename?.();
+              }}
+              class="menu-item"
+            >
+              <PenLine size={15} />Rename
+            </DropdownMenu.Item>{/if}
           {#if onEdit}<DropdownMenu.Item
               disabled={busy}
               onSelect={() => {

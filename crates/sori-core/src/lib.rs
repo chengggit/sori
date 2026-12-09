@@ -145,6 +145,11 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let content = text(payload, "content")?;
             library()?.update_document(id, title, content)
         })()),
+        "document:rename" => bridge::reply((|| {
+            let id = number(payload, "id")?;
+            let title = text(payload, "title")?;
+            library()?.rename_document(id, title)
+        })()),
         "document:remove" => bridge::reply((|| {
             let id = number(payload, "id")?;
             library()?.remove_document(id)
@@ -177,6 +182,11 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
         "video:read" => bridge::reply((|| {
             let id = number(payload, "id")?;
             library()?.read_video(id)
+        })()),
+        "video:rename" => bridge::reply((|| {
+            let id = number(payload, "id")?;
+            let title = text(payload, "title")?;
+            library()?.rename_video(id, title)
         })()),
         "video:remove" => bridge::reply((|| {
             let id = number(payload, "id")?;

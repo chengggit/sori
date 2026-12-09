@@ -65,6 +65,10 @@ export function updateDocument(id: number, title: string, content: string) {
   return platform.invoke<null>("document:update", { id, title, content });
 }
 
+export function renameDocument(id: number, title: string) {
+  return platform.invoke<null>("document:rename", { id, title });
+}
+
 export function removeDocument(id: number) {
   return platform.invoke<null>("document:remove", { id });
 }
@@ -91,6 +95,10 @@ export function readVideo(
 
 export function saveVideoSubtitles(id: number, path: string) {
   return platform.invoke<{ text: string }>("video:saveSubtitles", { id, path });
+}
+
+export function renameVideo(id: number, title: string) {
+  return platform.invoke<null>("video:rename", { id, title });
 }
 
 export function removeVideo(id: number) {

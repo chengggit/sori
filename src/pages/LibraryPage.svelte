@@ -12,6 +12,8 @@
     readDocument,
     removeDocument,
     removeVideo,
+    renameDocument,
+    renameVideo,
     updateDocument,
     importVideo,
     type DocumentSummary,
@@ -29,6 +31,10 @@
   let draftText = $state("");
   let removal = $state<{ item: DocumentSummary | VideoSummary; video: boolean } | null>(null);
   let removalOpen = $state(false);
+  let renaming = $state<{ item: DocumentSummary | VideoSummary; video: boolean } | null>(null);
+  let renameOpen = $state(false);
+  let renameTitle = $state("");
+  let renameField = $state<HTMLInputElement | null>(null);
   let titleField = $state<HTMLInputElement | null>(null);
   let searchField = $state<HTMLInputElement | null>(null);
   const search = $derived(normalizeDisplayText(query.trim()).toLocaleLowerCase());
@@ -116,6 +122,23 @@
     if (await library.run(() => (video ? removeVideo(item.id) : removeDocument(item.id))))
       removalOpen = false;
   }
+  function requestRename(item: DocumentSummary | VideoSummary, video: boolean) {
+    library.error = "";
+    renaming = { item, video };
+    renameTitle = video ? displayTitle(item.title) : item.title;
+    renameOpen = true;
+  }
+  async function saveRename(event: SubmitEvent) {
+    event.preventDefault();
+    if (!renaming || !renameTitle.trim()) return;
+    const target = renaming;
+    const success = await library.run(() =>
+      target.video
+        ? renameVideo(target.item.id, renameTitle)
+        : renameDocument(target.item.id, renameTitle),
+    );
+    if (success) renameOpen = false;
+  }
   function restoreFocus(event: Event) {
     event.preventDefault();
     searchField?.focus();
@@ -151,7 +174,7 @@
       </Button>
     </div>
   </div>
-  {#if library.error && !editorOpen && !removalOpen}<p
+  {#if library.error && !editorOpen && !removalOpen && !renameOpen}<p
       class="text-sm text-destructive"
       data-testid="library-error"
       role="alert"
@@ -173,6 +196,7 @@
                 <MediaCard
                   {item}
                   busy={library.busy}
+                  onRename={() => requestRename(item, false)}
                   onEdit={item.pdf ? undefined : () => edit(item)}
                   onRemove={() => requestRemoval(item, false)}
                 />
@@ -195,6 +219,7 @@
                   {item}
                   video
                   busy={library.busy}
+                  onRename={() => requestRename(item, true)}
                   onRemove={() => requestRemoval(item, true)}
                 />
               </li>{/each}
@@ -328,6 +353,64 @@
         </Button>
       </div>
     </div>
+  </Sheet.Content>
+</Sheet.Root>
+
+<Sheet.Root
+  bind:open={renameOpen}
+  onOpenChange={(open) => {
+    if (!open) library.error = "";
+  }}
+>
+  <Sheet.Content
+    onOpenAutoFocus={(event: Event) => {
+      event.preventDefault();
+      renameField?.focus();
+      renameField?.select();
+    }}
+    onCloseAutoFocus={restoreFocus}
+    class="max-w-[500px] gap-0 rounded-2xl border-0 pb-0"
+    overlayProps={{ style: "backdrop-filter:none;" }}
+    data-testid="rename-dialog"
+  >
+    <Sheet.Header>
+      <Sheet.Title>Rename</Sheet.Title><Sheet.Description>
+        {renaming?.video
+          ? `Rename “${normalizeDisplayText(displayTitle(renaming.item.title))}”? This changes only the title shown in your library. The video file on disk is not renamed.`
+          : `Rename “${normalizeDisplayText(renaming?.item.title ?? "")}”? This changes only the title shown in your library. The file on disk is not renamed.`}
+      </Sheet.Description>
+    </Sheet.Header>
+    <form class="space-y-4 px-5 pb-5" onsubmit={saveRename}>
+      <label class="flex flex-col gap-1.5 text-sm font-medium">
+        <span>New title</span>
+        <Input
+          bind:ref={renameField}
+          aria-label="New title"
+          data-testid="rename-title"
+          class="h-[38px] rounded-xl font-normal"
+          bind:value={renameTitle}
+          disabled={library.busy}
+        />
+      </label>
+      {#if library.error}<p role="alert" class="text-sm text-destructive">{library.error}</p>{/if}
+      <div class="flex justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={library.busy}
+          onclick={() => (renameOpen = false)}
+        >
+          Cancel
+        </Button><Button
+          type="submit"
+          variant="default"
+          disabled={library.busy || !renameTitle.trim()}
+          data-testid="rename-save"
+        >
+          Save
+        </Button>
+      </div>
+    </form>
   </Sheet.Content>
 </Sheet.Root>
 

@@ -141,6 +141,23 @@ pub fn metadata(connection: &Connection, id: i64) -> Result<VideoMetadata, Strin
         .ok_or_else(|| "Video not found.".to_string())
 }
 
+pub fn rename(connection: &Connection, id: i64, title: &str) -> Result<(), String> {
+    let title = title.trim();
+    if title.is_empty() {
+        return Err("Enter a title.".into());
+    }
+    let changed = connection
+        .execute(
+            "UPDATE videos SET title = ?2 WHERE id = ?1",
+            params![id, title],
+        )
+        .map_err(|error| error.to_string())?;
+    if changed == 0 {
+        return Err("Video not found.".into());
+    }
+    Ok(())
+}
+
 pub fn remove(connection: &Connection, id: i64) -> Result<(), String> {
     connection
         .execute("DELETE FROM videos WHERE id = ?1", [id])
@@ -356,6 +373,31 @@ mod tests {
             serde_json::to_value(list(&connection).unwrap().remove(0)).unwrap()
         );
         assert!(summary(&connection, id + 1).is_err());
+    }
+
+    #[test]
+    fn rename_changes_only_the_video_title() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(include_str!("schema.sql"))
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO videos(path,title) VALUES('example.mkv','Example')",
+                [],
+            )
+            .unwrap();
+        let id = connection.last_insert_rowid();
+
+        rename(&connection, id, "  새 제목  ").unwrap();
+
+        assert_eq!(summary(&connection, id).unwrap().title, "새 제목");
+        assert_eq!(rename(&connection, id, " ").unwrap_err(), "Enter a title.");
+        assert_eq!(summary(&connection, id).unwrap().title, "새 제목");
+        assert_eq!(
+            rename(&connection, id + 1, "제목").unwrap_err(),
+            "Video not found."
+        );
     }
 
     #[test]

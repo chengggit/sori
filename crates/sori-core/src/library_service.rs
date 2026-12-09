@@ -121,6 +121,10 @@ impl LibraryService {
         self.change(|connection| documents::update(connection, id, &title, &content))
     }
 
+    pub fn rename_document(&mut self, id: i64, title: String) -> Result<(), String> {
+        self.change(|connection| documents::rename(connection, id, &title))
+    }
+
     pub fn remove_document(&mut self, id: i64) -> Result<(), String> {
         let pdf_path = documents::read_pdf_path(&self.connection()?, id)?;
         let result = self.change(|connection| documents::remove(connection, id));
@@ -174,6 +178,10 @@ impl LibraryService {
     pub fn read_video(&self, id: i64) -> Result<video_library::SavedVideo, String> {
         self.connection()
             .and_then(|connection| video_library::read(&connection, id))
+    }
+
+    pub fn rename_video(&mut self, id: i64, title: String) -> Result<(), String> {
+        self.change_videos(|connection| video_library::rename(connection, id, &title))
     }
 
     pub fn remove_video(&mut self, id: i64) -> Result<(), String> {
