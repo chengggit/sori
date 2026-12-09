@@ -162,6 +162,28 @@ fn rss_uploads(channel: &Channel) -> Result<Vec<Video>, ScrapeError> {
         .collect())
 }
 
+/// Uploads for one subscription: its `UU...` playlist, falling back to RSS.
+/// An empty playlist page delegates to RSS but still swallows an RSS failure,
+/// because the playlist itself answered; only a failed playlist reports the
+/// RSS error to the feed caller.
+fn channel_uploads(channel: &Channel) -> (Vec<Video>, Option<ScrapeError>) {
+    let playlist = if channel.uploads_playlist_id.is_empty() {
+        format!("UU{}", &channel.channel_id[2..])
+    } else {
+        channel.uploads_playlist_id.clone()
+    };
+    match playlist::fetch(&playlist, &channel.title) {
+        Ok(items) if !items.is_empty() => (items, None),
+        // An empty or unavailable playlist page falls back to RSS, so a page
+        // variant never empties a channel or skips the Shorts filter.
+        Ok(_) => (rss_uploads(channel).unwrap_or_default(), None),
+        Err(_) => match rss_uploads(channel) {
+            Ok(items) => (items, None),
+            Err(error) => (Vec::new(), Some(error)),
+        },
+    }
+}
+
 /// Recent uploads for each subscription, from its `UU...` uploads playlist.
 /// The playlist page carries duration badges, so Shorts are removed while
 /// leaving many more long-form rows than the 15-entry RSS feed. RSS is a
@@ -178,30 +200,17 @@ pub fn feed(channels: &[Channel]) -> Result<Feed, ScrapeError> {
     let mut seen = HashSet::new();
     let mut first_error = None;
     for channel in channels {
-        let playlist = if channel.uploads_playlist_id.is_empty() {
-            format!("UU{}", &channel.channel_id[2..])
-        } else {
-            channel.uploads_playlist_id.clone()
-        };
-        let items = match playlist::fetch(&playlist, &channel.title) {
-            Ok(items) if !items.is_empty() => items,
-            // An empty or unavailable playlist page falls back to RSS, so a
-            // page variant never empties a channel or skips the Shorts filter.
-            Ok(_) => rss_uploads(channel).unwrap_or_default(),
-            Err(_) => match rss_uploads(channel) {
-                Ok(items) => items,
-                Err(error) => {
-                    let message = error.message();
-                    first_error.get_or_insert(error);
-                    failures.push(FeedFailure {
-                        channel_id: channel.channel_id.clone(),
-                        channel_title: channel.title.clone(),
-                        message,
-                    });
-                    continue;
-                }
-            },
-        };
+        let (items, error) = channel_uploads(channel);
+        if let Some(error) = error {
+            let message = error.message();
+            first_error.get_or_insert(error);
+            failures.push(FeedFailure {
+                channel_id: channel.channel_id.clone(),
+                channel_title: channel.title.clone(),
+                message,
+            });
+            continue;
+        }
         for video in items {
             if seen.insert(video.id.clone()) {
                 videos.push(video);
@@ -445,6 +454,22 @@ mod tests {
         cache_shorts(GOOD_CHANNEL, NO_SHORTS);
 
         let result = feed(&[test_channel(GOOD_CHANNEL, "Empty", BAD_PLAYLIST)]).unwrap();
+
+        assert!(result.videos.is_empty());
+        assert!(result.failures.is_empty());
+    }
+
+    #[test]
+    fn an_empty_playlist_page_swallows_an_rss_failure() {
+        let _guard = http::test_lock();
+        http::reset();
+        // The playlist answered, so the RSS fallback is tried; an invalid
+        // channel id makes that fallback fail without touching the network.
+        let playlist = "UUaaaaaaaaaaaaaaaaaaaaaa";
+        let page = r#"<html><script id="yt-initial-data" type="application/json">{"contents": {"items": []}}</script></html>"#;
+        http::cache_for_test(&format!("playlist:{playlist}"), page.as_bytes());
+
+        let result = feed(&[test_channel("bad", "Broken", playlist)]).unwrap();
 
         assert!(result.videos.is_empty());
         assert!(result.failures.is_empty());
