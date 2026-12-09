@@ -12,13 +12,16 @@ pub struct LibraryItem {
     pub title: String,
     pub pdf: bool,
     pub thumbnail_url: Option<String>,
+    pub position: f64,
 }
 
 pub fn list(database: &Connection) -> Result<Vec<LibraryItem>, String> {
     let mut statement = database
         .prepare(
-            "SELECT id, title, pdf_path IS NOT NULL AND pdf_path <> '', thumbnail \
-             FROM documents ORDER BY id DESC",
+            "SELECT d.id, d.title, d.pdf_path IS NOT NULL AND d.pdf_path <> '', d.thumbnail, \
+             COALESCE(p.position, 0) \
+             FROM documents d LEFT JOIN reading_progress p ON p.document_id = d.id \
+             ORDER BY d.id DESC",
         )
         .map_err(|error| error.to_string())?;
     let rows = statement
@@ -30,6 +33,7 @@ pub fn list(database: &Connection) -> Result<Vec<LibraryItem>, String> {
                 thumbnail_url: row
                     .get::<_, Option<String>>(3)?
                     .and_then(|path| url::Url::from_file_path(path).ok().map(String::from)),
+                position: row.get(4)?,
             })
         })
         .map_err(|error| error.to_string())?;
@@ -254,6 +258,7 @@ mod tests {
 
         let item = &list(&database).unwrap()[0];
         assert_eq!(item.title, "새 제목");
+        assert_eq!(item.position, 0.5);
         assert_eq!(read(&database, id).unwrap(), "");
         assert_eq!(crate::progress::read(&database, id).unwrap(), 0.5);
         assert_eq!(rename(&database, id, " ").unwrap_err(), "Enter a title.");

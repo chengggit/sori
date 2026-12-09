@@ -47,6 +47,7 @@
       ? Math.min(100, Math.max(0, (media.seconds / media.duration) * 100))
       : 0,
   );
+  const documentProgress = $derived(document ? Math.min(100, Math.max(0, document.position * 100)) : 0);
 </script>
 
 <article data-media-focus class="media-card" class:video class:menu-open={menuOpen}>
@@ -87,6 +88,16 @@
         >
           <span style:width={`${progress}%`}></span>
         </span>{/if}
+      {#if document && document.position > 0}<span
+          class="progress-track"
+          role="progressbar"
+          aria-label={`Reading progress for ${title}`}
+          aria-valuenow={Math.round(documentProgress)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <span style:width={`${documentProgress}%`}></span>
+        </span>{/if}
     </div>
     <h3 {title}><MediaTitle text={title} /></h3>
     {#if video && media}<p class="metadata">
@@ -95,6 +106,8 @@
           : media.seconds > 0
             ? `${formatTime(media.seconds)} watched`
             : "Not started"}
+      </p>{:else if document && document.position > 0}<p class="metadata">
+        {Math.round(documentProgress)}% read
       </p>{/if}
   </a>
   <div class="actions">

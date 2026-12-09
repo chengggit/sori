@@ -8,6 +8,7 @@ export type DocumentSummary = {
   title: string;
   pdf: boolean;
   thumbnailUrl: string | null;
+  position: number;
 };
 export type VideoSummary = {
   id: number;
