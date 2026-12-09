@@ -279,7 +279,7 @@ module.exports = function registerIpc(handle, native) {
       }
       if (
         reply.ok &&
-        /^(document:(add|import|update|remove)|video:(import|remove|saveProgress|saveSubtitles)|vocabulary:(save|edit|remove)|progress:saveDocument)$/.test(
+        /^(document:(add|import|update|rename|setThumbnail|removeThumbnail|remove)|video:(import|rename|setThumbnail|removeThumbnail|remove|saveProgress|saveSubtitles)|vocabulary:(save|edit|remove)|progress:saveDocument)$/.test(
           command,
         )
       ) {

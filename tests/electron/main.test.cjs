@@ -283,6 +283,20 @@ test("successful mutations notify the invoking renderer; failures do not", async
   assert.equal(sent[0][0], "core:event");
   assert.equal(sent[0][1].name, "library-changed");
 
+  for (const command of [
+    "document:rename",
+    "document:setThumbnail",
+    "document:removeThumbnail",
+    "video:rename",
+    "video:setThumbnail",
+    "video:removeThumbnail",
+  ]) {
+    await invoke(event, command, {});
+    assert.equal(timers.length, 1, command);
+    timers.shift()();
+    assert.equal(sent.at(-1)[1].name, "library-changed", command);
+  }
+
   for (const command of ["dictionary:saveKey", "dictionary:removeKey", "dictionary:select"]) {
     await invoke(event, command, {});
     assert.equal(timers.length, 1);
@@ -301,7 +315,7 @@ test("successful mutations notify the invoking renderer; failures do not", async
   await invoke(event, "youtube:subscriptions", {});
   await invoke(event, "dictionary:select", {});
   assert.equal(timers.length, 0);
-  assert.equal(sent.length, 4);
+  assert.equal(sent.length, 10);
 });
 
 test("YouTube embed settings detection inspects only the YouTube frame", async () => {
