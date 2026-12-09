@@ -68,6 +68,20 @@ module.exports = function registerIpc(handle, native) {
     }
     return path;
   });
+  handle("dialog:openImage", async (event) => {
+    const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
+      title: "Choose a thumbnail image",
+      properties: ["openFile"],
+      filters: [{ name: "Images", extensions: ["jpg", "jpeg", "png", "webp"] }],
+    });
+    if (result.canceled) return null;
+    const path = result.filePaths[0];
+    const extension = path.split(".").pop()?.toLowerCase();
+    if (!["jpg", "jpeg", "png", "webp"].includes(extension)) {
+      throw new Error("Choose a JPG, PNG or WebP image.");
+    }
+    return path;
+  });
   handle("dialog:openTranscript", async (event) => {
     const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
       title: "Choose a text transcript",
@@ -265,7 +279,7 @@ module.exports = function registerIpc(handle, native) {
       }
       if (
         reply.ok &&
-        /^(document:(add|import|update|remove)|video:(import|remove|saveProgress|saveSubtitles)|vocabulary:(save|edit|remove)|progress:saveDocument)$/.test(
+        /^(document:(add|import|update|rename|setThumbnail|removeThumbnail|remove)|video:(import|rename|setThumbnail|removeThumbnail|remove|saveProgress|saveSubtitles)|vocabulary:(save|edit|remove)|progress:saveDocument)$/.test(
           command,
         )
       ) {

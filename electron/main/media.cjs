@@ -45,16 +45,36 @@ function rejectForeignOrigin(request) {
   return origin && !isAppOrigin(origin);
 }
 
+const thumbnailMime = {
+  jpg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+};
+
 async function serveThumbnail(request) {
-  const match = /^sori-thumbnail:\/\/video\/([1-9]\d*)\.jpg$/.exec(request.url);
+  const match = /^sori-thumbnail:\/\/(video|document)\/([^\s]+)$/.exec(request.url);
   if (!match) return new Response(null, { status: 404 });
+  const [, kind, name] = match;
+  // Auto-generated video frames keep their plain numeric JPEG name; custom
+  // covers are copied under a prefixed name so they can be removed without
+  // deleting the generated frame.
+  let filename = null;
+  if (kind === "video" && /^[1-9]\d*\.jpg$/.test(name)) {
+    filename = name;
+  } else {
+    const custom = /^custom-(video|document)-([1-9]\d*)\.(jpg|png|webp)$/.exec(name);
+    if (custom && custom[1] === kind) filename = name;
+  }
+  if (!filename) return new Response(null, { status: 404 });
   if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405 });
   if (rejectForeignOrigin(request)) return new Response(null, { status: 403 });
   try {
-    const path = join(app.getPath("userData"), "thumbnails", `${match[1]}.jpg`);
+    const path = join(app.getPath("userData"), "thumbnails", filename);
     const info = await stat(path);
     if (!info.isFile() || info.size > 8 * 1024 * 1024) return new Response(null, { status: 404 });
-    const headers = allowAppOrigin(request, { "Content-Type": "image/jpeg" });
+    const headers = allowAppOrigin(request, {
+      "Content-Type": thumbnailMime[filename.split(".").pop()] ?? "image/jpeg",
+    });
     return new Response(request.method === "HEAD" ? null : await readFile(path), { headers });
   } catch {
     return new Response(null, { status: 404 });

@@ -283,6 +283,20 @@ test("successful mutations notify the invoking renderer; failures do not", async
   assert.equal(sent[0][0], "core:event");
   assert.equal(sent[0][1].name, "library-changed");
 
+  for (const command of [
+    "document:rename",
+    "document:setThumbnail",
+    "document:removeThumbnail",
+    "video:rename",
+    "video:setThumbnail",
+    "video:removeThumbnail",
+  ]) {
+    await invoke(event, command, {});
+    assert.equal(timers.length, 1, command);
+    timers.shift()();
+    assert.equal(sent.at(-1)[1].name, "library-changed", command);
+  }
+
   for (const command of ["dictionary:saveKey", "dictionary:removeKey", "dictionary:select"]) {
     await invoke(event, command, {});
     assert.equal(timers.length, 1);
@@ -301,7 +315,7 @@ test("successful mutations notify the invoking renderer; failures do not", async
   await invoke(event, "youtube:subscriptions", {});
   await invoke(event, "dictionary:select", {});
   assert.equal(timers.length, 0);
-  assert.equal(sent.length, 4);
+  assert.equal(sent.length, 10);
 });
 
 test("YouTube embed settings detection inspects only the YouTube frame", async () => {
@@ -495,6 +509,8 @@ test("thumbnail protocol only serves managed numeric JPEG paths", async (t) => {
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   mkdirSync(join(directory, "thumbnails"));
   writeFileSync(join(directory, "thumbnails/1.jpg"), Buffer.from([255, 216, 255, 217]));
+  writeFileSync(join(directory, "thumbnails/custom-document-1.png"), Buffer.from([137, 80, 78, 71]));
+  writeFileSync(join(directory, "thumbnails/custom-video-1.webp"), Buffer.from("RIFF"));
   const { serveThumbnail, setAppOrigins } = loadMainModule(
     "media.cjs",
     { electron: { app: { getPath: () => directory } } },
@@ -515,6 +531,30 @@ test("thumbnail protocol only serves managed numeric JPEG paths", async (t) => {
   assert.equal(anonymous.status, 200);
   assert.equal(anonymous.headers.get("access-control-allow-origin"), null);
   assert.equal((await serveThumbnail(request("https://naver.example"))).status, 403);
+  const documentCover = await serveThumbnail({
+    url: "sori-thumbnail://document/custom-document-1.png",
+    method: "GET",
+    headers: new Headers(),
+  });
+  assert.equal(documentCover.status, 200);
+  assert.equal(documentCover.headers.get("content-type"), "image/png");
+  const videoCover = await serveThumbnail({
+    url: "sori-thumbnail://video/custom-video-1.webp",
+    method: "GET",
+    headers: new Headers(),
+  });
+  assert.equal(videoCover.status, 200);
+  assert.equal(videoCover.headers.get("content-type"), "image/webp");
+  assert.equal(
+    (
+      await serveThumbnail({
+        url: "sori-thumbnail://video/custom-document-1.png",
+        method: "GET",
+        headers: new Headers(),
+      })
+    ).status,
+    404,
+  );
   assert.equal(
     (await serveThumbnail({ url: "sori-thumbnail://video/1.jpg", method: "HEAD" })).body,
     null,

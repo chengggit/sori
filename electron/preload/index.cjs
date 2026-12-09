@@ -11,6 +11,7 @@ const commands = Object.freeze([
   "youtube:embedSettings",
   "dev:emit",
   "dialog:openDocument",
+  "dialog:openImage",
   "dialog:openVideo",
   "dialog:openTranscript",
   "video:expose",

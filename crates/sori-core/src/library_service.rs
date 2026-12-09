@@ -121,14 +121,55 @@ impl LibraryService {
         self.change(|connection| documents::update(connection, id, &title, &content))
     }
 
+    pub fn rename_document(&mut self, id: i64, title: String) -> Result<(), String> {
+        self.change(|connection| documents::rename(connection, id, &title))
+    }
+
+    pub fn set_document_thumbnail(&mut self, id: i64, source: String) -> Result<(), String> {
+        let database = self
+            .database
+            .clone()
+            .ok_or_else(|| "Could not open the library database.".to_string())?;
+        let directory = database.thumbnail_directory();
+        let destination =
+            custom_thumbnail_destination(&directory, "document", id, Path::new(&source))?;
+        copy_custom_thumbnail(Path::new(&source), &destination)?;
+        remove_stale_thumbnails(&directory, &format!("custom-document-{id}"), &destination);
+        let result =
+            self.change(|connection| documents::set_thumbnail(connection, id, Some(&destination)));
+        if result.is_err() {
+            let _ = std::fs::remove_file(&destination);
+        }
+        result
+    }
+
+    pub fn remove_document_thumbnail(&mut self, id: i64) -> Result<(), String> {
+        let current = documents::read_thumbnail_path(&self.connection()?, id)?;
+        let result = self.change(|connection| documents::set_thumbnail(connection, id, None));
+        if result.is_ok() {
+            if let (Some(database), Some(path)) = (&self.database, current) {
+                remove_managed_thumbnail(&database.thumbnail_directory(), Path::new(&path));
+            }
+        }
+        result
+    }
+
     pub fn remove_document(&mut self, id: i64) -> Result<(), String> {
         let pdf_path = documents::read_pdf_path(&self.connection()?, id)?;
+        let thumbnail = documents::read_thumbnail_path(&self.connection()?, id)
+            .ok()
+            .flatten();
         let result = self.change(|connection| documents::remove(connection, id));
         if result.is_ok() {
-            if let (Some(database), Some(path)) = (&self.database, pdf_path) {
-                let path = Path::new(&path);
-                if path.starts_with(database.pdf_directory()) {
-                    let _ = std::fs::remove_file(path);
+            if let Some(database) = &self.database {
+                if let Some(path) = &pdf_path {
+                    let path = Path::new(path);
+                    if path.starts_with(database.pdf_directory()) {
+                        let _ = std::fs::remove_file(path);
+                    }
+                }
+                if let Some(path) = &thumbnail {
+                    remove_managed_thumbnail(&database.thumbnail_directory(), Path::new(path));
                 }
             }
             self.refresh_vocabulary()?;
@@ -176,14 +217,72 @@ impl LibraryService {
             .and_then(|connection| video_library::read(&connection, id))
     }
 
+    pub fn rename_video(&mut self, id: i64, title: String) -> Result<(), String> {
+        self.change_videos(|connection| video_library::rename(connection, id, &title))
+    }
+
+    pub fn set_video_thumbnail(&mut self, id: i64, source: String) -> Result<(), String> {
+        let database = self
+            .database
+            .clone()
+            .ok_or_else(|| "Could not open the library database.".to_string())?;
+        let directory = database.thumbnail_directory();
+        let destination =
+            custom_thumbnail_destination(&directory, "video", id, Path::new(&source))?;
+        copy_custom_thumbnail(Path::new(&source), &destination)?;
+        remove_stale_thumbnails(&directory, &format!("custom-video-{id}"), &destination);
+        let result = self.change_videos(|connection| {
+            video_library::set_thumbnail(connection, id, Some(&destination))
+        });
+        if result.is_err() {
+            let _ = std::fs::remove_file(&destination);
+        }
+        result
+    }
+
+    pub fn remove_video_thumbnail(&mut self, id: i64) -> Result<(), String> {
+        let database = self
+            .database
+            .clone()
+            .ok_or_else(|| "Could not open the library database.".to_string())?;
+        let directory = database.thumbnail_directory();
+        let current = video_library::metadata(&self.connection()?, id)?.thumbnail;
+        let generated = video_library::thumbnail_path(&directory, id);
+        let fallback = video_library::has_thumbnail(&generated).then_some(generated.as_path());
+        let result =
+            self.change_videos(|connection| video_library::set_thumbnail(connection, id, fallback));
+        if result.is_ok() {
+            if let Some(path) = current
+                .as_deref()
+                .map(Path::new)
+                .filter(|path| is_custom_thumbnail(path, "video"))
+            {
+                remove_managed_thumbnail(&directory, path);
+            }
+        }
+        result
+    }
+
     pub fn remove_video(&mut self, id: i64) -> Result<(), String> {
+        let current = self
+            .connection()
+            .and_then(|connection| {
+                video_library::metadata(&connection, id).map(|meta| meta.thumbnail)
+            })
+            .ok()
+            .flatten();
         let result = self.change_videos(|connection| video_library::remove(connection, id));
         if result.is_ok() {
             if let Some(database) = &self.database {
-                let _ = std::fs::remove_file(video_library::thumbnail_path(
-                    &database.thumbnail_directory(),
-                    id,
-                ));
+                let directory = database.thumbnail_directory();
+                let _ = std::fs::remove_file(video_library::thumbnail_path(&directory, id));
+                if let Some(path) = current
+                    .as_deref()
+                    .map(Path::new)
+                    .filter(|path| is_custom_thumbnail(path, "video"))
+                {
+                    remove_managed_thumbnail(&directory, path);
+                }
             }
         }
         result
@@ -451,6 +550,77 @@ impl LibraryService {
     }
 }
 
+/// Largest custom cover copied into the library. Matches the limit enforced
+/// by the sori-thumbnail protocol handler in Electron main.
+const MAX_CUSTOM_THUMBNAIL_BYTES: u64 = 8 * 1024 * 1024;
+
+/// Destination for a user-chosen cover, validated by extension and size. The
+/// `custom-` prefix keeps covers distinct from auto-generated video frames at
+/// `{id}.jpg`, so clearing one can restore the generated thumbnail.
+fn custom_thumbnail_destination(
+    directory: &Path,
+    kind: &str,
+    id: i64,
+    source: &Path,
+) -> Result<PathBuf, String> {
+    if !source.is_file() {
+        return Err("Choose a readable image file.".into());
+    }
+    let extension = source
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let extension = match extension.as_str() {
+        "jpg" | "jpeg" => "jpg",
+        "png" => "png",
+        "webp" => "webp",
+        _ => return Err("Choose a JPG, PNG or WebP image.".into()),
+    };
+    let size = std::fs::metadata(source)
+        .map_err(|error| error.to_string())?
+        .len();
+    if size == 0 || size > MAX_CUSTOM_THUMBNAIL_BYTES {
+        return Err("Choose an image no larger than 8 MiB.".into());
+    }
+    Ok(directory.join(format!("custom-{kind}-{id}.{extension}")))
+}
+
+fn copy_custom_thumbnail(source: &Path, destination: &Path) -> Result<(), String> {
+    if let Some(directory) = destination.parent() {
+        std::fs::create_dir_all(directory).map_err(|error| error.to_string())?;
+    }
+    std::fs::copy(source, destination).map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+/// Delete earlier covers for the same item stored under another extension.
+fn remove_stale_thumbnails(directory: &Path, stem: &str, keep: &Path) {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name();
+        if path != keep && name.to_string_lossy().starts_with(&format!("{stem}.")) {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+fn remove_managed_thumbnail(directory: &Path, path: &Path) {
+    if path.starts_with(directory) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+fn is_custom_thumbnail(path: &Path, kind: &str) -> bool {
+    path.file_name().is_some_and(|name| {
+        name.to_string_lossy()
+            .starts_with(&format!("custom-{kind}-"))
+    })
+}
+
 fn update_cached_entry(entries: &mut Vec<Value>, key: &str, entry: Value) {
     if let Some(index) = entries.iter().position(|cached| cached[key] == entry[key]) {
         entries[index] = entry;
@@ -522,6 +692,66 @@ mod tests {
         assert!(service.read_document(id).is_err());
         assert_eq!(service.vocabulary[0]["word"], "학교");
         assert!(service.documents.is_empty());
+    }
+
+    #[test]
+    fn custom_covers_copy_validate_and_remove() {
+        let mut fixture = Fixture::new();
+        let service = &mut fixture.service;
+        service
+            .add_document("Book".into(), "학교에 가요.".into())
+            .unwrap();
+        let document_id = service.documents[0]["id"].as_i64().unwrap();
+
+        let source = fixture.directory.join("cover.png");
+        std::fs::write(&source, [0x89, b'P', b'N', b'G']).unwrap();
+        service
+            .set_document_thumbnail(document_id, source.to_string_lossy().into())
+            .unwrap();
+        let copied = fixture
+            .directory
+            .join(format!("thumbnails/custom-document-{document_id}.png"));
+        assert!(copied.is_file());
+        assert!(service.documents[0]["thumbnailUrl"]
+            .as_str()
+            .unwrap()
+            .ends_with(&format!("custom-document-{document_id}.png")));
+
+        let animated = fixture.directory.join("cover.gif");
+        std::fs::write(&animated, b"GIF89a").unwrap();
+        assert!(service
+            .set_document_thumbnail(document_id, animated.to_string_lossy().into())
+            .is_err());
+        assert!(service
+            .set_document_thumbnail(document_id + 1, source.to_string_lossy().into())
+            .is_err());
+
+        service.remove_document_thumbnail(document_id).unwrap();
+        assert!(service.documents[0]["thumbnailUrl"].is_null());
+        assert!(!copied.exists());
+
+        let video_source = fixture.directory.join("clip.mkv");
+        std::fs::write(&video_source, b"video").unwrap();
+        let video_id = service
+            .import_video(video_source.to_string_lossy().into())
+            .unwrap()
+            .id;
+        service
+            .set_video_thumbnail(video_id, source.to_string_lossy().into())
+            .unwrap();
+        let video_cover = fixture
+            .directory
+            .join(format!("thumbnails/custom-video-{video_id}.png"));
+        assert!(video_cover.is_file());
+        assert_eq!(service.videos.len(), 1);
+        assert!(service.videos[0]["thumbnailUrl"]
+            .as_str()
+            .unwrap()
+            .ends_with(&format!("custom-video-{video_id}.png")));
+
+        service.remove_video_thumbnail(video_id).unwrap();
+        assert!(service.videos[0]["thumbnailUrl"].is_null());
+        assert!(!video_cover.exists());
     }
 
     #[test]

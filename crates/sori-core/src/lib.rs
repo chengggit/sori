@@ -145,6 +145,20 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let content = text(payload, "content")?;
             library()?.update_document(id, title, content)
         })()),
+        "document:rename" => bridge::reply((|| {
+            let id = number(payload, "id")?;
+            let title = text(payload, "title")?;
+            library()?.rename_document(id, title)
+        })()),
+        "document:setThumbnail" => bridge::reply((|| {
+            let id = number(payload, "id")?;
+            let path = text(payload, "path")?;
+            library()?.set_document_thumbnail(id, path)
+        })()),
+        "document:removeThumbnail" => bridge::reply((|| {
+            let id = number(payload, "id")?;
+            library()?.remove_document_thumbnail(id)
+        })()),
         "document:remove" => bridge::reply((|| {
             let id = number(payload, "id")?;
             library()?.remove_document(id)
@@ -177,6 +191,20 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
         "video:read" => bridge::reply((|| {
             let id = number(payload, "id")?;
             library()?.read_video(id)
+        })()),
+        "video:rename" => bridge::reply((|| {
+            let id = number(payload, "id")?;
+            let title = text(payload, "title")?;
+            library()?.rename_video(id, title)
+        })()),
+        "video:setThumbnail" => bridge::reply((|| {
+            let id = number(payload, "id")?;
+            let path = text(payload, "path")?;
+            library()?.set_video_thumbnail(id, path)
+        })()),
+        "video:removeThumbnail" => bridge::reply((|| {
+            let id = number(payload, "id")?;
+            library()?.remove_video_thumbnail(id)
         })()),
         "video:remove" => bridge::reply((|| {
             let id = number(payload, "id")?;

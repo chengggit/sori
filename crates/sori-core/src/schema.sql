@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS documents (
     id INTEGER PRIMARY KEY,
     title TEXT NOT NULL,
     content TEXT NOT NULL,
-    pdf_path TEXT
+    pdf_path TEXT,
+    thumbnail TEXT
 );
 
 CREATE TABLE IF NOT EXISTS vocabulary (

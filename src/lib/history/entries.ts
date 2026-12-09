@@ -2,6 +2,7 @@ import type { VideoSummary, YouTubeHistoryEntry } from "$lib/library/commands";
 import { youtubeThumbnail } from "../youtube/artwork";
 import type { ResumeEntry } from "../home/resume";
 import { watchLink } from "../home/resume";
+import { managedThumbnailUrl } from "../library/thumbnails";
 
 export type HistoryEntry = ResumeEntry & { key: string; kind: "local" | "youtube" };
 
@@ -20,7 +21,5 @@ export function historyLink(entry: HistoryEntry) {
 export function historyThumbnail(entry: HistoryEntry) {
   return entry.kind === "youtube"
     ? youtubeThumbnail(entry.youtubeId!, "mqdefault")
-    : entry.thumbnailUrl
-      ? `sori-thumbnail://video/${entry.id}.jpg`
-      : "";
+    : managedThumbnailUrl(entry.thumbnailUrl, "video");
 }

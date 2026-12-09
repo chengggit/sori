@@ -1,6 +1,15 @@
 import { platform } from "../../platform";
 import type { VideoSummary } from "./commands";
 
+/** Protocol URL for a managed thumbnail file (auto frame or custom cover). */
+export function managedThumbnailUrl(
+  thumbnailUrl: string | null | undefined,
+  kind: "video" | "document",
+): string {
+  const basename = thumbnailUrl?.split(/[\\/]/).pop();
+  return basename ? `sori-thumbnail://${kind}/${basename}` : "";
+}
+
 /** Loads prepared metadata for one local video. Null means no usable reply. */
 export async function loadVideoThumbnail(id: number): Promise<VideoSummary | null> {
   const reply = await platform.invoke<VideoSummary>("video:thumbnail", { id });

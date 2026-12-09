@@ -3,7 +3,7 @@ vi.mock("../../platform", () => ({ platform: { invoke: vi.fn() } }));
 import { platform } from "../../platform";
 import type { Response } from "../../envelope";
 import type { VideoSummary } from "./commands";
-import { loadVideoThumbnail, ThumbnailQueue } from "./thumbnails";
+import { loadVideoThumbnail, managedThumbnailUrl, ThumbnailQueue } from "./thumbnails";
 
 // The mocked bridge is a function property, not a method that needs a receiver.
 // eslint-disable-next-line @typescript-eslint/unbound-method
@@ -34,6 +34,19 @@ function deferred<T>() {
 
 beforeEach(() => {
   invoke.mockReset();
+});
+
+it("builds managed thumbnail URLs from the file basename", () => {
+  expect(managedThumbnailUrl("file:///managed/2.jpg", "video")).toBe("sori-thumbnail://video/2.jpg");
+  expect(managedThumbnailUrl("file:///managed/custom-video-2.png", "video")).toBe(
+    "sori-thumbnail://video/custom-video-2.png",
+  );
+  expect(managedThumbnailUrl("file:///managed/custom-document-3.webp", "document")).toBe(
+    "sori-thumbnail://document/custom-document-3.webp",
+  );
+  expect(managedThumbnailUrl(null, "video")).toBe("");
+  expect(managedThumbnailUrl(undefined, "video")).toBe("");
+  expect(managedThumbnailUrl("", "video")).toBe("");
 });
 
 it("returns metadata only for a successful reply about the requested video", async () => {

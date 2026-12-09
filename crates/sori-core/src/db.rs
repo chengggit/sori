@@ -74,6 +74,11 @@ fn initialize_schema(connection: &mut Connection) -> Result<(), String> {
             .execute("ALTER TABLE documents ADD COLUMN pdf_path TEXT", [])
             .map_err(|error| error.to_string())?;
     }
+    if !has_column(&transaction, "documents", "thumbnail")? {
+        transaction
+            .execute("ALTER TABLE documents ADD COLUMN thumbnail TEXT", [])
+            .map_err(|error| error.to_string())?;
+    }
     transaction.commit().map_err(|error| error.to_string())
 }
 

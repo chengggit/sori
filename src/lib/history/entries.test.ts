@@ -6,7 +6,7 @@ const local = (id: number, watchedAt: number | null, seconds = 10): VideoSummary
   title: `Local ${id}`,
   seconds,
   duration: 100,
-  thumbnailUrl: "file:///managed/thumbnail.jpg",
+  thumbnailUrl: `file:///managed/${id}.jpg`,
   watchedAt,
 });
 const youtube = (id: string, watchedAt: number, seconds = 20): YouTubeHistoryEntry => ({
@@ -39,5 +39,10 @@ describe("combined viewing history", () => {
     expect(historyLink(entries[2])).toBe("#/watch?v=abcdefghijk&from=history");
     expect(historyThumbnail(entries[0])).toBe("sori-thumbnail://video/2.jpg");
     expect(historyThumbnail(entries[2])).toBe("https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg");
+    const custom = historyEntries(
+      [{ ...local(2, 50), thumbnailUrl: "file:///managed/custom-video-2.png" }],
+      [],
+    )[0];
+    expect(historyThumbnail(custom)).toBe("sori-thumbnail://video/custom-video-2.png");
   });
 });
