@@ -1,9 +1,10 @@
 # Sori Electron release (TEMPLATE)
 
 Copy this file to `.github/releases/<version>.md` and fill it in before tagging
-an Electron release. A `v*` tag push builds package artifacts after validation.
-Use this file as the description when creating the GitHub release manually; CI
-does not create or publish the release.
+an Electron release. A `v*` tag push builds package artifacts after validation
+and creates a draft release from these notes with the packages and a combined
+`SHA256SUMS.txt` attached; publishing the draft is a manual step. CI does not
+publish the release.
 
 ## What's new
 
