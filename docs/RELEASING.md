@@ -1,6 +1,7 @@
 # Builds and releases
 
-CI validates and packages; publication is manual. The workflow is
+CI validates and packages, and on a version tag it also assembles a draft
+release; publication is manual. The workflow is
 [Electron builds](../.github/workflows/build-electron.yml).
 
 ## CI events
@@ -87,13 +88,16 @@ npm run checksums  # hashes files in release/; does not build or publish
    the README.
 3. Finish integration review and required checks, then push the `v*` tag from
    the reviewed commit.
-4. Wait for all three `(package)` jobs, download the artifacts and test the
-   packages — not only browser fixtures.
-5. Verify each platform manifest separately (they share a filename). For one
-   combined manifest, gather all packages in `release/` and rerun
-   `npm run checksums`.
-6. Manually create the GitHub release with the tag, committed notes, all packages
-   and the combined `SHA256SUMS.txt`. Review assets and checksums before publishing.
+4. Wait for the three `(package)` jobs and the Draft release job. The draft
+   job gathers the packages, builds one combined `SHA256SUMS.txt`, and
+   creates a draft release from the committed notes with all packages
+   attached. Test the packages — not only browser fixtures — by downloading
+   them from the draft or the run artifacts.
+5. Review the draft's assets and checksums before publishing. The combined
+   hashes must match each platform manifest kept with the run artifacts
+   (they share a filename, so verify each platform separately).
+6. Publish the draft when ready. Publishing stays manual on purpose: nothing
+   becomes public until a maintainer publishes it.
 
 ## Before publishing
 
