@@ -96,6 +96,31 @@ test("General appearance selection persists across reloads", async ({ page }) =>
   await expect(page.getByRole("combobox", { name: "Appearance", exact: true })).toHaveText("Dark");
 });
 
+test("settings section headings sit the same distance above their controls", async ({ page }) => {
+  await seed(page);
+  const headingControlGap = async (
+    heading: ReturnType<Page["getByText"]>,
+    control: ReturnType<Page["getByRole"]>,
+  ) => {
+    const headingBox = await heading.boundingBox();
+    const controlBox = await control.boundingBox();
+    expect(headingBox).not.toBeNull();
+    expect(controlBox).not.toBeNull();
+    return controlBox!.y - (headingBox!.y + headingBox!.height);
+  };
+  const appearanceGap = await headingControlGap(
+    page.getByTestId("appearance-settings").getByText("Appearance", { exact: true }),
+    page.getByRole("combobox", { name: "Appearance", exact: true }),
+  );
+  await category(page, "Dictionaries").click();
+  const dictionaryGap = await headingControlGap(
+    page.getByTestId("dictionary-settings").getByText("Analysis dictionary", { exact: true }),
+    page.getByRole("combobox", { name: "Analysis provider" }),
+  );
+  expect(dictionaryGap).toBe(14);
+  expect(appearanceGap).toBe(dictionaryGap);
+});
+
 test("KRDict selection, validation, write-only replacement and removal show canonical state", async ({
   page,
 }) => {
