@@ -151,6 +151,17 @@ test("library titles and text editor use Inter with a Korean fallback", async ({
   );
 });
 
+test("library card thumbnails are not text-selectable but titles stay selectable", async ({ page }) => {
+  await seed(page);
+  await page.goto("/#/library");
+  for (const cover of await page.locator(".media-card .cover").all()) {
+    await expect(cover).toHaveCSS("user-select", "none");
+  }
+  await expect(page.locator(".media-card .watermark").first()).toBeAttached();
+  await expect(page.locator(".media-card h3").first()).toHaveCSS("user-select", "auto");
+  await expect(page.locator(".media-card .metadata").first()).toHaveCSS("user-select", "auto");
+});
+
 test("paste, edit, save errors, cancel and delete work through item menus", async ({ page }) => {
   await seed(page);
   await page.goto("/#/library");
