@@ -14,7 +14,12 @@
     onSearch(query);
   }}
 >
-  <Input aria-label="Search YouTube" placeholder="Search YouTube" bind:value={query} />
+  <Input
+    class="font-[family-name:var(--font-mixed)]"
+    aria-label="Search YouTube"
+    placeholder="Search YouTube"
+    bind:value={query}
+  />
   <Button variant="outline" size="icon" type="submit" aria-label="Search">
     <Search size={16} />
   </Button>

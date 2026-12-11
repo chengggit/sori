@@ -265,6 +265,10 @@ test("decomposed Hangul is composed for display and search without rewriting sto
   await expect(page.getByTestId("open-document-1")).toBeVisible();
   await page.getByRole("textbox", { name: "Search your library" }).fill("한국인".normalize("NFD"));
   await expect(page.getByTestId("open-document-1")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Search your library" })).toHaveCSS(
+    "font-family",
+    /Noto Sans KR/,
+  );
   await expect
     .poll(() =>
       page.evaluate(

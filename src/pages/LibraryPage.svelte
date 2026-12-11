@@ -189,7 +189,7 @@
       />
       <Input
         bind:ref={searchField}
-        class="h-[38px] rounded-xl pl-9"
+        class="h-[38px] rounded-xl pl-9 font-[family-name:var(--font-mixed)]"
         placeholder="Search your library"
         aria-label="Search your library"
         bind:value={query}

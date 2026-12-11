@@ -102,6 +102,7 @@
     overflow: hidden;
     background: var(--chip);
     border-radius: 12px;
+    user-select: none;
   }
   .duration-badge {
     position: absolute;
