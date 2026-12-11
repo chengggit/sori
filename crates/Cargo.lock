@@ -1677,7 +1677,7 @@ dependencies = [
 
 [[package]]
 name = "sori-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiwi-rs",
  "reqwest",
@@ -1691,7 +1691,7 @@ dependencies = [
 
 [[package]]
 name = "sori-node"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "napi",
  "napi-build",
