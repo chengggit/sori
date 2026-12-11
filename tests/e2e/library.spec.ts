@@ -262,6 +262,30 @@ test("decomposed Hangul is composed for display and search without rewriting sto
       ),
     )
     .toBe(0);
+  await page.getByRole("textbox", { name: "Search your library" }).fill("");
+  await actions(page, "Ep. 162 한국인은 다 아는 무서운 이야기-1");
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
+  const renameInput = page.getByTestId("rename-title");
+  await expect(renameInput).toHaveValue("Ep. 162 한국인은 다 아는 무서운 이야기-1");
+  await expect(renameInput).toHaveCSS("font-family", /Noto Sans KR/);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as any).libraryCalls.filter((call: any) => call.command === "document:rename").length,
+      ),
+    )
+    .toBe(0);
+  await page.getByTestId("rename-save").click();
+  await expect(page.getByTestId("rename-dialog")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const call = (window as any).libraryCalls.find((c: any) => c.command === "document:rename");
+        return call?.payload?.title;
+      }),
+    )
+    .toBe("Ep. 162 한국인은 다 아는 무서운 이야기-1");
 });
 
 test("import dialog matches the file-first editor and restores focus on Cancel", async ({ page }) => {
