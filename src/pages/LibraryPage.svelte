@@ -94,7 +94,7 @@
       const reply = await readDocument(item.id);
       if (reply.ok && reply.data) {
         editing = item;
-        draftTitle = item.title;
+        draftTitle = normalizeDisplayText(item.title);
         draftText = reply.data.content;
         editorOpen = true;
       }
@@ -160,7 +160,7 @@
   function requestRename(item: DocumentSummary | VideoSummary, video: boolean) {
     library.error = "";
     renaming = { item, video };
-    renameTitle = video ? displayTitle(item.title) : item.title;
+    renameTitle = normalizeDisplayText(video ? displayTitle(item.title) : item.title);
     renameOpen = true;
   }
   async function saveRename(event: SubmitEvent) {
@@ -330,7 +330,7 @@
           bind:ref={titleField}
           aria-label="Title"
           placeholder="Title"
-          class="h-[38px] rounded-xl font-normal"
+          class="h-[38px] rounded-xl font-[family-name:var(--font-mixed)] font-normal"
           bind:value={draftTitle}
           disabled={library.busy}
         />
@@ -434,7 +434,7 @@
           bind:ref={renameField}
           aria-label="New title"
           data-testid="rename-title"
-          class="h-[38px] rounded-xl font-normal"
+          class="h-[38px] rounded-xl font-[family-name:var(--font-mixed)] font-normal"
           bind:value={renameTitle}
           disabled={library.busy}
         />

@@ -57,7 +57,7 @@
     data-testid={`${video ? "open-video" : "open-document"}-${item.id}`}
     aria-label={`Open ${title}`}
   >
-    <div class="cover">
+    <div class="cover select-none">
       <MediaHover icon={video ? "play" : "book"} active={menuOpen} fit="contain">
         {#if video}
           {#if thumbnail && !failed}<img
