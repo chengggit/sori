@@ -159,6 +159,13 @@ async function nextPage(page: Page) {
   await page.getByTestId("page-content").evaluate((node) => (node.scrollTop = 0));
 }
 
+test("video card thumbnails are not text-selectable but titles stay selectable", async ({ page }) => {
+  await seed(page);
+  await page.goto("/#/home");
+  await expect(page.locator(".video-card .video-thumbnail").first()).toHaveCSS("user-select", "none");
+  await expect(page.locator(".video-card h3").first()).toHaveCSS("user-select", "auto");
+});
+
 test("home shows stored progress and subscription videos", async ({ page }) => {
   await seed(page);
   await page.goto("/#/home");
