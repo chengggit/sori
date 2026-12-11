@@ -90,6 +90,7 @@
     <div class="search-field">
       <Search size={16} aria-hidden="true" /><Input
         bind:ref={search}
+        class="font-[family-name:var(--font-mixed)]"
         aria-label="Search vocabulary"
         placeholder="Search vocabulary…"
         bind:value={vocabulary.query}

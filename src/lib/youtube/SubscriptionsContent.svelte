@@ -117,6 +117,7 @@
     <div class="channel-search">
       <Input
         bind:ref={input}
+        class="font-[family-name:var(--font-mixed)]"
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={showSuggestions}

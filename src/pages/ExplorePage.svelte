@@ -58,6 +58,7 @@
     >
       <div class="search-field">
         <Search size={16} aria-hidden="true" /><Input
+          class="font-[family-name:var(--font-mixed)]"
           aria-label="Search YouTube"
           placeholder="Search YouTube"
           bind:value={query}
