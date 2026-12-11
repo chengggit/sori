@@ -225,13 +225,9 @@
     font-size: 14px;
   }
   :global(.settings-form h2),
-  :global(.settings-form h3),
-  :global(.settings-form legend) {
+  :global(.settings-form h3) {
     font-size: 14px;
     font-weight: 600;
-  }
-  :global(.settings-form legend) {
-    margin-bottom: 8px;
   }
   :global(.settings-form .hint) {
     font-size: 12px;
