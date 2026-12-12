@@ -244,7 +244,9 @@ test("Embedded tabs show a raised drag preview and slide only the replaced row",
   await category(page, "Dictionaries").click();
   const handle = page.getByRole("button", { name: "Reorder Naver", exact: true });
   const box = (await handle.boundingBox())!;
-  const rows = page.locator('[data-testid="embed-settings"] .embed-list li:not(.drag-placeholder)');
+  const rows = page.locator(
+    '[data-testid="embed-settings"] .reorderable-list li:not(.drag-placeholder)',
+  );
   const first = (await rows.nth(0).boundingBox())!,
     second = (await rows.nth(1).boundingBox())!,
     third = (await rows.nth(2).boundingBox())!;
@@ -339,7 +341,9 @@ test("dictionary rows drag from text or whitespace while only checkbox clicks to
 }) => {
   await seed(page);
   await category(page, "Dictionaries").click();
-  const rows = page.locator('[data-testid="embed-settings"] .embed-list li:not(.drag-placeholder)');
+  const rows = page.locator(
+    '[data-testid="embed-settings"] .reorderable-list li:not(.drag-placeholder)',
+  );
   const naver = page.getByRole("checkbox", { name: "Naver", exact: true });
   await page.getByText("Naver", { exact: true }).click();
   await expect(naver).toBeChecked();
