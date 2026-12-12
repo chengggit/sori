@@ -139,59 +139,17 @@ test("settings section headings sit the same distance above their controls", asy
   expect(appearanceGap).toBe(dictionaryGap);
 });
 
-test("KRDict selection, validation, write-only replacement and removal show canonical state", async ({
-  page,
-}) => {
+test("online KRDict provider is no longer offered alongside the built-in pack", async ({ page }) => {
   await seed(page);
   await category(page, "Analysis").click();
-  const krdict = page
-    .getByTestId("dictionary-settings")
-    .getByRole("checkbox", { name: "KRDict (한국어기초사전)", exact: true })
-    .nth(1);
-  const key = page.getByLabel("KRDict API key", { exact: true });
-  const saved = "0123456789abcdef0123456789abcdef";
-  const mask = "•".repeat(32);
-  await expect(krdict).not.toBeChecked();
-  await expect(key).toHaveCount(0);
-  await krdict.check();
-  await expect(krdict).toBeChecked();
-  await expect(key).toBeVisible();
-  await expect(key).toHaveAttribute("type", "password");
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  await key.fill("bad");
-  await key.press("Enter");
-  await expect(page.getByRole("alert")).toContainText("32 hexadecimal");
-  await expect(key).toHaveValue("bad");
-  await key.fill(saved);
-  await key.press("Enter");
-  await expect(key).toHaveValue(mask);
-  await expect(page.getByText("KRDict API key saved.", { exact: true })).toBeVisible();
-  await expect(page.getByTestId("krdict-key-saved")).toContainText("A key is saved");
-  await expect(krdict).toBeChecked();
-
-  const replacement = "fedcba9876543210fedcba9876543210";
-  await key.fill(replacement);
-  await key.press("Enter");
-  await expect(key).toHaveValue(mask);
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(krdict).toBeChecked();
-
-  await page.evaluate(() => {
-    (window as any).settingsMutationFail = true;
-  });
-  await key.fill("");
-  await key.press("Enter");
-  await expect(page.getByRole("alert")).toContainText("Could not save");
-  await expect(krdict).toBeChecked();
-  await expect(page.getByTestId("krdict-key-saved")).toBeVisible();
-  await page.evaluate(() => {
-    (window as any).settingsMutationFail = false;
-  });
-  await key.press("Enter");
-  await expect(krdict).not.toBeChecked();
-  await expect(key).toHaveCount(0);
-  await expect(page.getByText("KRDict key removed.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  // Built-in and online KRDict were the same source dictionary; only the
+  // built-in row remains, and there is no API key field to fill in.
+  await expect(
+    page
+      .getByTestId("dictionary-settings")
+      .getByRole("checkbox", { name: "KRDict (한국어기초사전)", exact: true }),
+  ).toHaveCount(1);
+  await expect(page.getByLabel("KRDict API key", { exact: true })).toHaveCount(0);
 });
 
 test("dictionary priority can be reordered repeatedly and persists", async ({ page }) => {
@@ -203,27 +161,21 @@ test("dictionary priority can be reordered repeatedly and persists", async ({ pa
       .allInnerTexts()
       .then((texts) => texts.map((text) => text.split("\n")[0].trim()));
   const handles = () => page.getByTestId("dictionary-settings").locator(".drag-handle");
-  await expect
-    .poll(names)
-    .toEqual(["Wiktionary", "KRDict (한국어기초사전)", "KRDict (한국어기초사전)"]);
+  await expect.poll(names).toEqual(["Wiktionary", "KRDict (한국어기초사전)"]);
 
   await handles().nth(1).focus();
   await page.keyboard.press("ArrowUp");
-  await expect
-    .poll(names)
-    .toEqual(["KRDict (한국어기초사전)", "Wiktionary", "KRDict (한국어기초사전)"]);
+  await expect.poll(names).toEqual(["KRDict (한국어기초사전)", "Wiktionary"]);
 
-  await handles().nth(2).focus();
+  await handles().nth(1).focus();
   await page.keyboard.press("ArrowUp");
-  await expect
-    .poll(names)
-    .toEqual(["KRDict (한국어기초사전)", "KRDict (한국어기초사전)", "Wiktionary"]);
+  await expect.poll(names).toEqual(["Wiktionary", "KRDict (한국어기초사전)"]);
 
   // Both reorders persisted through saveOrder (the mock seed's in-page
   // state resets on reload, so assert against the stored core state).
   await expect
     .poll(() => page.evaluate(() => (window as any).settingsCore.order))
-    .toEqual(["offline", "krdict", "wiktionary"]);
+    .toEqual(["wiktionary", "offline"]);
 });
 
 test("Settings has no Connections category and keeps dictionary controls", async ({ page }) => {
@@ -341,18 +293,16 @@ test("Settings load failures stay separate from offline preferences and recover 
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await category(page, "Analysis").click();
   await expect(page.getByRole("alert")).toHaveText("Could not read connection settings.");
-  const krdict = page
+  const builtIn = page
     .getByTestId("dictionary-settings")
-    .getByRole("checkbox", { name: "KRDict (한국어기초사전)", exact: true })
-    .nth(1);
-  await expect(krdict).toBeDisabled();
+    .getByRole("checkbox", { name: "KRDict (한국어기초사전)", exact: true });
+  await expect(builtIn).toBeDisabled();
   await page.evaluate(() => {
     (window as any).settingsFail = false;
   });
   await page.getByRole("button", { name: "Retry dictionary settings" }).click();
-  await expect(krdict).toBeEnabled();
-  await krdict.check();
-  await expect(page.getByLabel("KRDict API key", { exact: true })).toBeVisible();
+  await expect(builtIn).toBeEnabled();
+  await expect(page.getByLabel("KRDict API key", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Retry YouTube settings" })).toHaveCount(0);
 });
 

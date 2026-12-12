@@ -3,7 +3,6 @@
   import { Settings, BookOpen } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Checkbox } from "$lib/components/ui/checkbox";
-  import { Input } from "$lib/components/ui/input";
   import { loadEmbedSettings } from "$lib/dictionary/embed-settings";
   import type { DictionaryProvider } from "$lib/dictionary/lookup";
   import GeneralSettings from "./GeneralSettings.svelte";
@@ -19,11 +18,9 @@
     initialCategory?: SettingsCategory;
   } = $props();
   const model = new SettingsModel();
-  const showKrdictFields = $derived(model.enabled.includes("krdict"));
   function providerLabel(id: string) {
     if (id === "offline") return "KRDict (한국어기초사전)";
     if (id === "wiktionary") return "Wiktionary";
-    if (id === "krdict") return "KRDict (한국어기초사전)";
     if (id.startsWith("offline:")) {
       const suffix = id.slice("offline:".length).replace(/-/g, " ");
       return suffix.charAt(0).toUpperCase() + suffix.slice(1);
@@ -36,8 +33,6 @@
         ? `Built-in · Offline · ${model.builtIn.version} snapshot`
         : "Built-in · Offline";
     if (id === "wiktionary") return "Online";
-    if (id === "krdict")
-      return model.hasKrdictKey ? "Online · API key saved" : "Online · add a key to use";
     if (id.startsWith("offline:")) return "Offline download";
     return "";
   }
@@ -48,36 +43,6 @@
       : model.order.filter((entry) => entry === provider || model.enabled.includes(entry));
     if (!nextEnabled.length) return;
     void model.saveOrder(model.order, nextEnabled);
-  }
-  // The saved key never reaches the renderer, so the field shows a fixed
-  // sentinel. Editing it swaps in the draft; clearing it and pressing Enter
-  // removes the saved key.
-  const keyMask = "•".repeat(32);
-  let keyDirty = $state(false);
-  const keyValue = $derived(keyDirty ? model.krdictKey : model.hasKrdictKey ? keyMask : "");
-  const keyCleared = $derived(keyDirty && !model.krdictKey.trim() && model.hasKrdictKey);
-  function editKrdictKey(event: Event) {
-    keyDirty = true;
-    model.krdictKey = (event.currentTarget as HTMLInputElement).value;
-  }
-  function focusKrdictKey(event: FocusEvent) {
-    if (!keyDirty) (event.currentTarget as HTMLInputElement).select();
-  }
-  async function commitKrdictKey() {
-    if (model.dictionary.busy || !model.dictionary.ready || !keyDirty) return;
-    const key = model.krdictKey.trim();
-    if (key) await model.commitKrdict();
-    else if (model.hasKrdictKey) await model.removeKrdict();
-    if (!model.dictionary.error) keyDirty = false;
-  }
-  function blurKrdictKey() {
-    // Leaving an emptied field restores the sentinel; Enter removes the key.
-    if (keyDirty && !model.krdictKey.trim()) {
-      keyDirty = false;
-      model.krdictKey = "";
-      return;
-    }
-    void commitKrdictKey();
   }
   let category = $state<string>(untrack(() => initialCategory));
   const categories = [
@@ -147,41 +112,6 @@
         >
           Retry dictionary settings
         </Button>{/if}
-      {#if showKrdictFields}
-        <div class="field">
-          <span class="field-label">KRDict API key</span>
-          <Input
-            class="placeholder:text-xs"
-            type="password"
-            aria-label="KRDict API key"
-            autocomplete="off"
-            spellcheck={false}
-            placeholder={model.hasKrdictKey
-              ? "Enter a new 32-character key to replace it"
-              : "Paste your 32-character KRDict key"}
-            value={keyValue}
-            oninput={editKrdictKey}
-            onfocus={focusKrdictKey}
-            disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
-            onkeydown={(event: KeyboardEvent) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                void commitKrdictKey();
-              }
-            }}
-            onblur={blurKrdictKey}
-          />
-          {#if model.hasKrdictKey}
-            <p class="hint" data-testid="krdict-key-saved">
-              {#if keyCleared}
-                Press Enter to remove the saved key.
-              {:else}
-                A key is saved. Type a new key to replace it, or clear the field to remove it.
-              {/if}
-            </p>
-          {/if}
-        </div>
-      {/if}
       {#if model.dictionary.error}<p role="alert" class="settings-error">
           {model.dictionary.error}
         </p>{/if}
@@ -235,10 +165,6 @@
   .field {
     display: grid;
     gap: 8px;
-  }
-  .field-label {
-    font-size: 12px;
-    font-weight: 600;
   }
   :global(.settings-form) {
     display: grid;

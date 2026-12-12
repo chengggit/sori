@@ -2,7 +2,7 @@ import type { DictionarySessionCache } from "./session-cache";
 import type { Response } from "../../envelope";
 import { platform } from "../../platform";
 
-export type DictionaryProvider = "wiktionary" | "krdict" | "offline" | `offline:${string}`;
+export type DictionaryProvider = "wiktionary" | "offline" | `offline:${string}`;
 
 export type DictionaryDefinition = {
   term: string;
@@ -18,7 +18,6 @@ export type DictionarySettings = {
   provider: DictionaryProvider;
   order: DictionaryProvider[];
   enabled: DictionaryProvider[];
-  hasKey: boolean;
   builtIn?: { version: string; entries: number } | null;
 };
 
@@ -26,11 +25,10 @@ type RawDictionarySettings = {
   provider?: string;
   order?: string[];
   enabled?: string[];
-  hasKey?: boolean;
   builtIn?: { version: string; entries: number } | null;
 };
 
-const KNOWN_PROVIDERS: DictionaryProvider[] = ["offline", "wiktionary", "krdict"];
+const KNOWN_PROVIDERS: DictionaryProvider[] = ["offline", "wiktionary"];
 
 function isValidProvider(id: unknown): id is DictionaryProvider {
   return (
@@ -55,22 +53,16 @@ export function normalizeDictionarySettings(data: RawDictionarySettings): Dictio
   }
   const storedEnabled = dedupedProviders(data.enabled ?? []).filter((id) => order.includes(id));
   // No stored enablement (older cores/mocks): an explicit legacy choice
-  // stays enabled alongside the built-in (KRDict also keeps Wiktionary
-  // behind it, matching the old hardcoded fallback); otherwise built-in only.
+  // stays enabled alongside the built-in; otherwise built-in only.
   const enabled = storedEnabled.length
     ? storedEnabled
-    : dedupedProviders([
-        ...(isValidProvider(data.provider) && (data.provider !== "krdict" || data.hasKey)
-          ? [data.provider]
-          : []),
-        ...(data.provider === "krdict" && data.hasKey ? ["wiktionary"] : []),
-        "offline",
-      ]).filter((id) => order.includes(id));
+    : dedupedProviders([...(isValidProvider(data.provider) ? [data.provider] : []), "offline"]).filter(
+        (id) => order.includes(id),
+      );
   return {
     provider: enabled[0] ?? order[0] ?? "offline",
     order,
     enabled,
-    hasKey: data.hasKey ?? false,
     builtIn: data.builtIn ?? null,
   };
 }
@@ -150,14 +142,6 @@ export function saveDictionaryOrder(order: DictionaryProvider[], enabled: Dictio
     order: [...order],
     enabled: [...enabled],
   });
-}
-
-export function saveDictionaryKey(key: string) {
-  return platform.invoke<null>("dictionary:saveKey", { key });
-}
-
-export function removeDictionaryKey() {
-  return platform.invoke<null>("dictionary:removeKey");
 }
 
 export function openExternal(url: string) {

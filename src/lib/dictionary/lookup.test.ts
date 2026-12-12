@@ -50,16 +50,20 @@ describe("lookupWithFallback chain", () => {
   it("advances past empty results and errors in order", async () => {
     routeByProvider({
       offline: [ok([])],
-      krdict: [fail("no key")],
       wiktionary: [ok([definition("school")])],
     });
-    const reply = await lookupWithFallback("학교", ["offline", "krdict", "wiktionary"]);
+    const reply = await lookupWithFallback("학교", ["offline", "wiktionary"]);
     expect(reply.data?.[0].text).toBe("school");
-    expect(invoke.mock.calls.map((call) => call[1]?.provider)).toEqual([
-      "offline",
-      "krdict",
-      "wiktionary",
-    ]);
+    expect(invoke.mock.calls.map((call) => call[1]?.provider)).toEqual(["offline", "wiktionary"]);
+
+    invoke.mockClear();
+    routeByProvider({
+      offline: [fail("pack missing")],
+      wiktionary: [ok([definition("school")])],
+    });
+    const retry = await lookupWithFallback("학교", ["offline", "wiktionary"]);
+    expect(retry.data?.[0].text).toBe("school");
+    expect(invoke.mock.calls.map((call) => call[1]?.provider)).toEqual(["offline", "wiktionary"]);
   });
 
   it("advances when POS filtering empties a result", async () => {
@@ -118,8 +122,8 @@ describe("saveDictionaryOrder", () => {
 
 describe("normalizeDictionarySettings", () => {
   it("derives order and enabled from a legacy single-provider reply", () => {
-    const settings = normalizeDictionarySettings({ provider: "wiktionary", hasKey: false });
-    expect(settings.order).toEqual(["wiktionary", "offline", "krdict"]);
+    const settings = normalizeDictionarySettings({ provider: "wiktionary" });
+    expect(settings.order).toEqual(["wiktionary", "offline"]);
     expect(settings.enabled).toEqual(["wiktionary", "offline"]);
     expect(enabledProviders(settings)).toEqual(["wiktionary", "offline"]);
     expect(settings.provider).toBe("wiktionary");
@@ -128,23 +132,21 @@ describe("normalizeDictionarySettings", () => {
   it("enabledProviders follows priority order, not enabled-list order", () => {
     const settings = normalizeDictionarySettings({
       provider: "offline",
-      order: ["offline", "wiktionary", "krdict"],
-      enabled: ["krdict", "offline"],
-      hasKey: true,
+      order: ["offline", "wiktionary"],
+      enabled: ["wiktionary", "offline"],
     });
-    expect(enabledProviders(settings)).toEqual(["offline", "krdict"]);
+    expect(enabledProviders(settings)).toEqual(["offline", "wiktionary"]);
   });
 
   it("keeps the core-provided order and enabled lists", () => {
     const settings = normalizeDictionarySettings({
       provider: "offline",
-      order: ["offline", "krdict", "wiktionary"],
-      enabled: ["offline", "krdict"],
-      hasKey: true,
+      order: ["offline", "wiktionary"],
+      enabled: ["offline"],
       builtIn: { version: "2026-11", entries: 54134 },
     });
-    expect(settings.order).toEqual(["offline", "krdict", "wiktionary"]);
-    expect(enabledProviders(settings)).toEqual(["offline", "krdict"]);
+    expect(settings.order).toEqual(["offline", "wiktionary"]);
+    expect(enabledProviders(settings)).toEqual(["offline"]);
     expect(settings.builtIn).toEqual({ version: "2026-11", entries: 54134 });
   });
 });

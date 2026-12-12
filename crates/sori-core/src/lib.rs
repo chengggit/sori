@@ -110,7 +110,6 @@ fn input(payload: &Value) -> Result<Value, String> {
 }
 
 fn dictionary_settings(
-    has_key: bool,
     order: Vec<String>,
     enabled: Vec<String>,
     built_in: Option<(String, i64)>,
@@ -124,7 +123,6 @@ fn dictionary_settings(
         "provider": provider,
         "order": order,
         "enabled": enabled,
-        "hasKey": has_key,
         "builtIn": built_in.map(|(version, entries)| json!({ "version": version, "entries": entries })),
     })
 }
@@ -342,19 +340,13 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
                         .map_err(|error| format!("Could not start dictionary lookup: {error}"))?;
                     dictionary.lookup(&term)
                 }
-                "krdict" => {
-                    let key = krdict::read_key(&library()?.connection()?)?
-                        .ok_or_else(|| "Save a KRDict API key first.".to_string())?;
-                    krdict::lookup(&term, &key)
-                }
                 "offline" => dictionary_pack::lookup(&term),
-                _ => Err("Choose Wiktionary, KRDict, or the built-in dictionary.".into()),
+                _ => Err("Choose Wiktionary or the built-in dictionary.".into()),
             }
         })()),
         "dictionary:settings" => bridge::reply((|| {
             let settings = krdict::provider_settings(&library()?.connection()?)?;
             Ok(dictionary_settings(
-                settings.key.is_some(),
                 settings.order,
                 settings.enabled,
                 dictionary_pack::manifest_info(),
@@ -365,14 +357,6 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let enabled = string_list(payload, "enabled");
             let mut connection = library()?.connection()?;
             krdict::save_provider_order(&mut connection, &order, &enabled)
-        })()),
-        "dictionary:saveKey" => bridge::reply((|| {
-            let key = text(payload, "key")?;
-            krdict::save_key(&library()?.connection()?, &key).map(|_| ())
-        })()),
-        "dictionary:removeKey" => bridge::reply((|| {
-            let mut connection = library()?.connection()?;
-            krdict::remove_key(&mut connection)
         })()),
         "youtube:metadata" => bridge::reply((|| {
             let id = text(payload, "id")?;
@@ -470,22 +454,21 @@ mod tests {
     #[test]
     fn dictionary_settings_never_return_the_key() {
         let value = dictionary_settings(
-            true,
-            vec!["krdict".into(), "offline".into()],
-            vec!["krdict".into()],
+            vec!["offline".into(), "wiktionary".into()],
+            vec!["offline".into()],
             Some(("2026-11".into(), 54_134)),
         );
         assert_eq!(
             value,
             json!({
-                "provider": "krdict",
-                "order": ["krdict", "offline"],
-                "enabled": ["krdict"],
-                "hasKey": true,
+                "provider": "offline",
+                "order": ["offline", "wiktionary"],
+                "enabled": ["offline"],
                 "builtIn": {"version": "2026-11", "entries": 54134},
             })
         );
         assert!(value.get("key").is_none());
+        assert!(value.get("hasKey").is_none());
     }
 
     #[test]

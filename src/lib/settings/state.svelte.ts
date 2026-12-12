@@ -1,23 +1,18 @@
 import {
   dictionarySettings,
-  removeDictionaryKey,
-  saveDictionaryKey,
   saveDictionaryOrder,
   type DictionaryProvider,
 } from "$lib/dictionary/lookup";
 import type { Response } from "../../envelope";
 
 export class SettingsModel {
-  order = $state<DictionaryProvider[]>(["offline", "wiktionary", "krdict"]);
+  order = $state<DictionaryProvider[]>(["offline", "wiktionary"]);
   enabled = $state<DictionaryProvider[]>(["offline"]);
   builtIn = $state<{ version: string; entries: number } | null>(null);
-  krdictKey = $state("");
-  hasKrdictKey = $state(false);
   dictionary = $state({ loading: true, busy: false, ready: false, error: "", message: "" });
   private active = true;
   dispose() {
     this.active = false;
-    this.krdictKey = "";
   }
   async loadDictionary() {
     this.dictionary.loading = true;
@@ -30,8 +25,6 @@ export class SettingsModel {
         this.order = reply.data.order;
         this.enabled = reply.data.enabled;
         this.builtIn = reply.data.builtIn ?? null;
-        this.hasKrdictKey = reply.data.hasKey;
-        this.krdictKey = "";
       }
     } catch (error) {
       if (this.active) {
@@ -67,16 +60,5 @@ export class SettingsModel {
     this.order = order;
     this.enabled = enabled;
     return this.mutate(() => saveDictionaryOrder(order, enabled), "");
-  }
-  commitKrdict() {
-    const key = this.krdictKey.trim();
-    if (!key) return Promise.resolve();
-    return this.saveKrdict(key);
-  }
-  private saveKrdict(key: string) {
-    return this.mutate(() => saveDictionaryKey(key), "KRDict API key saved.");
-  }
-  removeKrdict() {
-    return this.mutate(removeDictionaryKey, "KRDict key removed.");
   }
 }

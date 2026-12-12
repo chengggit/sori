@@ -10,21 +10,21 @@ describe("reading-session dictionary cache", () => {
     const fetch = vi.fn(
       () => new Promise<Response<DictionaryDefinition[]>>((done) => (resolve = done)),
     );
-    const first = cache.load("-면", "krdict", "EC", fetch);
-    expect(cache.load("-면", "krdict", "EC", fetch)).toBe(first);
+    const first = cache.load("-면", "offline", "EC", fetch);
+    expect(cache.load("-면", "offline", "EC", fetch)).toBe(first);
     resolve(ok);
     await first;
-    await cache.load("-면", "krdict", "EC", fetch);
+    await cache.load("-면", "offline", "EC", fetch);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
   it("keeps errors retryable and separates providers and POS", async () => {
     const cache = new DictionarySessionCache();
     const fail = vi.fn(() => Promise.resolve({ ...ok, ok: false, error: "offline" }));
-    await cache.load("말", "krdict", "NNG", fail);
-    await cache.load("말", "krdict", "NNG", fail);
+    await cache.load("말", "offline", "NNG", fail);
+    await cache.load("말", "offline", "NNG", fail);
     expect(fail).toHaveBeenCalledTimes(2);
     const fetch = vi.fn(() => Promise.resolve(ok));
-    await cache.load("말", "krdict", "NNG", fetch);
+    await cache.load("말", "offline", "NNG", fetch);
     await cache.load("말", "wiktionary", "NNG", fetch);
     await cache.load("말", "wiktionary", "VX", fetch);
     expect(fetch).toHaveBeenCalledTimes(3);

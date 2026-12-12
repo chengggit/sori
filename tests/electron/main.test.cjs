@@ -297,7 +297,7 @@ test("successful mutations notify the invoking renderer; failures do not", async
     assert.equal(sent.at(-1)[1].name, "library-changed", command);
   }
 
-  for (const command of ["dictionary:saveKey", "dictionary:removeKey", "dictionary:select"]) {
+  for (const command of ["dictionary:saveOrder"]) {
     await invoke(event, command, {});
     assert.equal(timers.length, 1);
     timers.shift()();
@@ -313,9 +313,9 @@ test("successful mutations notify the invoking renderer; failures do not", async
   assert.equal((await invoke(event, "document:add", {})).error, "Import failed");
   await invoke(event, "analyzeText", {});
   await invoke(event, "youtube:subscriptions", {});
-  await invoke(event, "dictionary:select", {});
+  await invoke(event, "dictionary:saveOrder", {});
   assert.equal(timers.length, 0);
-  assert.equal(sent.length, 10);
+  assert.equal(sent.length, 8);
 });
 
 test("YouTube embed settings detection inspects only the YouTube frame", async () => {
