@@ -82,7 +82,7 @@
   let category = $state<string>(untrack(() => initialCategory));
   const categories = [
     { id: "general", label: "General", icon: Settings },
-    { id: "dictionaries", label: "Dictionaries", icon: BookOpen },
+    { id: "dictionaries", label: "Analysis", icon: BookOpen },
   ];
   $effect(() => onBusy(model.dictionary.busy));
   onMount(() => {
@@ -109,10 +109,9 @@
   </nav>
   <div class="category" hidden={category !== "general"}><GeneralSettings /></div>
   <div class="category" hidden={category !== "dictionaries"}>
-    <section class="settings-form" data-testid="dictionary-settings" aria-label="Analysis dictionary">
-      <h2>Analysis dictionary</h2>
+    <section class="settings-form" data-testid="dictionary-settings" aria-label="Dictionary">
+      <h2>Dictionary</h2>
       <div class="field">
-        <span class="field-label">Analysis provider</span>
         <ReorderableList
           items={model.order}
           itemLabel={providerLabel}
@@ -124,9 +123,7 @@
               label={providerLabel(id)}
               showLabel={false}
               checked={model.enabled.includes(id as DictionaryProvider)}
-              disabled={model.dictionary.loading ||
-                model.dictionary.busy ||
-                !model.dictionary.ready ||
+              disabled={!model.dictionary.ready ||
                 (model.enabled.length === 1 && model.enabled.includes(id as DictionaryProvider))}
               onchange={() => toggleProvider(id)}
             />

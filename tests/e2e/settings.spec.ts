@@ -130,9 +130,9 @@ test("settings section headings sit the same distance above their controls", asy
     page.getByTestId("appearance-settings").getByText("Appearance", { exact: true }),
     page.getByRole("combobox", { name: "Appearance", exact: true }),
   );
-  await category(page, "Dictionaries").click();
+  await category(page, "Analysis").click();
   const dictionaryGap = await headingControlGap(
-    page.getByTestId("dictionary-settings").getByText("Analysis dictionary", { exact: true }),
+    page.getByTestId("dictionary-settings").getByText("Dictionary", { exact: true }),
     page.getByTestId("dictionary-settings").locator(".field").first(),
   );
   expect(dictionaryGap).toBe(14);
@@ -143,7 +143,7 @@ test("KRDict selection, validation, write-only replacement and removal show cano
   page,
 }) => {
   await seed(page);
-  await category(page, "Dictionaries").click();
+  await category(page, "Analysis").click();
   const krdict = page
     .getByTestId("dictionary-settings")
     .getByRole("checkbox", { name: "KRDict", exact: true });
@@ -200,8 +200,8 @@ test("Settings has no Connections category and keeps dictionary controls", async
   await expect(category(page, "Connections")).toHaveCount(0);
   await expect(dialog.getByLabel("YouTube API key", { exact: true })).toHaveCount(0);
   await expect(category(page, "General")).toHaveAttribute("aria-current", "true");
-  await expect(category(page, "Dictionaries")).toBeVisible();
-  await category(page, "Dictionaries").click();
+  await expect(category(page, "Analysis")).toBeVisible();
+  await category(page, "Analysis").click();
   await expect(dialog.getByTestId("dictionary-settings")).toBeVisible();
   await expect(
     dialog.getByRole("checkbox", { name: "Basic Korean Dictionary (built-in)", exact: true }),
@@ -212,7 +212,7 @@ test("Embedded dictionaries can be disabled/re-enabled, reordered and custom URL
   page,
 }) => {
   await seed(page);
-  await category(page, "Dictionaries").click();
+  await category(page, "Analysis").click();
   const stored = () =>
     page.evaluate(
       () =>
@@ -243,7 +243,7 @@ test("Embedded dictionaries can be disabled/re-enabled, reordered and custom URL
   await page.getByRole("button", { name: "Add tab", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("That dictionary is already listed.");
   await page.reload();
-  await category(page, "Dictionaries").click();
+  await category(page, "Analysis").click();
   await expect(page.getByRole("checkbox", { name: "Example", exact: true })).toBeChecked();
   await page.getByRole("button", { name: "Remove Example", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: "Example", exact: true })).toHaveCount(0);
@@ -254,7 +254,7 @@ test("Embedded dictionary fields match the settings surface in dark mode", async
   await page.addInitScript(() => localStorage.setItem("sori-appearance", "dark"));
   await seed(page, "/#/library");
   await page.getByTestId("nav-settings").click();
-  await category(page, "Dictionaries").click();
+  await category(page, "Analysis").click();
   const sheet = page.getByRole("dialog", { name: "Settings", exact: true });
   const name = page.getByLabel("Dictionary name", { exact: true });
   expect(await name.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
@@ -264,7 +264,7 @@ test("Embedded dictionary fields match the settings surface in dark mode", async
 
 test("Embedded tabs show a raised drag preview and slide only the replaced row", async ({ page }) => {
   await seed(page);
-  await category(page, "Dictionaries").click();
+  await category(page, "Analysis").click();
   const handle = page.getByRole("button", { name: "Reorder Naver", exact: true });
   const box = (await handle.boundingBox())!;
   const rows = page.locator(
@@ -303,7 +303,7 @@ test("Settings load failures stay separate from offline preferences and recover 
   await seed(page, "/#/settings", true);
   await chooseAppearance(page, "Light");
   await expect(page.locator("html")).not.toHaveClass(/dark/);
-  await category(page, "Dictionaries").click();
+  await category(page, "Analysis").click();
   await expect(page.getByRole("alert")).toHaveText("Could not read connection settings.");
   const krdict = page
     .getByTestId("dictionary-settings")
@@ -339,7 +339,7 @@ test("Settings captures General, Dictionaries, dark, narrow and zoomed layouts",
   await seed(page, "/#/library");
   await page.getByTestId("nav-settings").click();
   await page.screenshot({ path: "test-results/settings-baseline/general.png", animations: "disabled" });
-  await category(page, "Dictionaries").click();
+  await category(page, "Analysis").click();
   await page.screenshot({
     path: "test-results/settings-baseline/dictionaries.png",
     animations: "disabled",
@@ -365,7 +365,7 @@ test("dictionary rows drag from text or whitespace while only checkbox clicks to
   page,
 }) => {
   await seed(page);
-  await category(page, "Dictionaries").click();
+  await category(page, "Analysis").click();
   const rows = page.locator(
     '[data-testid="embed-settings"] .reorderable-list li:not(.drag-placeholder)',
   );
