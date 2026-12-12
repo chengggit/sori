@@ -4,7 +4,7 @@ async function seed(page: Page, route = "/#/settings", failing = false) {
   await page.addInitScript(
     ({ failing }) => {
       const host = window as any;
-      host.settingsCore = { provider: "wiktionary", krdict: "" };
+      host.settingsCore = { provider: "wiktionary", krdict: "", installedPacks: [] as any[] };
       host.settingsFail = failing;
       host.settingsMutationFail = false;
       host.settingsSlow = false;
@@ -64,6 +64,34 @@ async function seed(page: Page, route = "/#/settings", failing = false) {
             setTimeout(() => listeners.forEach((fn) => fn({ name: "settings-changed" })), 20);
             return ok();
           }
+          if (name === "dictionary:packs") return ok(state.installedPacks ?? []);
+          if (name === "dictionaries:download") {
+            const packId = input.packId;
+            listeners.forEach((fn) =>
+              fn({
+                name: "dictionary-download",
+                payload: { packId, received: 3600000, total: 7217152 },
+              }),
+            );
+            state.installedPacks = [
+              {
+                id: packId,
+                version: "2026-10",
+                entries: 53216,
+                source: "English Wiktionary via kaikki.org",
+                license: "CC BY-SA 4.0",
+                bundled: false,
+              },
+            ];
+            return { packId, bytes: 7217152 };
+          }
+          if (name === "dictionaries:remove") {
+            state.installedPacks = (state.installedPacks ?? []).filter(
+              (pack: any) => pack.id !== input.packId,
+            );
+            return null;
+          }
+          if (name === "dictionaries:cancelDownload") return null;
           if (name === "library:state")
             return ok({ documents: [], videos: [], vocabulary: [], youtubeHistory: [], error: "" });
           if (name === "youtube:feed") return ok({ videos: [] });
@@ -173,6 +201,46 @@ test("dictionary priority can be reordered repeatedly and persists", async ({ pa
 
   // Both reorders persisted through saveOrder (the mock seed's in-page
   // state resets on reload, so assert against the stored core state).
+  await expect
+    .poll(() => page.evaluate(() => (window as any).settingsCore.order))
+    .toEqual(["wiktionary", "offline"]);
+});
+
+test("downloadable dictionary installs, joins the priority list, and can be removed", async ({
+  page,
+}) => {
+  await seed(page);
+  await category(page, "Analysis").click();
+  const section = page.getByTestId("dictionary-settings");
+  await expect(section.getByText("English Wiktionary", { exact: true })).toBeVisible();
+  await section.getByRole("button", { name: "Download", exact: true }).click();
+
+  await expect(section.getByRole("button", { name: "Add to list", exact: true })).toBeVisible();
+  await section
+    .getByRole("button", { name: "Add to list", exact: true })
+    .evaluate((el) => (el as HTMLElement).click());
+
+  const english = section.getByRole("checkbox", { name: "English Wiktionary", exact: true });
+  await expect(english).toBeVisible();
+  await expect(english).not.toBeChecked();
+  await english.check();
+  await expect(english).toBeChecked();
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        order: (window as any).settingsCore.order,
+        enabled: (window as any).settingsCore.enabled,
+      })),
+    )
+    .toEqual({
+      order: ["wiktionary", "offline", "offline:en-wiktionary"],
+      enabled: ["wiktionary", "offline", "offline:en-wiktionary"],
+    });
+
+  await section
+    .getByRole("button", { name: "Remove download", exact: true })
+    .evaluate((el) => (el as HTMLElement).click());
+  await expect(section.getByRole("button", { name: "Download", exact: true })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => (window as any).settingsCore.order))
     .toEqual(["wiktionary", "offline"]);

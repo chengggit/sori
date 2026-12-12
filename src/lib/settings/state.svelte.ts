@@ -11,16 +11,18 @@ export class SettingsModel {
   builtIn = $state<{ version: string; entries: number } | null>(null);
   dictionary = $state({ loading: true, busy: false, ready: false, error: "", message: "" });
   private active = true;
+  private revision = 0;
   dispose() {
     this.active = false;
   }
   async loadDictionary() {
     this.dictionary.loading = true;
+    const revision = this.revision;
     try {
       const reply = await dictionarySettings();
       if (!this.active) return;
       this.dictionary.error = reply.ok ? "" : reply.error;
-      if (reply.ok && reply.data) {
+      if (reply.ok && reply.data && revision === this.revision) {
         this.dictionary.ready = true;
         this.order = reply.data.order;
         this.enabled = reply.data.enabled;
@@ -57,6 +59,7 @@ export class SettingsModel {
     }
   }
   saveOrder(order: DictionaryProvider[], enabled: DictionaryProvider[]) {
+    this.revision++;
     this.order = order;
     this.enabled = enabled;
     return this.mutate(() => saveDictionaryOrder(order, enabled), "");

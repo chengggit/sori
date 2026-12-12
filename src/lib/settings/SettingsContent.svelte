@@ -4,7 +4,16 @@
   import { Button } from "$lib/components/ui/button";
   import { Checkbox } from "$lib/components/ui/checkbox";
   import { loadEmbedSettings } from "$lib/dictionary/embed-settings";
-  import type { DictionaryProvider } from "$lib/dictionary/lookup";
+  import {
+    cancelDictionaryDownload,
+    dictionaryPacks,
+    downloadDictionaryPack,
+    removeDictionaryPack,
+    type DictionaryProvider,
+    type InstalledPack,
+  } from "$lib/dictionary/lookup";
+  import { DICTIONARY_PACK_CATALOG } from "$lib/dictionary/pack-catalog";
+  import { platform } from "../../platform";
   import GeneralSettings from "./GeneralSettings.svelte";
   import EmbeddedSettings from "./EmbeddedSettings.svelte";
   import ReorderableList from "./ReorderableList.svelte";
@@ -18,11 +27,27 @@
     initialCategory?: SettingsCategory;
   } = $props();
   const model = new SettingsModel();
+  let installedPacks = $state<InstalledPack[]>([]);
+  let downloads = $state<Record<string, { received: number; total: number | null }>>({});
+  function formatMb(bytes: number) {
+    return `${(bytes / 1_000_000).toFixed(1)} MB`;
+  }
+  async function loadInstalledPacks() {
+    try {
+      const reply = await dictionaryPacks();
+      if (reply.ok && reply.data) installedPacks = reply.data;
+    } catch {
+      // Ignore failures silently: the list just stays as-is (empty on first load).
+    }
+  }
   function providerLabel(id: string) {
     if (id === "offline") return "KRDict (한국어기초사전)";
     if (id === "wiktionary") return "Wiktionary";
     if (id.startsWith("offline:")) {
-      const suffix = id.slice("offline:".length).replace(/-/g, " ");
+      const packId = id.slice("offline:".length);
+      const catalogEntry = DICTIONARY_PACK_CATALOG.find((entry) => entry.id === packId);
+      if (catalogEntry) return catalogEntry.name;
+      const suffix = packId.replace(/-/g, " ");
       return suffix.charAt(0).toUpperCase() + suffix.slice(1);
     }
     return id;
@@ -33,8 +58,46 @@
         ? `Built-in · Offline · ${model.builtIn.version} snapshot`
         : "Built-in · Offline";
     if (id === "wiktionary") return "Online";
-    if (id.startsWith("offline:")) return "Offline download";
+    if (id.startsWith("offline:")) {
+      const packId = id.slice("offline:".length);
+      const installed = installedPacks.find((pack) => pack.id === packId);
+      if (installed?.version) return `Offline · ${installed.version} snapshot`;
+      return "Offline download";
+    }
     return "";
+  }
+  async function downloadPack(entry: (typeof DICTIONARY_PACK_CATALOG)[number]) {
+    downloads[entry.id] = { received: 0, total: entry.sizeBytes };
+    try {
+      const reply = await downloadDictionaryPack(entry);
+      delete downloads[entry.id];
+      if (reply.ok) {
+        await loadInstalledPacks();
+        await model.loadDictionary();
+      } else {
+        model.dictionary.error = reply.error;
+      }
+    } catch (error) {
+      delete downloads[entry.id];
+      model.dictionary.error = error instanceof Error ? error.message : String(error);
+    }
+  }
+  async function addPackToList(packId: string) {
+    const providerId = `offline:${packId}` as DictionaryProvider;
+    await model.saveOrder([...model.order, providerId], model.enabled);
+    await loadInstalledPacks();
+  }
+  async function removePack(packId: string) {
+    const providerId = `offline:${packId}` as DictionaryProvider;
+    await removeDictionaryPack(packId);
+    if (model.order.includes(providerId)) {
+      await model.saveOrder(
+        model.order.filter((entry) => entry !== providerId),
+        model.enabled.filter((entry) => entry !== providerId),
+      );
+    }
+    await loadInstalledPacks();
+    await model.loadDictionary();
   }
   function toggleProvider(id: string) {
     const provider = id as DictionaryProvider;
@@ -52,10 +115,25 @@
   $effect(() => onBusy(model.dictionary.busy));
   onMount(() => {
     const unsubscribe = loadEmbedSettings();
+    void loadInstalledPacks();
     void model.loadDictionary();
+    const unsubscribeDownloads = platform.onEvent("dictionary-download", (payload) => {
+      const data = (
+        payload as {
+          name?: string;
+          payload?: { packId?: unknown; received?: unknown; total?: unknown };
+        }
+      )?.payload;
+      if (!data || typeof data.packId !== "string" || typeof data.received !== "number") return;
+      downloads[data.packId] = {
+        received: data.received,
+        total: typeof data.total === "number" ? data.total : null,
+      };
+    });
     return () => {
       model.dispose();
       unsubscribe();
+      unsubscribeDownloads();
     };
   });
 </script>
@@ -103,6 +181,67 @@
           works offline.
         </p>
       </div>
+      {#if DICTIONARY_PACK_CATALOG.length}
+        <h3>More dictionaries</h3>
+        {#each DICTIONARY_PACK_CATALOG as entry (entry.id)}
+          {@const installed = installedPacks.find((pack) => pack.id === entry.id)}
+          {@const downloading = downloads[entry.id]}
+          {@const providerId = `offline:${entry.id}` as DictionaryProvider}
+          <div class="flex items-center gap-3">
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm">{entry.name}</span>
+              <span class="block text-xs text-muted-foreground">
+                {entry.description} · {formatMb(entry.sizeBytes)}
+              </span>
+            </span>
+            {#if downloading}
+              <span class="text-xs text-muted-foreground">
+                Downloading… {downloading.total
+                  ? `${Math.round((downloading.received / downloading.total) * 100)}%`
+                  : formatMb(downloading.received)}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={model.dictionary.busy}
+                onclick={() => void cancelDictionaryDownload(entry.id)}
+              >
+                Cancel
+              </Button>
+            {:else if installed}
+              {#if model.order.includes(providerId)}
+                <span class="text-xs text-muted-foreground">In your list</span>
+              {:else}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={model.dictionary.busy}
+                  onclick={() => void addPackToList(entry.id)}
+                >
+                  Add to list
+                </Button>
+              {/if}
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={model.dictionary.busy}
+                onclick={() => void removePack(entry.id)}
+              >
+                Remove download
+              </Button>
+            {:else}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={model.dictionary.busy || downloading !== undefined}
+                onclick={() => void downloadPack(entry)}
+              >
+                Download
+              </Button>
+            {/if}
+          </div>
+        {/each}
+      {/if}
       {#if model.dictionary.loading}<p role="status" class="hint">
           Loading dictionary settings…
         </p>{:else if !model.dictionary.ready}<Button

@@ -135,7 +135,7 @@ export async function dictionarySettings(): Promise<Response<DictionarySettings>
   return { ...reply, data: normalizeDictionarySettings(reply.data) };
 }
 
-type InstalledPack = {
+export type InstalledPack = {
   id: string;
   version: string | null;
   entries: number | null;
@@ -144,7 +144,7 @@ type InstalledPack = {
   bundled: boolean;
 };
 
-type DictionaryDownload = { packId: string; bytes: number };
+export type DictionaryDownload = { packId: string; bytes: number };
 
 export function dictionaryPacks() {
   return platform.invoke<InstalledPack[]>("dictionary:packs");
