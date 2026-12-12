@@ -5,6 +5,7 @@
 mod bridge;
 mod db;
 mod dictionary;
+mod dictionary_pack;
 mod document_import;
 mod documents;
 mod krdict;
@@ -43,6 +44,12 @@ pub fn init(resources: PathBuf) -> Result<(), String> {
     ANALYZER
         .set(Mutex::new(analyzer))
         .map_err(|_| "Korean analyzer was already initialized.".to_string())
+}
+
+/// Point the offline dictionary lookup at a directory of dictionary packs
+/// (see `scripts/build-dictionary-pack.mjs`). Safe to call again after success.
+pub fn init_dictionaries(directory: PathBuf) -> Result<(), String> {
+    dictionary_pack::init(directory)
 }
 
 /// Open (and migrate) the library database in `directory`. Safe to call again.
@@ -102,8 +109,36 @@ fn input(payload: &Value) -> Result<Value, String> {
         .ok_or_else(|| "Provide input.".to_string())
 }
 
-fn dictionary_settings(has_key: bool, provider: String) -> Value {
-    json!({ "provider": provider, "hasKey": has_key })
+fn dictionary_settings(
+    order: Vec<String>,
+    enabled: Vec<String>,
+    built_in: Option<(String, i64)>,
+) -> Value {
+    let provider = enabled
+        .first()
+        .or_else(|| order.first())
+        .cloned()
+        .unwrap_or_else(|| "offline".to_string());
+    json!({
+        "provider": provider,
+        "order": order,
+        "enabled": enabled,
+        "builtIn": built_in.map(|(version, entries)| json!({ "version": version, "entries": entries })),
+    })
+}
+
+fn string_list(payload: &Value, key: &str) -> Vec<String> {
+    payload
+        .get(key)
+        .and_then(Value::as_array)
+        .map(|values| {
+            values
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Single entry point for the Node addon. Uses the shared `{ok, data, error}`
@@ -305,29 +340,23 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
                         .map_err(|error| format!("Could not start dictionary lookup: {error}"))?;
                     dictionary.lookup(&term)
                 }
-                "krdict" => {
-                    let (key, _) = krdict::read_settings(&library()?.connection()?)?;
-                    let key = key.ok_or_else(|| "Save a KRDict API key first.".to_string())?;
-                    krdict::lookup(&term, &key)
-                }
-                _ => Err("Choose Wiktionary or KRDict.".into()),
+                "offline" => dictionary_pack::lookup(&term),
+                _ => Err("Choose Wiktionary or the built-in dictionary.".into()),
             }
         })()),
         "dictionary:settings" => bridge::reply((|| {
-            let (key, provider) = krdict::read_settings(&library()?.connection()?)?;
-            Ok(dictionary_settings(key.is_some(), provider))
+            let settings = krdict::provider_settings(&library()?.connection()?)?;
+            Ok(dictionary_settings(
+                settings.order,
+                settings.enabled,
+                dictionary_pack::manifest_info(),
+            ))
         })()),
-        "dictionary:saveKey" => bridge::reply((|| {
-            let key = text(payload, "key")?;
-            krdict::save_key(&library()?.connection()?, &key).map(|_| ())
-        })()),
-        "dictionary:select" => bridge::reply((|| {
-            let provider = text(payload, "provider")?;
-            krdict::select(&library()?.connection()?, &provider)
-        })()),
-        "dictionary:removeKey" => bridge::reply((|| {
+        "dictionary:saveOrder" => bridge::reply((|| {
+            let order = string_list(payload, "order");
+            let enabled = string_list(payload, "enabled");
             let mut connection = library()?.connection()?;
-            krdict::remove_key(&mut connection)
+            krdict::save_provider_order(&mut connection, &order, &enabled)
         })()),
         "youtube:metadata" => bridge::reply((|| {
             let id = text(payload, "id")?;
@@ -424,9 +453,22 @@ mod tests {
 
     #[test]
     fn dictionary_settings_never_return_the_key() {
-        let value = dictionary_settings(true, "krdict".into());
-        assert_eq!(value, json!({"provider": "krdict", "hasKey": true}));
+        let value = dictionary_settings(
+            vec!["offline".into(), "wiktionary".into()],
+            vec!["offline".into()],
+            Some(("2026-11".into(), 54_134)),
+        );
+        assert_eq!(
+            value,
+            json!({
+                "provider": "offline",
+                "order": ["offline", "wiktionary"],
+                "enabled": ["offline"],
+                "builtIn": {"version": "2026-11", "entries": 54134},
+            })
+        );
         assert!(value.get("key").is_none());
+        assert!(value.get("hasKey").is_none());
     }
 
     #[test]

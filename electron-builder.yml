@@ -22,6 +22,11 @@ artifactName: Sori-${version}-${arch}.${ext}
 extraResources:
   - from: resources/kiwi
     to: kiwi
+  # Bundled offline dictionary pack (scripts/setup-dictionary.mjs).
+  - from: resources/dictionaries
+    to: dictionaries
+  - from: assets/KRDict-ATTRIBUTION.txt
+    to: licenses/KRDict-ATTRIBUTION.txt
   # License texts for bundled fonts, icons and runtime components.
   - from: assets/OFL-Inter.txt
     to: licenses/OFL-Inter.txt

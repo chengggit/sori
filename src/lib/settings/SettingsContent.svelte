@@ -2,12 +2,12 @@
   import { onMount, untrack } from "svelte";
   import { Settings, BookOpen } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
-  import { Input } from "$lib/components/ui/input";
-  import { Select } from "$lib/components/ui/select";
+  import { Checkbox } from "$lib/components/ui/checkbox";
   import { loadEmbedSettings } from "$lib/dictionary/embed-settings";
   import type { DictionaryProvider } from "$lib/dictionary/lookup";
   import GeneralSettings from "./GeneralSettings.svelte";
   import EmbeddedSettings from "./EmbeddedSettings.svelte";
+  import ReorderableList from "./ReorderableList.svelte";
   import { SettingsModel } from "./state.svelte";
   import type { SettingsCategory } from "./dialog-context";
   let {
@@ -18,59 +18,36 @@
     initialCategory?: SettingsCategory;
   } = $props();
   const model = new SettingsModel();
-  // Optimistic local choice while an async provider change settles; a pure
-  // derived value cannot be written before the model confirms the choice.
-  // eslint-disable-next-line svelte/prefer-writable-derived
-  let providerChoice = $state(model.provider);
-  const showKrdictFields = $derived(providerChoice === "krdict");
-  $effect(() => {
-    providerChoice = model.provider;
-  });
-  function chooseProvider(value: DictionaryProvider) {
-    providerChoice = value;
-    if (value === "krdict" && !model.hasKrdictKey) {
-      model.dictionary.error = "";
-      model.dictionary.message = "";
-      return;
+  function providerLabel(id: string) {
+    if (id === "offline") return "KRDict (한국어기초사전)";
+    if (id === "wiktionary") return "Wiktionary";
+    if (id.startsWith("offline:")) {
+      const suffix = id.slice("offline:".length).replace(/-/g, " ");
+      return suffix.charAt(0).toUpperCase() + suffix.slice(1);
     }
-    void model.chooseProvider(value).then(() => {
-      providerChoice = model.provider;
-    });
+    return id;
   }
-  // The saved key never reaches the renderer, so the field shows a fixed
-  // sentinel. Editing it swaps in the draft; clearing it and pressing Enter
-  // removes the saved key.
-  const keyMask = "•".repeat(32);
-  let keyDirty = $state(false);
-  const keyValue = $derived(keyDirty ? model.krdictKey : model.hasKrdictKey ? keyMask : "");
-  const keyCleared = $derived(keyDirty && !model.krdictKey.trim() && model.hasKrdictKey);
-  function editKrdictKey(event: Event) {
-    keyDirty = true;
-    model.krdictKey = (event.currentTarget as HTMLInputElement).value;
+  function providerDetail(id: string) {
+    if (id === "offline")
+      return model.builtIn
+        ? `Built-in · Offline · ${model.builtIn.version} snapshot`
+        : "Built-in · Offline";
+    if (id === "wiktionary") return "Online";
+    if (id.startsWith("offline:")) return "Offline download";
+    return "";
   }
-  function focusKrdictKey(event: FocusEvent) {
-    if (!keyDirty) (event.currentTarget as HTMLInputElement).select();
-  }
-  async function commitKrdictKey() {
-    if (model.dictionary.busy || !model.dictionary.ready || !keyDirty) return;
-    const key = model.krdictKey.trim();
-    if (key) await model.commitKrdict(providerChoice === "krdict");
-    else if (model.hasKrdictKey) await model.removeKrdict();
-    if (!model.dictionary.error) keyDirty = false;
-  }
-  function blurKrdictKey() {
-    // Leaving an emptied field restores the sentinel; Enter removes the key.
-    if (keyDirty && !model.krdictKey.trim()) {
-      keyDirty = false;
-      model.krdictKey = "";
-      return;
-    }
-    void commitKrdictKey();
+  function toggleProvider(id: string) {
+    const provider = id as DictionaryProvider;
+    const nextEnabled = model.enabled.includes(provider)
+      ? model.enabled.filter((entry) => entry !== provider)
+      : model.order.filter((entry) => entry === provider || model.enabled.includes(entry));
+    if (!nextEnabled.length) return;
+    void model.saveOrder(model.order, nextEnabled);
   }
   let category = $state<string>(untrack(() => initialCategory));
   const categories = [
     { id: "general", label: "General", icon: Settings },
-    { id: "dictionaries", label: "Dictionaries", icon: BookOpen },
+    { id: "dictionaries", label: "Analysis", icon: BookOpen },
   ];
   $effect(() => onBusy(model.dictionary.busy));
   onMount(() => {
@@ -97,21 +74,33 @@
   </nav>
   <div class="category" hidden={category !== "general"}><GeneralSettings /></div>
   <div class="category" hidden={category !== "dictionaries"}>
-    <section class="settings-form" data-testid="dictionary-settings" aria-label="Analysis dictionary">
-      <h2>Analysis dictionary</h2>
+    <section class="settings-form" data-testid="dictionary-settings" aria-label="Dictionaries">
+      <h2>Dictionaries</h2>
       <div class="field">
-        <Select
-          label="Analysis provider"
-          value={providerChoice}
-          options={[
-            { value: "wiktionary", label: "Wiktionary" },
-            { value: "krdict", label: "KRDict" },
-          ]}
+        <ReorderableList
+          items={model.order}
+          itemLabel={providerLabel}
           disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
-          onValueChange={(value) => chooseProvider(value as DictionaryProvider)}
-        />
+          onReorder={(order) => void model.saveOrder(order as DictionaryProvider[], model.enabled)}
+        >
+          {#snippet children({ id }: { id: string; index: number; dragging: boolean })}
+            <Checkbox
+              label={providerLabel(id)}
+              showLabel={false}
+              checked={model.enabled.includes(id as DictionaryProvider)}
+              disabled={!model.dictionary.ready ||
+                (model.enabled.length === 1 && model.enabled.includes(id as DictionaryProvider))}
+              onchange={() => toggleProvider(id)}
+            />
+            <span class="min-w-0 flex-1">
+              <span class="block text-xs">{providerLabel(id)}</span>
+              <span class="block text-[10px] text-muted-foreground">{providerDetail(id)}</span>
+            </span>
+          {/snippet}
+        </ReorderableList>
         <p class="hint">
-          Analysis and quick lookups. Falls back to Wiktionary if KRDict has no definitions.
+          Sori tries dictionaries in this order until one has a definition. The built-in dictionary
+          works offline.
         </p>
       </div>
       {#if model.dictionary.loading}<p role="status" class="hint">
@@ -123,40 +112,6 @@
         >
           Retry dictionary settings
         </Button>{/if}
-      {#if showKrdictFields}
-        <div class="field">
-          <span class="field-label">KRDict API key</span>
-          <Input
-            type="password"
-            aria-label="KRDict API key"
-            autocomplete="off"
-            spellcheck={false}
-            placeholder={model.hasKrdictKey
-              ? "Enter a new 32-character key to replace it"
-              : "Paste your 32-character KRDict key"}
-            value={keyValue}
-            oninput={editKrdictKey}
-            onfocus={focusKrdictKey}
-            disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
-            onkeydown={(event: KeyboardEvent) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                void commitKrdictKey();
-              }
-            }}
-            onblur={blurKrdictKey}
-          />
-          {#if model.hasKrdictKey}
-            <p class="hint" data-testid="krdict-key-saved">
-              {#if keyCleared}
-                Press Enter to remove the saved key.
-              {:else}
-                A key is saved. Type a new key to replace it, or clear the field to remove it.
-              {/if}
-            </p>
-          {/if}
-        </div>
-      {/if}
       {#if model.dictionary.error}<p role="alert" class="settings-error">
           {model.dictionary.error}
         </p>{/if}
@@ -210,10 +165,6 @@
   .field {
     display: grid;
     gap: 8px;
-  }
-  .field-label {
-    font-size: 14px;
-    font-weight: 600;
   }
   :global(.settings-form) {
     display: grid;

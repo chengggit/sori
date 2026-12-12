@@ -1,7 +1,8 @@
 import type { DictionarySessionCache } from "./session-cache";
+import type { Response } from "../../envelope";
 import { platform } from "../../platform";
 
-export type DictionaryProvider = "wiktionary" | "krdict";
+export type DictionaryProvider = "wiktionary" | "offline" | `offline:${string}`;
 
 export type DictionaryDefinition = {
   term: string;
@@ -15,8 +16,63 @@ export type DictionaryDefinition = {
 
 export type DictionarySettings = {
   provider: DictionaryProvider;
-  hasKey: boolean;
+  order: DictionaryProvider[];
+  enabled: DictionaryProvider[];
+  builtIn?: { version: string; entries: number } | null;
 };
+
+type RawDictionarySettings = {
+  provider?: string;
+  order?: string[];
+  enabled?: string[];
+  builtIn?: { version: string; entries: number } | null;
+};
+
+const KNOWN_PROVIDERS: DictionaryProvider[] = ["offline", "wiktionary"];
+
+function isValidProvider(id: unknown): id is DictionaryProvider {
+  return (
+    typeof id === "string" &&
+    (KNOWN_PROVIDERS.includes(id as DictionaryProvider) || /^offline:[a-z0-9-]+$/.test(id))
+  );
+}
+
+function dedupedProviders(ids: unknown[]): DictionaryProvider[] {
+  return [...new Set(ids.filter(isValidProvider))];
+}
+
+/** Accept replies from older cores/mocks that only carry the single provider. */
+export function normalizeDictionarySettings(data: RawDictionarySettings): DictionarySettings {
+  let order = dedupedProviders(data.order ?? []);
+  if (!order.length) {
+    order = dedupedProviders([data.provider, ...KNOWN_PROVIDERS]);
+  } else {
+    for (const known of KNOWN_PROVIDERS) {
+      if (!order.includes(known)) order.push(known);
+    }
+  }
+  const storedEnabled = dedupedProviders(data.enabled ?? []).filter((id) => order.includes(id));
+  // No stored enablement (older cores/mocks): an explicit legacy choice
+  // stays enabled alongside the built-in; otherwise built-in only.
+  const enabled = storedEnabled.length
+    ? storedEnabled
+    : dedupedProviders([...(isValidProvider(data.provider) ? [data.provider] : []), "offline"]).filter(
+        (id) => order.includes(id),
+      );
+  return {
+    provider: enabled[0] ?? order[0] ?? "offline",
+    order,
+    enabled,
+    builtIn: data.builtIn ?? null,
+  };
+}
+
+/** Enabled providers in priority order, for the lookup chain. */
+export function enabledProviders(settings: DictionarySettings): DictionaryProvider[] {
+  const enabled = new Set(settings.enabled ?? []);
+  const ordered = (settings.order ?? []).filter((id) => enabled.has(id));
+  return dedupedProviders(ordered.length ? ordered : (settings.enabled ?? []));
+}
 
 function lookupWord(term: string, provider: DictionaryProvider) {
   return platform.invoke<DictionaryDefinition[]>("dictionary:lookup", { term, provider });
@@ -34,48 +90,58 @@ export function matchesPartOfSpeech(definition: DictionaryDefinition, tag?: stri
   return true;
 }
 
-export function lookupWithFallback(
+/**
+ * Try each provider in order until one returns definitions that survive
+ * POS filtering. The total budget bounds how long a chain of slow online
+ * providers can stall a lookup.
+ */
+export async function lookupWithFallback(
   term: string,
-  provider: DictionaryProvider,
+  providers: readonly DictionaryProvider[],
   tag?: string,
   cache?: DictionarySessionCache,
-) {
-  return cache
-    ? cache.load(term, provider, tag, () => fetchWithFallback(term, provider, tag))
-    : fetchWithFallback(term, provider, tag);
+  budgetMs = 10_000,
+): Promise<Response<DictionaryDefinition[]>> {
+  const deadline = Date.now() + budgetMs;
+  let last: Response<DictionaryDefinition[]> | undefined;
+  for (const provider of providers) {
+    if (last && Date.now() >= deadline) break;
+    const reply = cache
+      ? await cache.load(term, provider, tag, () => fetchFromProvider(term, provider, tag))
+      : await fetchFromProvider(term, provider, tag);
+    last = reply;
+    if (reply.ok && reply.data?.length) return reply;
+  }
+  return last ?? { ok: true, data: [], error: "" };
 }
-async function fetchWithFallback(term: string, provider: DictionaryProvider, tag?: string) {
+
+async function fetchFromProvider(term: string, provider: DictionaryProvider, tag?: string) {
   // Prefinal endings can be indexed with both boundary hyphens, e.g. -겠-.
   const terms = tag?.split("-")[0] === "EP" && !term.endsWith("-") ? [term, `${term}-`] : [term];
-  async function from(source: DictionaryProvider) {
-    let reply = await lookupWord(terms[0], source);
-    for (let index = 0; ; index++) {
-      const filtered = {
-        ...reply,
-        data: reply.data?.filter((definition) => matchesPartOfSpeech(definition, tag)) ?? null,
-      };
-      if (!filtered.ok || filtered.data?.length || index + 1 >= terms.length) return filtered;
-      reply = await lookupWord(terms[index + 1], source);
-    }
+  let reply = await lookupWord(terms[0], provider);
+  for (let index = 0; ; index++) {
+    const filtered = {
+      ...reply,
+      data: reply.data?.filter((definition) => matchesPartOfSpeech(definition, tag)) ?? null,
+    };
+    if (!filtered.ok || filtered.data?.length || index + 1 >= terms.length) return filtered;
+    reply = await lookupWord(terms[index + 1], provider);
   }
-  const reply = await from(provider);
-  return provider === "krdict" && (!reply.ok || !reply.data?.length) ? from("wiktionary") : reply;
 }
 
-export function dictionarySettings() {
-  return platform.invoke<DictionarySettings>("dictionary:settings");
+export async function dictionarySettings(): Promise<Response<DictionarySettings>> {
+  const reply = await platform.invoke<RawDictionarySettings>("dictionary:settings");
+  if (!reply.ok || !reply.data) return reply as Response<DictionarySettings>;
+  return { ...reply, data: normalizeDictionarySettings(reply.data) };
 }
 
-export function saveDictionaryKey(key: string) {
-  return platform.invoke<null>("dictionary:saveKey", { key });
-}
-
-export function selectDictionary(provider: DictionaryProvider) {
-  return platform.invoke<null>("dictionary:select", { provider });
-}
-
-export function removeDictionaryKey() {
-  return platform.invoke<null>("dictionary:removeKey");
+export function saveDictionaryOrder(order: DictionaryProvider[], enabled: DictionaryProvider[]) {
+  // Copy explicitly: callers pass reactive state proxies, which Electron's
+  // IPC structured clone rejects ("An object could not be cloned").
+  return platform.invoke<null>("dictionary:saveOrder", {
+    order: [...order],
+    enabled: [...enabled],
+  });
 }
 
 export function openExternal(url: string) {

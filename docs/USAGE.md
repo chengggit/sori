@@ -66,22 +66,14 @@ Your saved words, with search, filters, and sorting. Click a word to see its
 details, and use the three-dot menu to edit or remove it. Saved words keep their
 context even if you delete the original document or video.
 
-## Dictionaries and API keys
+## Dictionaries
 
-Only the optional KRDict analysis dictionary requires a key.
-
-| Setting             | What it does                                                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Analysis dictionary | **Wiktionary** is the default. Add a **KRDict** key to use it instead, with Wiktionary as the fallback.                      |
-| Embedded tabs       | Naver, KRDict, Papago, and custom dictionaries show up beside Analysis. Turn them on or off and drag to reorder in settings. |
+| Setting       | What it does                                                                                                                                                                                                                 |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dictionaries  | The built-in Basic Korean Dictionary is the default and works offline. Drag to reorder the priority list — Sori tries dictionaries in order until one has a definition. **Wiktionary** (online) can be enabled alongside it. |
+| Embedded tabs | Naver, KRDict, Papago, and custom dictionaries show up beside Analysis. Turn them on or off and drag to reorder in settings.                                                                                                 |
 
 Custom dictionaries need a name and an HTTPS link, with `{word}` where the word goes.
-
-We recommend KRDict as your main dictionary.
-Request a key through the
-[KRDict API application page](https://krdict.korean.go.kr/eng/openApi/openApiRegister),
-then add it in Settings. A saved key is never shown again: type a new key to
-replace it, or clear the field and press Enter to remove it.
 
 ## Shortcuts
 
@@ -97,6 +89,7 @@ replace it, or clear the field and press Enter to remove it.
 
 | Works offline                 | Needs internet          |
 | ----------------------------- | ----------------------- |
-| Reading and Korean analysis   | Dictionary lookups      |
-| Local video playback          | YouTube search and feed |
-| Vocabulary and saved meanings | YouTube captions        |
+| Reading and Korean analysis   | Online dictionaries     |
+| Built-in dictionary lookups   | YouTube search and feed |
+| Local video playback          | YouTube captions        |
+| Vocabulary and saved meanings |                         |

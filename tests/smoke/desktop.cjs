@@ -122,7 +122,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         await waitFor(`Boolean(document.querySelector('[role=option]'))`);
         await choose("Dark");
         await waitFor(`document.documentElement.classList.contains('dark')`);
-        await click("Dictionaries");
+        await click("Analysis");
         await js(`document.querySelector('[data-testid=dictionary-settings] [role=combobox]').click()`);
         await waitFor(`Boolean(document.querySelector('[role=option]'))`);
         await choose("KRDict");
