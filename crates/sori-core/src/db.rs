@@ -17,7 +17,15 @@ impl Database {
         let database = Self {
             path: directory.join("library.sqlite3"),
         };
-        initialize_schema(&mut database.connect()?)?;
+        let mut connection = database.connect()?;
+        let version = schema_version(&connection)?;
+        if version > SCHEMA_VERSION {
+            return Err(newer_schema_error(version));
+        }
+        if version < SCHEMA_VERSION {
+            backup_pre_migration(&database.path, version)?;
+        }
+        initialize_schema(&mut connection)?;
         Ok(database)
     }
 
@@ -47,20 +55,81 @@ impl Database {
     }
 }
 
+/// Current library schema version. Bump only together with a migration step
+/// below that upgrades the previous version to the new shape.
+const SCHEMA_VERSION: i64 = 2;
+
+fn schema_version(connection: &Connection) -> Result<i64, String> {
+    connection
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .map_err(|error| error.to_string())
+}
+
+fn newer_schema_error(version: i64) -> String {
+    format!(
+        "This library uses database version {version}, but this version of \
+         Sori supports up to {SCHEMA_VERSION}. Update Sori to open it."
+    )
+}
+
+/// Copy the database aside before a migration runs. The copy is a manual
+/// recovery aid only; failed migrations roll back on their own.
+fn backup_pre_migration(path: &Path, version: i64) -> Result<(), String> {
+    // A fresh database is a zero-byte placeholder created by opening the
+    // connection; there is nothing to preserve yet.
+    match std::fs::metadata(path) {
+        Ok(metadata) if metadata.len() > 0 => {}
+        _ => return Ok(()),
+    }
+    let mut backup = path.as_os_str().to_owned();
+    backup.push(format!(".pre-v{version}.bak"));
+    std::fs::copy(path, Path::new(&backup)).map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+fn set_schema_version(connection: &Connection, version: i64) -> Result<(), String> {
+    connection
+        .pragma_update(None, "user_version", version)
+        .map_err(|error| error.to_string())
+}
+
 fn initialize_schema(connection: &mut Connection) -> Result<(), String> {
+    let version = schema_version(connection)?;
+    if version > SCHEMA_VERSION {
+        return Err(newer_schema_error(version));
+    }
+    if version == SCHEMA_VERSION {
+        return Ok(());
+    }
     let transaction = connection
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(|error| error.to_string())?;
+    if version == 0 {
+        transaction
+            .execute_batch(include_str!("schema.sql"))
+            .map_err(|error| error.to_string())?;
+        set_schema_version(&transaction, 1)?;
+    }
+    if version <= 1 {
+        migrate_v1_to_v2(&transaction)?;
+    }
+    transaction.commit().map_err(|error| error.to_string())
+}
+
+/// Upgrade a v1 library to v2. Databases labelled v1 predate released builds
+/// and are not all the same shape: some miss newer tables entirely, and some
+/// miss columns that later builds folded in. Every step is therefore
+/// idempotent — create-if-missing, add-column-if-missing. After this step,
+/// v2 is the first version with a guaranteed shape.
+fn migrate_v1_to_v2(transaction: &rusqlite::Transaction<'_>) -> Result<(), String> {
     transaction
         .execute_batch(include_str!("schema.sql"))
         .map_err(|error| error.to_string())?;
-    // Existing pre-release databases predate the Continue Watching metadata.
-    // Keep version 1 and fold the columns in until released builds need migrations.
     for (column, definition) in [
         ("duration", "REAL NOT NULL DEFAULT 0"),
         ("thumbnail", "TEXT"),
     ] {
-        if !has_column(&transaction, "videos", column)? {
+        if !has_column(transaction, "videos", column)? {
             transaction
                 .execute(
                     &format!("ALTER TABLE videos ADD COLUMN {column} {definition}"),
@@ -69,17 +138,17 @@ fn initialize_schema(connection: &mut Connection) -> Result<(), String> {
                 .map_err(|error| error.to_string())?;
         }
     }
-    if !has_column(&transaction, "documents", "pdf_path")? {
+    if !has_column(transaction, "documents", "pdf_path")? {
         transaction
             .execute("ALTER TABLE documents ADD COLUMN pdf_path TEXT", [])
             .map_err(|error| error.to_string())?;
     }
-    if !has_column(&transaction, "documents", "thumbnail")? {
+    if !has_column(transaction, "documents", "thumbnail")? {
         transaction
             .execute("ALTER TABLE documents ADD COLUMN thumbnail TEXT", [])
             .map_err(|error| error.to_string())?;
     }
-    transaction.commit().map_err(|error| error.to_string())
+    set_schema_version(transaction, 2)
 }
 
 fn has_column(connection: &Connection, table: &str, column: &str) -> Result<bool, String> {
@@ -116,10 +185,7 @@ mod tests {
             })
             .unwrap();
         assert_eq!(document, (7, "한국어".into(), "안녕하세요".into()));
-        let version: i64 = connection
-            .pragma_query_value(None, "user_version", |row| row.get(0))
-            .unwrap();
-        assert_eq!(version, 1);
+        assert_eq!(schema_version(&connection).unwrap(), SCHEMA_VERSION);
     }
 
     #[test]
@@ -168,6 +234,61 @@ mod tests {
     }
 
     #[test]
+    fn rejects_newer_schema_without_modifying_the_database() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE documents (id INTEGER PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL);
+                 PRAGMA user_version = 99;",
+            )
+            .unwrap();
+        let error = initialize_schema(&mut connection).unwrap_err();
+        assert!(error.contains("99"), "unexpected error: {error}");
+        assert_eq!(schema_version(&connection).unwrap(), 99);
+        // The baseline schema must not have been applied.
+        assert!(!connection.table_exists(None, "videos").unwrap());
+    }
+
+    #[test]
+    fn migrates_legacy_v1_file_database_with_backup() {
+        let directory = std::env::temp_dir().join(format!(
+            "sori-db-migration-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        let database_path = directory.join("library.sqlite3");
+        {
+            let connection = Connection::open(&database_path).unwrap();
+            connection
+                .execute_batch(
+                    "CREATE TABLE documents (id INTEGER PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL);
+                     INSERT INTO documents VALUES (7, '한국어', '안녕하세요');
+                     PRAGMA user_version = 1;",
+                )
+                .unwrap();
+        }
+        let database = Database::initialize(directory.clone()).unwrap();
+        let backup_path = directory.join("library.sqlite3.pre-v1.bak");
+        assert!(backup_path.exists(), "pre-migration backup was not created");
+        let connection = database.connect().unwrap();
+        assert_eq!(schema_version(&connection).unwrap(), SCHEMA_VERSION);
+        assert!(has_column(&connection, "documents", "pdf_path").unwrap());
+        assert!(connection.table_exists(None, "vocabulary").unwrap());
+        let title: String = connection
+            .query_row("SELECT title FROM documents WHERE id = 7", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(title, "한국어");
+        drop(connection);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
     fn documents_survive_database_reinitialization() {
         let directory = std::env::temp_dir().join(format!(
             "sori-db-test-{}-{}",
@@ -179,6 +300,13 @@ mod tests {
         ));
         let database = Database::initialize(directory.clone()).unwrap();
         assert_eq!(database.pdf_directory(), directory.join("pdfs"));
+        // A fresh database is created at the current version; no migration
+        // runs, so no backup is taken.
+        assert!(!directory.join("library.sqlite3.pre-v0.bak").exists());
+        assert_eq!(
+            schema_version(&database.connect().unwrap()).unwrap(),
+            SCHEMA_VERSION
+        );
         {
             let connection = database.connect().unwrap();
             crate::documents::import(&connection, "한국어.txt", "안녕하세요".as_bytes()).unwrap();
