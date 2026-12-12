@@ -64,6 +64,8 @@
     }
     return "";
   }
+  const cleanError = (message: string) =>
+    message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "");
   async function downloadPack(entry: (typeof DICTIONARY_PACK_CATALOG)[number]) {
     downloads[entry.id] = { received: 0, total: entry.sizeBytes };
     try {
@@ -77,11 +79,11 @@
         }
         await model.loadDictionary();
       } else {
-        model.dictionary.error = reply.error;
+        model.dictionary.error = cleanError(reply.error);
       }
     } catch (error) {
       delete downloads[entry.id];
-      model.dictionary.error = error instanceof Error ? error.message : String(error);
+      model.dictionary.error = cleanError(error instanceof Error ? error.message : String(error));
     }
   }
   async function addPackToList(packId: string) {

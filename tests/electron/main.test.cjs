@@ -454,6 +454,56 @@ test("dictionary download verifies checksum, publishes atomically, and removes p
   rmSync(userData, { recursive: true, force: true });
 });
 
+test("dictionary download 404 is friendly packaged and falls back locally in dev", async () => {
+  const { createHash } = require("node:crypto");
+  const {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+  } = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const userData = mkdtempSync(join(tmpdir(), "sori-dict-download-"));
+  const packBytes = Buffer.from("fake-pack-bytes");
+  const sha256 = createHash("sha256").update(packBytes).digest("hex");
+  const payload = { packId: "en-wiktionary", url: "https://example.test/pack.sqlite3", sha256 };
+  const event = { sender: { send: () => {} } };
+  const notFound = async () => new Response(null, { status: 404 });
+  const load = (app, fetchStub) => {
+    const register = loadMainModule(
+      "dictionaries.cjs",
+      { electron: { app } },
+      { fetch: fetchStub, AbortController, URL },
+    );
+    const handlers = new Map();
+    register((channel, handler) => handlers.set(channel, handler));
+    return handlers.get("dictionaries:download");
+  };
+
+  const packaged = load({ isPackaged: true, getPath: () => userData }, notFound);
+  await assert.rejects(packaged(event, payload), /isn't available yet \(HTTP 404\)/);
+  assert.equal(existsSync(join(userData, "dictionaries", "en-wiktionary.sqlite3")), false);
+
+  const repoRoot = mkdtempSync(join(tmpdir(), "sori-dict-dev-"));
+  mkdirSync(join(repoRoot, "release-assets"), { recursive: true });
+  writeFileSync(join(repoRoot, "release-assets", "en-wiktionary.sqlite3"), packBytes);
+  const dev = load(
+    { isPackaged: false, getPath: () => userData, getAppPath: () => repoRoot },
+    notFound,
+  );
+  const result = await dev(event, payload);
+  assert.equal(result.bytes, packBytes.length);
+  assert.equal(
+    readFileSync(join(userData, "dictionaries", "en-wiktionary.sqlite3"), "utf8"),
+    "fake-pack-bytes",
+    "dev fallback installs the locally built pack",
+  );
+  rmSync(userData, { recursive: true, force: true });
+  rmSync(repoRoot, { recursive: true, force: true });
+});
+
 test("app protocol serves bundled files with CSP and rejects traversal", async () => {
   const { pathToFileURL } = require("node:url");
   const fetched = [];
