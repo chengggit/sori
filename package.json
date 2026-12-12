@@ -46,7 +46,8 @@
 
     "audit:rust": "cargo audit --file crates/Cargo.lock",
     "checksums": "node scripts/checksums.mjs",
-    "setup:kiwi": "node scripts/setup-kiwi.mjs"
+    "setup:kiwi": "node scripts/setup-kiwi.mjs",
+    "setup:dictionary": "node scripts/setup-dictionary.mjs"
   },
   "dependencies": {
     "youtube-transcript-plus": "^2.0.5"
