@@ -45,8 +45,7 @@
     return id;
   }
   function providerDetail(id: string) {
-    if (id === "offline")
-      return model.builtIn ? `${model.builtIn.version} snapshot` : "Built-in";
+    if (id === "offline") return model.builtIn ? `${model.builtIn.version} snapshot` : "Built-in";
     if (id.startsWith("offline:")) {
       const packId = id.slice("offline:".length);
       const installed = installedPacks.find((pack) => pack.id === packId);
