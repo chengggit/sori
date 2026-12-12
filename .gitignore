@@ -8,6 +8,7 @@
 node_modules/
 /dist/
 /release/
+/release-assets/
 /native/
 /crates/target/
 /playwright-report/
