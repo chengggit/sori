@@ -68,10 +68,10 @@ context even if you delete the original document or video.
 
 ## Dictionaries
 
-| Setting       | What it does                                                                                                                                                                                                                 |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dictionaries  | The built-in Basic Korean Dictionary is the default and works offline. Drag to reorder the priority list — Sori tries dictionaries in order until one has a definition. **Wiktionary** (online) can be enabled alongside it. |
-| Embedded tabs | Naver, KRDict, Papago, and custom dictionaries show up beside Analysis. Turn them on or off and drag to reorder in settings.                                                                                                 |
+| Setting       | What it does                                                                                                                                                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dictionaries  | The built-in Basic Korean Dictionary is the default and works offline, with the bundled English Wiktionary pack enabled behind it as fallback. Drag to reorder the priority list — Sori tries dictionaries in order until one has a definition. |
+| Embedded tabs | Naver, KRDict, Papago, and custom dictionaries show up beside Analysis. Turn them on or off and drag to reorder in settings.                                                                                                                    |
 
 Custom dictionaries need a name and an HTTPS link, with `{word}` where the word goes.
 
@@ -89,7 +89,7 @@ Custom dictionaries need a name and an HTTPS link, with `{word}` where the word 
 
 | Works offline                 | Needs internet          |
 | ----------------------------- | ----------------------- |
-| Reading and Korean analysis   | Online dictionaries     |
-| Built-in dictionary lookups   | YouTube search and feed |
-| Local video playback          | YouTube captions        |
+| Reading and Korean analysis   | YouTube search and feed |
+| Dictionary lookups            | YouTube captions        |
+| Local video playback          |                         |
 | Vocabulary and saved meanings |                         |

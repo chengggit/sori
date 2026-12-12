@@ -129,11 +129,13 @@ export class AnalysisModel {
     const selection = this.selection;
     this.saving = true;
     this.saveError = "";
+    const custom = !this.selected || draft.meaning !== this.selected.text;
     const definition: DictionaryDefinition = {
       ...(this.selected ?? { term: draft.word, partOfSpeech: "", sourceUrl: "" }),
       text: draft.meaning,
       note: draft.note || null,
-      custom: !this.selected || draft.meaning !== this.selected.text,
+      custom,
+      sourceUrl: custom ? "" : (this.selected?.sourceUrl ?? ""),
     };
     const reply = this.saved
       ? await editWord(this.saved.id, {

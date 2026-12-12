@@ -145,10 +145,13 @@ jobs:
         if: needs.changes.outputs.run_ci == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
         with:
           path: resources/dictionaries
-          key: dictionary-v1-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-dictionary.mjs', 'scripts/build-dictionary-pack.mjs') }}
+          key: dictionary-v1-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-dictionary.mjs', 'scripts/build-dictionary-pack.mjs', 'scripts/setup-kaikki-pack.mjs', 'scripts/build-kaikki-pack.mjs') }}
       - name: Prepare offline dictionary pack
         if: needs.changes.outputs.run_ci == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
         run: npm run setup:dictionary
+      - name: Prepare English Wiktionary dictionary pack
+        if: needs.changes.outputs.run_ci == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+        run: npm run setup:kaikki-pack
       - name: Package
         if: needs.changes.outputs.run_ci == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
         run: npm run package
@@ -164,6 +167,7 @@ jobs:
             release/*.exe
             release/*.dmg
             release/SHA256SUMS.txt
+            resources/dictionaries/en-wiktionary.sqlite3
           if-no-files-found: error
   release-draft:
     name: Draft release
@@ -181,6 +185,7 @@ jobs:
         run: |
           mkdir -p release
           cp artifacts/*/Sori-* release/
+          cp artifacts/*/en-wiktionary.sqlite3 release/
           node scripts/checksums.mjs
       - name: Create or update draft release
         env:
@@ -189,7 +194,7 @@ jobs:
           tag="$GITHUB_REF_NAME"
           version="${tag#v}"
           notes=".github/releases/${tag}.md"
-          assets=(release/Sori-* release/SHA256SUMS.txt)
+          assets=(release/Sori-* release/SHA256SUMS.txt release/en-wiktionary.sqlite3)
           existing="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)"
           if [ "$existing" = "true" ]; then
             gh release upload "$tag" "${assets[@]}" --clobber

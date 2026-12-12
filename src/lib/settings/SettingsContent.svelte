@@ -1,10 +1,16 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { Settings, BookOpen } from "@lucide/svelte";
+  import { Settings, BookOpen, Trash2 } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Checkbox } from "$lib/components/ui/checkbox";
   import { loadEmbedSettings } from "$lib/dictionary/embed-settings";
-  import type { DictionaryProvider } from "$lib/dictionary/lookup";
+  import {
+    dictionaryPacks,
+    removeDictionaryPack,
+    type DictionaryProvider,
+    type InstalledPack,
+  } from "$lib/dictionary/lookup";
+  import { DICTIONARY_PACK_CATALOG } from "$lib/dictionary/pack-catalog";
   import GeneralSettings from "./GeneralSettings.svelte";
   import EmbeddedSettings from "./EmbeddedSettings.svelte";
   import ReorderableList from "./ReorderableList.svelte";
@@ -18,23 +24,46 @@
     initialCategory?: SettingsCategory;
   } = $props();
   const model = new SettingsModel();
+  let installedPacks = $state<InstalledPack[]>([]);
+  async function loadInstalledPacks() {
+    try {
+      const reply = await dictionaryPacks();
+      if (reply.ok && reply.data) installedPacks = reply.data;
+    } catch {
+      // Ignore failures silently: the list just stays as-is (empty on first load).
+    }
+  }
   function providerLabel(id: string) {
     if (id === "offline") return "KRDict (한국어기초사전)";
-    if (id === "wiktionary") return "Wiktionary";
     if (id.startsWith("offline:")) {
-      const suffix = id.slice("offline:".length).replace(/-/g, " ");
+      const packId = id.slice("offline:".length);
+      const catalogEntry = DICTIONARY_PACK_CATALOG.find((entry) => entry.id === packId);
+      if (catalogEntry) return catalogEntry.name;
+      const suffix = packId.replace(/-/g, " ");
       return suffix.charAt(0).toUpperCase() + suffix.slice(1);
     }
     return id;
   }
   function providerDetail(id: string) {
-    if (id === "offline")
-      return model.builtIn
-        ? `Built-in · Offline · ${model.builtIn.version} snapshot`
-        : "Built-in · Offline";
-    if (id === "wiktionary") return "Online";
-    if (id.startsWith("offline:")) return "Offline download";
+    if (id === "offline") return model.builtIn ? `${model.builtIn.version} snapshot` : "Built-in";
+    if (id.startsWith("offline:")) {
+      const packId = id.slice("offline:".length);
+      const installed = installedPacks.find((pack) => pack.id === packId);
+      return installed?.version ? `${installed.version} snapshot` : "";
+    }
     return "";
+  }
+  async function removePack(packId: string) {
+    const providerId = `offline:${packId}` as DictionaryProvider;
+    await removeDictionaryPack(packId);
+    if (model.order.includes(providerId)) {
+      await model.saveOrder(
+        model.order.filter((entry) => entry !== providerId),
+        model.enabled.filter((entry) => entry !== providerId),
+      );
+    }
+    await loadInstalledPacks();
+    await model.loadDictionary();
   }
   function toggleProvider(id: string) {
     const provider = id as DictionaryProvider;
@@ -52,6 +81,7 @@
   $effect(() => onBusy(model.dictionary.busy));
   onMount(() => {
     const unsubscribe = loadEmbedSettings();
+    void loadInstalledPacks();
     void model.loadDictionary();
     return () => {
       model.dispose();
@@ -84,6 +114,10 @@
           onReorder={(order) => void model.saveOrder(order as DictionaryProvider[], model.enabled)}
         >
           {#snippet children({ id }: { id: string; index: number; dragging: boolean })}
+            {@const packId = id.startsWith("offline:") ? id.slice("offline:".length) : null}
+            {@const catalogEntry = packId
+              ? DICTIONARY_PACK_CATALOG.find((entry) => entry.id === packId)
+              : undefined}
             <Checkbox
               label={providerLabel(id)}
               showLabel={false}
@@ -96,12 +130,21 @@
               <span class="block text-xs">{providerLabel(id)}</span>
               <span class="block text-[10px] text-muted-foreground">{providerDetail(id)}</span>
             </span>
+            {#if packId && catalogEntry && installedPacks.some((pack) => pack.id === packId && !pack.bundled)}
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                disabled={model.dictionary.busy}
+                aria-label="Remove download"
+                title="Remove download"
+                onclick={() => void removePack(packId)}
+              >
+                <Trash2 size={14} />
+              </Button>
+            {/if}
           {/snippet}
         </ReorderableList>
-        <p class="hint">
-          Sori tries dictionaries in this order until one has a definition. The built-in dictionary
-          works offline.
-        </p>
+        <p class="hint">Dictionaries are tried in this order until one has a definition.</p>
       </div>
       {#if model.dictionary.loading}<p role="status" class="hint">
           Loading dictionary settings…

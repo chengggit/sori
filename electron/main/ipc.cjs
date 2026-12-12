@@ -26,6 +26,7 @@ function ffprobeError(error) {
 
 module.exports = function registerIpc(handle, native) {
   require("./dictionary-view.cjs")(handle);
+  require("./dictionaries.cjs")(handle);
   const captions = require("./captions.cjs");
   handle("app:ping", () => ({ ok: true, data: "pong", error: "" }));
   handle("captions:tracks", (_event, payload) => captions.tracks(payload?.id));

@@ -28,7 +28,6 @@ vocabulary with its original context.
 - The built-in Basic Korean Dictionary pack provides Korean-to-English definitions
   offline and is the default provider. (The same dictionary was previously available
   online through the KRDict API; the bundled pack replaces that provider.)
-- Wiktionary provides online Korean-to-English definitions without an API key.
 - Providers form a user-ordered priority list: lookups try each enabled dictionary in
   order until one has a definition. If every provider fails, the last error remains
   visible.
@@ -38,9 +37,10 @@ vocabulary with its original context.
 - The KRDict tab loads its mobile website in an isolated Electron browser view
   without an API key. Other dictionary tabs use iframes.
 
-Online definitions are separate from local morphological analysis. Breakdown
+Dictionary definitions are separate from local morphological analysis. Breakdown
 segments come from Kiwi, while meanings for stems/endings/particles come from the
-selected dictionary and its fallback; there are no handwritten grammar notes.
+first dictionary in the priority order that has them; there are no handwritten
+grammar notes.
 Recent lookup results are cached only for the open document session.
 
 ## YouTube

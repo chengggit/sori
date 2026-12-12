@@ -5,7 +5,7 @@
   import { Button } from "$lib/components/ui/button";
   import { displayWord, partOfSpeech, capitalize, savedDate } from "./entries";
   import { normalizeDisplayText } from "$lib/text";
-  import { openExternal } from "$lib/dictionary/lookup";
+  import { normalizeSourceUrl, openExternal } from "$lib/dictionary/lookup";
   import { ui } from "$lib/ui-state.svelte";
   import type { VocabularyEntry } from "./types";
   let {
@@ -36,10 +36,13 @@
     observer.observe(main);
     return () => observer.disconnect();
   });
+  async function openUrl(url: string) {
+    const reply = await openExternal(url);
+    error = reply.ok ? "" : reply.error;
+  }
   async function openSource() {
     if (!entry.definition?.sourceUrl) return;
-    const reply = await openExternal(entry.definition.sourceUrl);
-    error = reply.ok ? "" : reply.error;
+    await openUrl(normalizeSourceUrl(entry.definition.sourceUrl));
   }
 </script>
 
@@ -114,7 +117,7 @@
         {entry.definition?.text || "No definition saved."}
       </p>
       {#if entry.definition?.note}<p class="note">{entry.definition.note}</p>{/if}
-      {#if entry.definition?.sourceUrl?.startsWith("https://")}<button
+      {#if entry.definition?.sourceUrl?.startsWith("https://") && !entry.definition.custom}<button
           type="button"
           class="mt-3 text-xs text-muted-foreground underline"
           onclick={openSource}
@@ -143,6 +146,40 @@
     </section>
     {#if error}<p class="text-sm text-destructive" role="alert">{error}</p>{/if}
   </div>
+  {#if entry.definition?.sourceUrl?.startsWith("https://") && !entry.definition.custom}
+    <footer class="shrink-0 border-t border-border px-6 pt-3 pb-4">
+      {#if entry.definition.sourceUrl.includes("wiktionary.org")}
+        <p class="text-xs text-muted-foreground">
+          Wiktionary definitions are licensed under
+          <a
+            href="https://creativecommons.org/licenses/by-sa/4.0/"
+            class="underline"
+            onclick={(event) => {
+              event.preventDefault();
+              void openUrl("https://creativecommons.org/licenses/by-sa/4.0/");
+            }}
+          >
+            CC BY-SA 4.0
+          </a>.
+        </p>
+      {:else}
+        <p class="text-xs text-muted-foreground">
+          KRDict definitions are from the Basic Korean Dictionary (National Institute of Korean
+          Language) and licensed under
+          <a
+            href="https://creativecommons.org/licenses/by-sa/2.0/kr/"
+            class="underline"
+            onclick={(event) => {
+              event.preventDefault();
+              void openUrl("https://creativecommons.org/licenses/by-sa/2.0/kr/");
+            }}
+          >
+            CC BY-SA 2.0 KR
+          </a>.
+        </p>
+      {/if}
+    </footer>
+  {/if}
 </aside>
 
 <style>

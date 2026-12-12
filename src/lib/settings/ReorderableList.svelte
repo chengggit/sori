@@ -201,7 +201,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 0;
+    padding: 6px 0;
     min-width: 0;
     position: relative;
     transition: transform 140ms ease-out;
@@ -231,7 +231,10 @@
     pointer-events: none;
   }
   .drag-handle {
+    width: 32px;
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
     color: var(--muted-foreground);
     cursor: grab;

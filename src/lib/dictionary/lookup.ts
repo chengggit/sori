@@ -2,7 +2,7 @@ import type { DictionarySessionCache } from "./session-cache";
 import type { Response } from "../../envelope";
 import { platform } from "../../platform";
 
-export type DictionaryProvider = "wiktionary" | "offline" | `offline:${string}`;
+export type DictionaryProvider = "offline" | `offline:${string}`;
 
 export type DictionaryDefinition = {
   term: string;
@@ -28,7 +28,7 @@ type RawDictionarySettings = {
   builtIn?: { version: string; entries: number } | null;
 };
 
-const KNOWN_PROVIDERS: DictionaryProvider[] = ["offline", "wiktionary"];
+const KNOWN_PROVIDERS: DictionaryProvider[] = ["offline", "offline:en-wiktionary"];
 
 function isValidProvider(id: unknown): id is DictionaryProvider {
   return (
@@ -52,13 +52,14 @@ export function normalizeDictionarySettings(data: RawDictionarySettings): Dictio
     }
   }
   const storedEnabled = dedupedProviders(data.enabled ?? []).filter((id) => order.includes(id));
-  // No stored enablement (older cores/mocks): an explicit legacy choice
-  // stays enabled alongside the built-in; otherwise built-in only.
+  // No stored enablement (older cores/mocks): both bundled packs are
+  // enabled by default, with an explicit legacy choice kept alongside.
   const enabled = storedEnabled.length
     ? storedEnabled
-    : dedupedProviders([...(isValidProvider(data.provider) ? [data.provider] : []), "offline"]).filter(
-        (id) => order.includes(id),
-      );
+    : dedupedProviders([
+        ...(isValidProvider(data.provider) ? [data.provider] : []),
+        ...KNOWN_PROVIDERS,
+      ]).filter((id) => order.includes(id));
   return {
     provider: enabled[0] ?? order[0] ?? "offline",
     order,
@@ -72,6 +73,31 @@ export function enabledProviders(settings: DictionarySettings): DictionaryProvid
   const enabled = new Set(settings.enabled ?? []);
   const ordered = (settings.order ?? []).filter((id) => enabled.has(id));
   return dedupedProviders(ordered.length ? ordered : (settings.enabled ?? []));
+}
+
+/**
+ * Repair source URLs saved before the KRDict site restructure: the old
+ * desktop /search/searchResult path (and the interim mobile-search links)
+ * 404, so rewrite them to the working English dicMarinerSearch entry
+ * point. Other URLs pass through unchanged.
+ */
+export function normalizeSourceUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (
+      parsed.hostname === "krdict.korean.go.kr" &&
+      (parsed.pathname.startsWith("/search/searchResult") ||
+        parsed.pathname.startsWith("/m/eng/searchResult"))
+    ) {
+      const query = parsed.searchParams.get("query") ?? parsed.searchParams.get("mainSearchWord");
+      if (query) {
+        return `https://krdict.korean.go.kr/eng/dicMarinerSearch/search?mainSearchWord=${encodeURIComponent(query)}`;
+      }
+    }
+  } catch {
+    // Not a URL — return as-is.
+  }
+  return url;
 }
 
 function lookupWord(term: string, provider: DictionaryProvider) {
@@ -133,6 +159,24 @@ export async function dictionarySettings(): Promise<Response<DictionarySettings>
   const reply = await platform.invoke<RawDictionarySettings>("dictionary:settings");
   if (!reply.ok || !reply.data) return reply as Response<DictionarySettings>;
   return { ...reply, data: normalizeDictionarySettings(reply.data) };
+}
+
+export type InstalledPack = {
+  id: string;
+  version: string | null;
+  entries: number | null;
+  source: string | null;
+  license: string | null;
+  bundled: boolean;
+};
+
+export async function dictionaryPacks() {
+  const reply = await platform.invoke<InstalledPack[]>("dictionary:packs");
+  return reply.ok && Array.isArray(reply.data) ? reply : { ...reply, data: [] };
+}
+
+export function removeDictionaryPack(packId: string) {
+  return platform.invoke<null>("dictionaries:remove", { packId });
 }
 
 export function saveDictionaryOrder(order: DictionaryProvider[], enabled: DictionaryProvider[]) {

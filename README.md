@@ -15,8 +15,8 @@ look up words as you go, and save them with the context you found them in.
 - **Pick up where you left off** with saved reading and playback progress.
 
 Your library, vocabulary, and progress are stored locally. Reading, playback,
-and Korean analysis work offline, with no account. Online dictionary lookups
-and YouTube features need an internet connection.
+Korean analysis, and dictionary lookups work offline, with no account.
+YouTube features need an internet connection.
 
 ## Previews
 
@@ -76,12 +76,12 @@ Sori opens with a short welcome screen that walks you through the basics. For mo
 Sori is local-first. Your library, vocabulary, progress and settings stay on your
 device. There is no account, no analytics and no data collection by the project.
 
-Optional online features contact third parties from your device when you use
-them: dictionary lookups (Wiktionary, KRDict), embedded dictionary websites, and
-YouTube playback, captions and discovery. Each request carries only what that
-feature needs — a word to look up, a video or channel ID, or a search query —
-and goes straight from your device to the service. Sori does not upload your
-library or saved words, and the optional KRDict key is stored locally.
+Dictionary lookups stay on your device. Optional online features contact
+third parties from your device when you use them: embedded dictionary
+websites, and YouTube playback, captions and discovery. Each request carries
+only what that feature needs — a word to look up, a video or channel ID, or a
+search query — and goes straight from your device to the service. Sori does
+not upload your library or saved words.
 Third-party services have their own terms and privacy policies, and Sori is not
 affiliated with them.
 
