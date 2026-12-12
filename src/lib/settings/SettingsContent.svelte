@@ -200,6 +200,10 @@
                 {@const installed = installedPacks.find((pack) => pack.id === entry.id)}
                 {@const downloading = downloads[entry.id]}
                 <li class="pending-dictionary-row">
+                  <span
+                    aria-hidden="true"
+                    class="inline-block size-4 shrink-0 rounded-[5px] border border-dashed border-muted-foreground/60"
+                  ></span>
                   <span class="min-w-0 flex-1">
                     <span class="block text-xs">{entry.name}</span>
                     <span class="block text-[10px] text-muted-foreground">
@@ -207,8 +211,10 @@
                         Downloading… {downloading.total
                           ? `${Math.round((downloading.received / downloading.total) * 100)}%`
                           : formatMb(downloading.received)}
+                      {:else if installed}
+                        {installed.version ? `Offline · ${installed.version} snapshot` : "Offline"}
                       {:else}
-                        {entry.description} · {formatMb(entry.sizeBytes)}
+                        {formatMb(entry.sizeBytes)}
                       {/if}
                     </span>
                   </span>
@@ -216,6 +222,7 @@
                     <Button
                       variant="ghost"
                       size="icon-sm"
+                      class="text-muted-foreground"
                       disabled={model.dictionary.busy}
                       aria-label="Cancel download"
                       onclick={() => void cancelDictionaryDownload(entry.id)}
@@ -226,6 +233,7 @@
                     <Button
                       variant="ghost"
                       size="icon-sm"
+                      class="text-muted-foreground"
                       disabled={model.dictionary.busy}
                       aria-label="Add to list"
                       onclick={() => void addPackToList(entry.id)}
@@ -236,6 +244,7 @@
                     <Button
                       variant="ghost"
                       size="icon-sm"
+                      class="text-muted-foreground"
                       disabled={model.dictionary.busy}
                       aria-label={`Download ${entry.name}`}
                       title={`Download ${entry.name}`}
@@ -249,10 +258,7 @@
             {/each}
           {/snippet}
         </ReorderableList>
-        <p class="hint">
-          Sori tries dictionaries in this order until one has a definition. The built-in dictionary
-          works offline.
-        </p>
+        <p class="hint">Dictionaries are tried in this order until one has a definition.</p>
       </div>
       {#if model.dictionary.loading}<p role="status" class="hint">
           Loading dictionary settings…
@@ -345,7 +351,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 0 4px 22px;
+    padding: 6px 0;
     min-width: 0;
     user-select: none;
     touch-action: none;
