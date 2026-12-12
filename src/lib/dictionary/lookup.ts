@@ -74,6 +74,31 @@ export function enabledProviders(settings: DictionarySettings): DictionaryProvid
   return dedupedProviders(ordered.length ? ordered : (settings.enabled ?? []));
 }
 
+/**
+ * Repair source URLs saved before the KRDict site restructure: the old
+ * desktop /search/searchResult path (and the interim mobile-search links)
+ * 404, so rewrite them to the working English dicMarinerSearch entry
+ * point. Other URLs pass through unchanged.
+ */
+export function normalizeSourceUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (
+      parsed.hostname === "krdict.korean.go.kr" &&
+      (parsed.pathname.startsWith("/search/searchResult") ||
+        parsed.pathname.startsWith("/m/eng/searchResult"))
+    ) {
+      const query = parsed.searchParams.get("query") ?? parsed.searchParams.get("mainSearchWord");
+      if (query) {
+        return `https://krdict.korean.go.kr/eng/dicMarinerSearch/search?mainSearchWord=${encodeURIComponent(query)}`;
+      }
+    }
+  } catch {
+    // Not a URL — return as-is.
+  }
+  return url;
+}
+
 function lookupWord(term: string, provider: DictionaryProvider) {
   return platform.invoke<DictionaryDefinition[]>("dictionary:lookup", { term, provider });
 }

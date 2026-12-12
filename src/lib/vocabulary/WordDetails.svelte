@@ -5,7 +5,7 @@
   import { Button } from "$lib/components/ui/button";
   import { displayWord, partOfSpeech, capitalize, savedDate } from "./entries";
   import { normalizeDisplayText } from "$lib/text";
-  import { openExternal } from "$lib/dictionary/lookup";
+  import { normalizeSourceUrl, openExternal } from "$lib/dictionary/lookup";
   import { ui } from "$lib/ui-state.svelte";
   import type { VocabularyEntry } from "./types";
   let {
@@ -38,7 +38,7 @@
   });
   async function openSource() {
     if (!entry.definition?.sourceUrl) return;
-    const reply = await openExternal(entry.definition.sourceUrl);
+    const reply = await openExternal(normalizeSourceUrl(entry.definition.sourceUrl));
     error = reply.ok ? "" : reply.error;
   }
 </script>

@@ -6,6 +6,7 @@ import {
   enabledProviders,
   lookupWithFallback,
   normalizeDictionarySettings,
+  normalizeSourceUrl,
   saveDictionaryOrder,
   type DictionaryDefinition,
   type DictionaryProvider,
@@ -129,6 +130,31 @@ describe("saveDictionaryOrder", () => {
     const payload = invoke.mock.calls[0]?.[1] as { order: unknown[]; enabled: unknown[] };
     expect(payload.order).not.toBe(order);
     expect(payload.enabled).not.toBe(enabled);
+  });
+});
+
+describe("normalizeSourceUrl", () => {
+  it("rewrites saved KRDict search links to the working English search", () => {
+    expect(
+      normalizeSourceUrl(
+        "https://krdict.korean.go.kr/search/searchResult?nation=eng&query=%EA%B7%B8%EB%A6%AC%EA%B3%A0",
+      ),
+    ).toBe(
+      "https://krdict.korean.go.kr/eng/dicMarinerSearch/search?mainSearchWord=%EA%B7%B8%EB%A6%AC%EA%B3%A0",
+    );
+    expect(
+      normalizeSourceUrl(
+        "https://krdict.korean.go.kr/m/eng/searchResult?mainSearchWord=%EA%B7%B8%EB%A6%AC%EA%B3%A0",
+      ),
+    ).toBe(
+      "https://krdict.korean.go.kr/eng/dicMarinerSearch/search?mainSearchWord=%EA%B7%B8%EB%A6%AC%EA%B3%A0",
+    );
+  });
+
+  it("leaves other URLs unchanged", () => {
+    const wiktionary = "https://en.wiktionary.org/wiki/%ED%95%99%EA%B5%90#Korean";
+    expect(normalizeSourceUrl(wiktionary)).toBe(wiktionary);
+    expect(normalizeSourceUrl("not a url")).toBe("not a url");
   });
 });
 

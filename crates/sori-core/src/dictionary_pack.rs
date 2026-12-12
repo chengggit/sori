@@ -212,11 +212,11 @@ pub fn lookup_in_pack(path: &Path, term: &str) -> Result<Vec<Definition>, String
 }
 
 fn search_url(term: &str) -> String {
-    let mut url = Url::parse("https://krdict.korean.go.kr/search/searchResult")
+    // The old /search/searchResult path no longer exists (404); the
+    // English dicMarinerSearch endpoint is the working desktop entry point.
+    let mut url = Url::parse("https://krdict.korean.go.kr/eng/dicMarinerSearch/search")
         .expect("constant dictionary URL");
-    url.query_pairs_mut()
-        .append_pair("nation", "eng")
-        .append_pair("query", term);
+    url.query_pairs_mut().append_pair("mainSearchWord", term);
     url.into()
 }
 
@@ -312,7 +312,10 @@ mod tests {
         assert_eq!(school[0].hanja.as_deref(), Some("學校"));
         // Second sense has no English gloss; the lemma becomes the text.
         assert_eq!(school[1].text, "academy");
-        assert!(school[0].source_url.contains("krdict.korean.go.kr"));
+        assert_eq!(
+            school[0].source_url,
+            "https://krdict.korean.go.kr/eng/dicMarinerSearch/search?mainSearchWord=%ED%95%99%EA%B5%90"
+        );
 
         // Decomposed (NFD) input composes to the stored NFC headword.
         let decomposed: String = "학교"
