@@ -3,6 +3,7 @@ import type { Analysis } from "../reader/analysis";
 import { wholeWordTerms, wordBreakdown } from "../reader/breakdown";
 import {
   dictionarySettings,
+  enabledProviders,
   lookupWithFallback,
   matchesPartOfSpeech,
   type DictionaryDefinition,
@@ -75,8 +76,9 @@ export class AnalysisModel {
       this.loading = false;
       return;
     }
+    const providers = enabledProviders(settings.data);
     for (const term of terms) {
-      const reply = await lookupWithFallback(term, settings.data.provider, tag, this.cache);
+      const reply = await lookupWithFallback(term, providers, tag, this.cache);
       if (request !== this.lookupRequest) return;
       if (!reply.ok) {
         this.error = reply.error;
@@ -90,9 +92,9 @@ export class AnalysisModel {
       }
     }
     this.loading = false;
-    if (!this.error) void this.lookupPartMeanings(settings.data.provider, request);
+    if (!this.error) void this.lookupPartMeanings(providers, request);
   }
-  private async lookupPartMeanings(provider: DictionaryProvider, request: number) {
+  private async lookupPartMeanings(providers: DictionaryProvider[], request: number) {
     const parts = [
       // Temporary deduplication inside one lookup; not reactive state.
       // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -110,7 +112,7 @@ export class AnalysisModel {
             return;
           }
         }
-        const reply = await lookupWithFallback(term, provider, tag, this.cache);
+        const reply = await lookupWithFallback(term, providers, tag, this.cache);
         if (request !== this.lookupRequest) return;
         if (reply.ok) this.partMeanings[term] = reply.data ?? [];
         else this.partErrors[term] = reply.error;
