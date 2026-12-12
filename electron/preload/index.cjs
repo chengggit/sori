@@ -20,6 +20,9 @@ const commands = Object.freeze([
   "video:track",
   "video:attach",
   "shell:openExternal",
+  "dictionaries:download",
+  "dictionaries:cancelDownload",
+  "dictionaries:remove",
 ]);
 const events = Object.freeze(["core:event"]);
 

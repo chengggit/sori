@@ -135,6 +135,37 @@ export async function dictionarySettings(): Promise<Response<DictionarySettings>
   return { ...reply, data: normalizeDictionarySettings(reply.data) };
 }
 
+type InstalledPack = {
+  id: string;
+  version: string | null;
+  entries: number | null;
+  source: string | null;
+  license: string | null;
+  bundled: boolean;
+};
+
+type DictionaryDownload = { packId: string; bytes: number };
+
+export function dictionaryPacks() {
+  return platform.invoke<InstalledPack[]>("dictionary:packs");
+}
+
+export function downloadDictionaryPack(pack: { id: string; url: string; sha256: string }) {
+  return platform.invoke<DictionaryDownload>("dictionaries:download", {
+    packId: pack.id,
+    url: pack.url,
+    sha256: pack.sha256,
+  });
+}
+
+export function cancelDictionaryDownload(packId: string) {
+  return platform.invoke<null>("dictionaries:cancelDownload", { packId });
+}
+
+export function removeDictionaryPack(packId: string) {
+  return platform.invoke<null>("dictionaries:remove", { packId });
+}
+
 export function saveDictionaryOrder(order: DictionaryProvider[], enabled: DictionaryProvider[]) {
   // Copy explicitly: callers pass reactive state proxies, which Electron's
   // IPC structured clone rejects ("An object could not be cloned").

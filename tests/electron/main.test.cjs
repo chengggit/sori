@@ -13,7 +13,7 @@ function loadMainModule(name, mocks, globals = {}) {
         ? mocks[id]
         : id === "./dictionary-scrollbars.cjs"
           ? { attach() {} }
-          : id === "./dictionary-view.cjs"
+          : id === "./dictionary-view.cjs" || id === "./dictionaries.cjs"
             ? () => {}
             : id === "./app-protocol.cjs"
               ? {
@@ -406,6 +406,52 @@ test("native resource paths resolve from the application root in dev and package
     assert.equal(initialized[3], "/temp/library");
     assert.equal(toolPath("ffmpeg"), isPackaged ? "/bundle/bin/ffmpeg" : "ffmpeg");
   }
+});
+
+test("dictionary download verifies checksum, publishes atomically, and removes packs", async () => {
+  const { createHash } = require("node:crypto");
+  const { existsSync, mkdtempSync, readFileSync, rmSync } = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const userData = mkdtempSync(join(tmpdir(), "sori-dict-download-"));
+  const packBytes = Buffer.from("fake-pack-bytes");
+  const sha256 = createHash("sha256").update(packBytes).digest("hex");
+  const fetchStub = async () =>
+    new Response(packBytes, { headers: { "content-length": String(packBytes.length) } });
+  const register = loadMainModule(
+    "dictionaries.cjs",
+    { electron: { app: { getPath: () => userData } } },
+    { fetch: fetchStub, AbortController, URL },
+  );
+  const handlers = new Map();
+  register((channel, handler) => handlers.set(channel, handler));
+  const sent = [];
+  const event = { sender: { send: (_channel, payload) => sent.push(payload) } };
+  const download = handlers.get("dictionaries:download");
+  const payload = { packId: "en-wiktionary", url: "https://example.test/pack.sqlite3", sha256 };
+  const destination = join(userData, "dictionaries", "en-wiktionary.sqlite3");
+
+  await assert.rejects(download(event, { ...payload, sha256: "0".repeat(64) }), /failed verification/);
+  assert.equal(existsSync(destination), false, "mismatch leaves no pack behind");
+
+  const result = await download(event, payload);
+  assert.equal(result.packId, "en-wiktionary");
+  assert.equal(result.bytes, packBytes.length);
+  assert.equal(readFileSync(destination, "utf8"), "fake-pack-bytes");
+  assert.equal(existsSync(`${destination}.tmp`), false, "temporary file is published, not left");
+  assert.ok(
+    sent.some(
+      (entry) => entry.name === "dictionary-download" && entry.payload.received === packBytes.length,
+    ),
+    "progress events are reported",
+  );
+
+  await handlers.get("dictionaries:remove")(event, { packId: "en-wiktionary" });
+  assert.equal(existsSync(destination), false, "remove deletes the installed pack");
+  await assert.rejects(
+    download(event, { packId: "../escape", url: payload.url, sha256 }),
+    /Invalid dictionary pack/,
+  );
+  rmSync(userData, { recursive: true, force: true });
 });
 
 test("app protocol serves bundled files with CSP and rejects traversal", async () => {
