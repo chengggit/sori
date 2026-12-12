@@ -2,12 +2,13 @@
   import { onMount, untrack } from "svelte";
   import { Settings, BookOpen } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
+  import { Checkbox } from "$lib/components/ui/checkbox";
   import { Input } from "$lib/components/ui/input";
-  import { Select } from "$lib/components/ui/select";
   import { loadEmbedSettings } from "$lib/dictionary/embed-settings";
   import type { DictionaryProvider } from "$lib/dictionary/lookup";
   import GeneralSettings from "./GeneralSettings.svelte";
   import EmbeddedSettings from "./EmbeddedSettings.svelte";
+  import ReorderableList from "./ReorderableList.svelte";
   import { SettingsModel } from "./state.svelte";
   import type { SettingsCategory } from "./dialog-context";
   let {
@@ -18,24 +19,35 @@
     initialCategory?: SettingsCategory;
   } = $props();
   const model = new SettingsModel();
-  // Optimistic local choice while an async provider change settles; a pure
-  // derived value cannot be written before the model confirms the choice.
-  // eslint-disable-next-line svelte/prefer-writable-derived
-  let providerChoice = $state(model.provider);
-  const showKrdictFields = $derived(providerChoice === "krdict");
-  $effect(() => {
-    providerChoice = model.provider;
-  });
-  function chooseProvider(value: DictionaryProvider) {
-    providerChoice = value;
-    if (value === "krdict" && !model.hasKrdictKey) {
-      model.dictionary.error = "";
-      model.dictionary.message = "";
-      return;
+  const showKrdictFields = $derived(model.enabled.includes("krdict"));
+  function providerLabel(id: string) {
+    if (id === "offline") return "Basic Korean Dictionary (built-in)";
+    if (id === "wiktionary") return "Wiktionary";
+    if (id === "krdict") return "KRDict";
+    if (id.startsWith("offline:")) {
+      const suffix = id.slice("offline:".length).replace(/-/g, " ");
+      return suffix.charAt(0).toUpperCase() + suffix.slice(1);
     }
-    void model.chooseProvider(value).then(() => {
-      providerChoice = model.provider;
-    });
+    return id;
+  }
+  function providerDetail(id: string) {
+    if (id === "offline")
+      return model.builtIn
+        ? `Offline · ${model.builtIn.entries.toLocaleString()} entries · ${model.builtIn.version} snapshot`
+        : "Offline";
+    if (id === "wiktionary") return "Online";
+    if (id === "krdict")
+      return model.hasKrdictKey ? "Online · API key saved" : "Online · add a key to use";
+    if (id.startsWith("offline:")) return "Offline download";
+    return "";
+  }
+  function toggleProvider(id: string) {
+    const provider = id as DictionaryProvider;
+    const nextEnabled = model.enabled.includes(provider)
+      ? model.enabled.filter((entry) => entry !== provider)
+      : model.order.filter((entry) => entry === provider || model.enabled.includes(entry));
+    if (!nextEnabled.length) return;
+    void model.saveOrder(model.order, nextEnabled);
   }
   // The saved key never reaches the renderer, so the field shows a fixed
   // sentinel. Editing it swaps in the draft; clearing it and pressing Enter
@@ -54,7 +66,7 @@
   async function commitKrdictKey() {
     if (model.dictionary.busy || !model.dictionary.ready || !keyDirty) return;
     const key = model.krdictKey.trim();
-    if (key) await model.commitKrdict(providerChoice === "krdict");
+    if (key) await model.commitKrdict();
     else if (model.hasKrdictKey) await model.removeKrdict();
     if (!model.dictionary.error) keyDirty = false;
   }
@@ -100,18 +112,33 @@
     <section class="settings-form" data-testid="dictionary-settings" aria-label="Analysis dictionary">
       <h2>Analysis dictionary</h2>
       <div class="field">
-        <Select
-          label="Analysis provider"
-          value={providerChoice}
-          options={[
-            { value: "wiktionary", label: "Wiktionary" },
-            { value: "krdict", label: "KRDict" },
-          ]}
+        <span class="field-label">Analysis provider</span>
+        <ReorderableList
+          items={model.order}
+          itemLabel={providerLabel}
           disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
-          onValueChange={(value) => chooseProvider(value as DictionaryProvider)}
-        />
+          onReorder={(order) => void model.saveOrder(order as DictionaryProvider[], model.enabled)}
+        >
+          {#snippet children({ id }: { id: string; index: number; dragging: boolean })}
+            <Checkbox
+              label={providerLabel(id)}
+              showLabel={false}
+              checked={model.enabled.includes(id as DictionaryProvider)}
+              disabled={model.dictionary.loading ||
+                model.dictionary.busy ||
+                !model.dictionary.ready ||
+                (model.enabled.length === 1 && model.enabled.includes(id as DictionaryProvider))}
+              onchange={() => toggleProvider(id)}
+            />
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm">{providerLabel(id)}</span>
+              <span class="block text-xs text-muted-foreground">{providerDetail(id)}</span>
+            </span>
+          {/snippet}
+        </ReorderableList>
         <p class="hint">
-          Analysis and quick lookups. Falls back to Wiktionary if KRDict has no definitions.
+          Sori tries dictionaries in this order until one has a definition. The built-in dictionary
+          works offline.
         </p>
       </div>
       {#if model.dictionary.loading}<p role="status" class="hint">

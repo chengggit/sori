@@ -24,8 +24,24 @@ async function seed(page: Page, route = "/#/settings", failing = false) {
           const ok = (data: any = null) => ({ ok: true, data, error: "" });
           if (name === "dictionary:settings" && host.settingsFail)
             return fail("Could not read connection settings.");
-          if (name === "dictionary:settings")
+          if (name === "dictionary:settings") {
+            if (state.order)
+              return ok({
+                provider: state.enabled?.[0] ?? state.order[0] ?? "offline",
+                order: state.order,
+                enabled: state.enabled ?? [],
+                hasKey: !!state.krdict,
+                builtIn: { version: "2026-11", entries: 54134 },
+              });
             return ok({ provider: state.provider, hasKey: !!state.krdict });
+          }
+          if (name === "dictionary:saveOrder") {
+            if (host.settingsMutationFail) return fail("Could not save connection settings.");
+            state.order = input.order;
+            state.enabled = input.enabled;
+            state.provider = input.enabled?.[0] ?? input.order?.[0] ?? "offline";
+            return ok();
+          }
           if (/^dictionary:(saveKey|removeKey|select)$/.test(name)) {
             if (host.settingsSlow) await new Promise((resolve) => setTimeout(resolve, 500));
             if (host.settingsMutationFail) return fail("Could not save connection settings.");
@@ -38,10 +54,12 @@ async function seed(page: Page, route = "/#/settings", failing = false) {
               if (!/^[a-f0-9]{32}$/i.test(input.key))
                 return fail("KRDict keys must contain 32 hexadecimal characters.");
               state.krdict = input.key;
+              if (state.enabled && !state.enabled.includes("krdict")) state.enabled.push("krdict");
             }
             if (name === "dictionary:removeKey") {
               state.krdict = "";
-              state.provider = "wiktionary";
+              if (state.enabled) state.enabled = state.enabled.filter((id: string) => id !== "krdict");
+              state.provider = state.enabled?.[0] ?? "wiktionary";
             }
             setTimeout(() => listeners.forEach((fn) => fn({ name: "settings-changed" })), 20);
             return ok();
@@ -100,7 +118,7 @@ test("settings section headings sit the same distance above their controls", asy
   await seed(page);
   const headingControlGap = async (
     heading: ReturnType<Page["getByText"]>,
-    control: ReturnType<Page["getByRole"]>,
+    control: ReturnType<Page["locator"]>,
   ) => {
     const headingBox = await heading.boundingBox();
     const controlBox = await control.boundingBox();
@@ -115,7 +133,7 @@ test("settings section headings sit the same distance above their controls", asy
   await category(page, "Dictionaries").click();
   const dictionaryGap = await headingControlGap(
     page.getByTestId("dictionary-settings").getByText("Analysis dictionary", { exact: true }),
-    page.getByRole("combobox", { name: "Analysis provider" }),
+    page.getByTestId("dictionary-settings").locator(".field").first(),
   );
   expect(dictionaryGap).toBe(14);
   expect(appearanceGap).toBe(dictionaryGap);
@@ -126,13 +144,16 @@ test("KRDict selection, validation, write-only replacement and removal show cano
 }) => {
   await seed(page);
   await category(page, "Dictionaries").click();
-  const provider = page.getByRole("combobox", { name: "Analysis provider" });
+  const krdict = page
+    .getByTestId("dictionary-settings")
+    .getByRole("checkbox", { name: "KRDict", exact: true });
   const key = page.getByLabel("KRDict API key", { exact: true });
   const saved = "0123456789abcdef0123456789abcdef";
   const mask = "•".repeat(32);
+  await expect(krdict).not.toBeChecked();
   await expect(key).toHaveCount(0);
-  await choose(page, "Analysis provider", "KRDict");
-  await expect(provider).toHaveText("KRDict");
+  await krdict.check();
+  await expect(krdict).toBeChecked();
   await expect(key).toBeVisible();
   await expect(key).toHaveAttribute("type", "password");
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -145,14 +166,14 @@ test("KRDict selection, validation, write-only replacement and removal show cano
   await expect(key).toHaveValue(mask);
   await expect(page.getByText("KRDict API key saved.", { exact: true })).toBeVisible();
   await expect(page.getByTestId("krdict-key-saved")).toContainText("A key is saved");
-  await expect(provider).toHaveText("KRDict");
+  await expect(krdict).toBeChecked();
 
   const replacement = "fedcba9876543210fedcba9876543210";
   await key.fill(replacement);
   await key.press("Enter");
   await expect(key).toHaveValue(mask);
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(provider).toHaveText("KRDict");
+  await expect(krdict).toBeChecked();
 
   await page.evaluate(() => {
     (window as any).settingsMutationFail = true;
@@ -160,13 +181,13 @@ test("KRDict selection, validation, write-only replacement and removal show cano
   await key.fill("");
   await key.press("Enter");
   await expect(page.getByRole("alert")).toContainText("Could not save");
-  await expect(provider).toHaveText("KRDict");
+  await expect(krdict).toBeChecked();
   await expect(page.getByTestId("krdict-key-saved")).toBeVisible();
   await page.evaluate(() => {
     (window as any).settingsMutationFail = false;
   });
   await key.press("Enter");
-  await expect(provider).toHaveText("Wiktionary");
+  await expect(krdict).not.toBeChecked();
   await expect(key).toHaveCount(0);
   await expect(page.getByText("KRDict key removed.", { exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -182,7 +203,9 @@ test("Settings has no Connections category and keeps dictionary controls", async
   await expect(category(page, "Dictionaries")).toBeVisible();
   await category(page, "Dictionaries").click();
   await expect(dialog.getByTestId("dictionary-settings")).toBeVisible();
-  await expect(dialog.getByRole("combobox", { name: "Analysis provider" })).toBeEnabled();
+  await expect(
+    dialog.getByRole("checkbox", { name: "Basic Korean Dictionary (built-in)", exact: true }),
+  ).toBeVisible();
 });
 
 test("Embedded dictionaries can be disabled/re-enabled, reordered and custom URLs validated", async ({
@@ -282,15 +305,17 @@ test("Settings load failures stay separate from offline preferences and recover 
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await category(page, "Dictionaries").click();
   await expect(page.getByRole("alert")).toHaveText("Could not read connection settings.");
-  const provider = page.getByRole("combobox", { name: "Analysis provider" });
-  await expect(provider).toBeDisabled();
+  const krdict = page
+    .getByTestId("dictionary-settings")
+    .getByRole("checkbox", { name: "KRDict", exact: true });
+  await expect(krdict).toBeDisabled();
   await page.evaluate(() => {
     (window as any).settingsFail = false;
   });
   await page.getByRole("button", { name: "Retry dictionary settings" }).click();
-  await expect(provider).toBeEnabled();
-  await choose(page, "Analysis provider", "KRDict");
-  await expect(page.getByLabel("KRDict API key", { exact: true })).toBeEnabled();
+  await expect(krdict).toBeEnabled();
+  await krdict.check();
+  await expect(page.getByLabel("KRDict API key", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry YouTube settings" })).toHaveCount(0);
 });
 

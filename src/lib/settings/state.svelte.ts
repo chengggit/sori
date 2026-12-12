@@ -2,13 +2,15 @@ import {
   dictionarySettings,
   removeDictionaryKey,
   saveDictionaryKey,
-  selectDictionary,
+  saveDictionaryOrder,
   type DictionaryProvider,
 } from "$lib/dictionary/lookup";
 import type { Response } from "../../envelope";
 
 export class SettingsModel {
-  provider = $state<DictionaryProvider>("wiktionary");
+  order = $state<DictionaryProvider[]>(["offline", "wiktionary", "krdict"]);
+  enabled = $state<DictionaryProvider[]>(["offline", "wiktionary"]);
+  builtIn = $state<{ version: string; entries: number } | null>(null);
   krdictKey = $state("");
   hasKrdictKey = $state(false);
   dictionary = $state({ loading: true, busy: false, ready: false, error: "", message: "" });
@@ -25,7 +27,9 @@ export class SettingsModel {
     this.dictionary.error = reply.ok ? "" : reply.error;
     if (reply.ok && reply.data) {
       this.dictionary.ready = true;
-      this.provider = reply.data.provider;
+      this.order = reply.data.order;
+      this.enabled = reply.data.enabled;
+      this.builtIn = reply.data.builtIn ?? null;
       this.hasKrdictKey = reply.data.hasKey;
       this.krdictKey = "";
     }
@@ -45,19 +49,18 @@ export class SettingsModel {
     }
     state.busy = false;
   }
-  chooseProvider(provider: DictionaryProvider) {
-    return this.mutate(() => selectDictionary(provider), "");
+  saveOrder(order: DictionaryProvider[], enabled: DictionaryProvider[]) {
+    this.order = order;
+    this.enabled = enabled;
+    return this.mutate(() => saveDictionaryOrder(order, enabled), "");
   }
-  commitKrdict(selectAfterSave = false) {
+  commitKrdict() {
     const key = this.krdictKey.trim();
     if (!key) return Promise.resolve();
-    return this.saveKrdict(key, selectAfterSave);
+    return this.saveKrdict(key);
   }
-  private saveKrdict(key: string, selectAfterSave: boolean) {
-    return this.mutate(async () => {
-      const saved = await saveDictionaryKey(key);
-      return saved.ok && selectAfterSave ? selectDictionary("krdict") : saved;
-    }, "KRDict API key saved.");
+  private saveKrdict(key: string) {
+    return this.mutate(() => saveDictionaryKey(key), "KRDict API key saved.");
   }
   removeKrdict() {
     return this.mutate(removeDictionaryKey, "KRDict key removed.");

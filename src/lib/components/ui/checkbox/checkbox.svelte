@@ -3,12 +3,14 @@
 
   let {
     checked = $bindable(false),
+    disabled = false,
     label,
     showLabel = true,
     class: className = "",
     onchange,
   }: {
     checked?: boolean;
+    disabled?: boolean;
     label: string;
     showLabel?: boolean;
     class?: string;
@@ -17,7 +19,13 @@
 </script>
 
 <label class={cn("sori-checkbox", className)}>
-  <input type="checkbox" bind:checked aria-label={label} {onchange} />{#if showLabel}{label}{/if}
+  <input
+    type="checkbox"
+    bind:checked
+    {disabled}
+    aria-label={label}
+    {onchange}
+  />{#if showLabel}{label}{/if}
 </label>
 
 <style>
@@ -57,5 +65,12 @@
   }
   .sori-checkbox input:checked::before {
     transform: translateY(-1px) rotate(-45deg) scale(1);
+  }
+  .sori-checkbox:has(input:disabled) {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .sori-checkbox input:disabled {
+    cursor: not-allowed;
   }
 </style>

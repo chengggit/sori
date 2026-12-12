@@ -70,10 +70,10 @@ context even if you delete the original document or video.
 
 Only the optional KRDict analysis dictionary requires a key.
 
-| Setting             | What it does                                                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Analysis dictionary | **Wiktionary** is the default. Add a **KRDict** key to use it instead, with Wiktionary as the fallback.                      |
-| Embedded tabs       | Naver, KRDict, Papago, and custom dictionaries show up beside Analysis. Turn them on or off and drag to reorder in settings. |
+| Setting             | What it does                                                                                                                                                                                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Analysis dictionary | The built-in Basic Korean Dictionary is the default and works offline. Drag to reorder the priority list — Sori tries dictionaries in order until one has a definition. **Wiktionary** (online) and **KRDict** (online, needs a key) can be enabled alongside it. |
+| Embedded tabs       | Naver, KRDict, Papago, and custom dictionaries show up beside Analysis. Turn them on or off and drag to reorder in settings.                                                                                                                                      |
 
 Custom dictionaries need a name and an HTTPS link, with `{word}` where the word goes.
 
@@ -97,6 +97,7 @@ replace it, or clear the field and press Enter to remove it.
 
 | Works offline                 | Needs internet          |
 | ----------------------------- | ----------------------- |
-| Reading and Korean analysis   | Dictionary lookups      |
-| Local video playback          | YouTube search and feed |
-| Vocabulary and saved meanings | YouTube captions        |
+| Reading and Korean analysis   | Online dictionaries     |
+| Built-in dictionary lookups   | YouTube search and feed |
+| Local video playback          | YouTube captions        |
+| Vocabulary and saved meanings |                         |

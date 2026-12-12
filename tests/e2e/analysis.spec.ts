@@ -270,7 +270,7 @@ test("KRDict and Wiktionary failures show the fallback error", async ({ page }) 
         .filter((call: any) => call.command === "dictionary:lookup")
         .map((call: any) => call.payload.provider),
     ),
-  ).toEqual(["krdict", "wiktionary"]);
+  ).toEqual(["krdict", "offline", "wiktionary"]);
 });
 
 test("KRDict errors fall back to Wiktionary definitions", async ({ page }) => {

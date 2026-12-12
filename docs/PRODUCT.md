@@ -25,9 +25,12 @@ vocabulary with its original context.
 
 ## Dictionaries
 
+- The built-in Basic Korean Dictionary pack provides Korean-to-English definitions
+  offline and is the default provider.
 - Wiktionary provides online Korean-to-English definitions without an API key.
-- KRDict is an alternative API provider requiring a key. Empty results and errors fall back
-  to Wiktionary; if the fallback also fails, its error remains visible.
+- KRDict is an alternative API provider requiring a key. Providers form a user-ordered
+  priority list: lookups try each enabled dictionary in order until one has a definition.
+  If every provider fails, the last error remains visible.
 - Saved meanings and attribution remain available offline.
 - Full entries open in the browser. Embedded tabs support Naver, KRDict, Papago,
   and custom lookup URLs, with a saved, user-controlled order.
