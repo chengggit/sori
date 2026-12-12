@@ -46,6 +46,8 @@ pub fn init(resources: PathBuf) -> Result<(), String> {
 }
 
 /// Open (and migrate) the library database in `directory`. Safe to call again.
+/// A database from an older schema version is backed up next to the original
+/// file before it is migrated.
 pub fn init_library(directory: PathBuf) -> Result<(), String> {
     if LIBRARY.get().is_some() {
         return Ok(());

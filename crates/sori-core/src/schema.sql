@@ -1,5 +1,5 @@
--- Keep this schema at version 1 during pre-release development.
--- Fold changes into this file until released builds need incremental migrations.
+-- Baseline library shape. Fresh databases are created from this file and
+-- then migrated to SCHEMA_VERSION (see db.rs), which stamps user_version.
 CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -100,5 +100,3 @@ CREATE TABLE IF NOT EXISTS video_vocabulary (
 
 CREATE INDEX IF NOT EXISTS video_vocabulary_video_id ON video_vocabulary(video_id);
 CREATE INDEX IF NOT EXISTS video_vocabulary_youtube_id ON video_vocabulary(youtube_id);
-
-PRAGMA user_version = 1;
