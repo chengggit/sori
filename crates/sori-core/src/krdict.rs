@@ -7,29 +7,171 @@ use std::time::Duration;
 
 static CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
 
-pub fn read_settings(db: &Connection) -> Result<(Option<String>, String), String> {
-    let key = db
-        .query_row(
-            "SELECT value FROM app_settings WHERE key='krdict_api_key'",
-            [],
-            |row| row.get(0),
-        )
-        .optional()
-        .map_err(|e| e.to_string())?;
-    let provider: Option<String> = db
-        .query_row(
-            "SELECT value FROM app_settings WHERE key='analysis_dictionary'",
-            [],
-            |row| row.get(0),
-        )
-        .optional()
-        .map_err(|e| e.to_string())?;
-    let provider = if provider.as_deref() == Some("krdict") && key.is_some() {
-        "krdict"
+/// Built-in offline dictionary provider id.
+pub const BUILT_IN_PROVIDER: &str = "offline";
+const KNOWN_PROVIDERS: [&str; 3] = ["offline", "wiktionary", "krdict"];
+
+fn read_setting(db: &Connection, key: &str) -> Result<Option<String>, String> {
+    db.query_row(
+        "SELECT value FROM app_settings WHERE key=?1",
+        [key],
+        |row| row.get(0),
+    )
+    .optional()
+    .map_err(|e| e.to_string())
+}
+
+fn write_setting(db: &Connection, key: &str, value: &str) -> Result<(), String> {
+    db.execute(
+        "INSERT INTO app_settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        [key, value],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn valid_provider(id: &str) -> bool {
+    KNOWN_PROVIDERS.contains(&id)
+        || id.strip_prefix("offline:").is_some_and(|pack| {
+            !pack.is_empty()
+                && pack
+                    .chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || ch == '-')
+        })
+}
+
+fn parse_provider_list(raw: Option<String>) -> Vec<String> {
+    let Some(raw) = raw else { return Vec::new() };
+    serde_json::from_str::<Vec<String>>(&raw)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|id| valid_provider(id))
+        .collect()
+}
+
+fn deduped(mut ids: Vec<String>) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    ids.retain(|id| seen.insert(id.clone()));
+    ids
+}
+
+pub fn read_key(db: &Connection) -> Result<Option<String>, String> {
+    read_setting(db, "krdict_api_key")
+}
+
+pub struct ProviderSettings {
+    pub key: Option<String>,
+    pub order: Vec<String>,
+    pub enabled: Vec<String>,
+}
+
+/// Provider priority order and enabled set. Derived from the legacy single
+/// `analysis_dictionary` choice when no explicit order has been saved: a
+/// stored choice stays first, otherwise the built-in dictionary leads.
+pub fn provider_settings(db: &Connection) -> Result<ProviderSettings, String> {
+    let key = read_key(db)?;
+    let stored_order = read_setting(db, "analysis_dictionary_order")?;
+    let order = if stored_order.is_some() {
+        let mut order = deduped(parse_provider_list(stored_order));
+        for known in KNOWN_PROVIDERS {
+            if !order.iter().any(|id| id == known) {
+                order.push(known.to_string());
+            }
+        }
+        order
     } else {
-        "wiktionary"
+        let legacy = read_setting(db, "analysis_dictionary")?;
+        match legacy.as_deref() {
+            Some("krdict") if key.is_some() => {
+                vec![
+                    "krdict".into(),
+                    BUILT_IN_PROVIDER.into(),
+                    "wiktionary".into(),
+                ]
+            }
+            Some("wiktionary") => vec![
+                "wiktionary".into(),
+                BUILT_IN_PROVIDER.into(),
+                "krdict".into(),
+            ],
+            _ => vec![
+                BUILT_IN_PROVIDER.into(),
+                "wiktionary".into(),
+                "krdict".into(),
+            ],
+        }
     };
-    Ok((key, provider.into()))
+    let stored_enabled = read_setting(db, "analysis_dictionary_enabled")?;
+    let enabled = if stored_enabled.is_some() {
+        deduped(
+            parse_provider_list(stored_enabled)
+                .into_iter()
+                .filter(|id| order.contains(id))
+                .collect(),
+        )
+    } else {
+        order
+            .iter()
+            .filter(|id| id.as_str() != "krdict" || key.is_some())
+            .cloned()
+            .collect()
+    };
+    Ok(ProviderSettings {
+        key,
+        order,
+        enabled,
+    })
+}
+
+pub fn save_provider_order(
+    db: &mut Connection,
+    order: &[String],
+    enabled: &[String],
+) -> Result<(), String> {
+    if order.iter().any(|id| !valid_provider(id)) || enabled.iter().any(|id| !valid_provider(id)) {
+        return Err("Unknown dictionary provider.".into());
+    }
+    let order = deduped(order.to_vec());
+    let enabled: Vec<String> = deduped(
+        enabled
+            .iter()
+            .filter(|id| order.contains(id))
+            .cloned()
+            .collect(),
+    );
+    let transaction = db.transaction().map_err(|e| e.to_string())?;
+    write_setting(
+        &transaction,
+        "analysis_dictionary_order",
+        &serde_json::to_string(&order).map_err(|e| e.to_string())?,
+    )?;
+    write_setting(
+        &transaction,
+        "analysis_dictionary_enabled",
+        &serde_json::to_string(&enabled).map_err(|e| e.to_string())?,
+    )?;
+    transaction.commit().map_err(|e| e.to_string())
+}
+
+fn set_provider_enabled(db: &Connection, provider: &str, enable: bool) -> Result<(), String> {
+    // Only the saved order tracks enablement; with no saved order the
+    // derived defaults already reflect key presence.
+    let Some(raw) = read_setting(db, "analysis_dictionary_enabled")? else {
+        return Ok(());
+    };
+    let mut enabled = deduped(parse_provider_list(Some(raw)));
+    if enable {
+        if !enabled.iter().any(|id| id == provider) {
+            enabled.push(provider.to_string());
+        }
+    } else {
+        enabled.retain(|id| id != provider);
+    }
+    write_setting(
+        db,
+        "analysis_dictionary_enabled",
+        &serde_json::to_string(&enabled).map_err(|e| e.to_string())?,
+    )
 }
 
 pub fn save_key(db: &Connection, input: &str) -> Result<String, String> {
@@ -49,19 +191,28 @@ pub fn save_key(db: &Connection, input: &str) -> Result<String, String> {
     let key = key.to_owned();
     db.execute("INSERT INTO app_settings(key,value) VALUES('krdict_api_key',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [&key])
         .map_err(|e| e.to_string())?;
+    set_provider_enabled(db, "krdict", true)?;
     Ok(key)
 }
 
-pub fn select(db: &Connection, provider: &str) -> Result<(), String> {
-    if !matches!(provider, "wiktionary" | "krdict") {
-        return Err("Choose Wiktionary or KRDict.".into());
+pub fn select(db: &mut Connection, provider: &str) -> Result<(), String> {
+    if !valid_provider(provider) {
+        return Err("Unknown dictionary provider.".into());
     }
-    if provider == "krdict" && read_settings(db)?.0.is_none() {
+    if provider == "krdict" && read_key(db)?.is_none() {
         return Err("Save a KRDict API key first.".into());
     }
-    db.execute("INSERT INTO app_settings(key,value) VALUES('analysis_dictionary',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [provider])
-        .map_err(|e| e.to_string())?;
-    Ok(())
+    if read_setting(db, "analysis_dictionary_order")?.is_some() {
+        let settings = provider_settings(db)?;
+        let (mut order, mut enabled) = (settings.order, settings.enabled);
+        order.retain(|id| id != provider);
+        order.insert(0, provider.to_string());
+        if !enabled.iter().any(|id| id == provider) {
+            enabled.insert(0, provider.to_string());
+        }
+        return save_provider_order(db, &order, &enabled);
+    }
+    write_setting(db, "analysis_dictionary", provider)
 }
 
 pub fn remove_key(db: &mut Connection) -> Result<(), String> {
@@ -69,7 +220,14 @@ pub fn remove_key(db: &mut Connection) -> Result<(), String> {
     transaction
         .execute("DELETE FROM app_settings WHERE key='krdict_api_key'", [])
         .map_err(|e| e.to_string())?;
-    transaction.execute("UPDATE app_settings SET value='wiktionary' WHERE key='analysis_dictionary' AND value='krdict'", []).map_err(|e| e.to_string())?;
+    if read_setting(&transaction, "analysis_dictionary_order")?.is_some() {
+        let mut enabled = provider_settings(&transaction)?.enabled;
+        enabled.retain(|id| id != "krdict");
+        let enabled_json = serde_json::to_string(&enabled).map_err(|e| e.to_string())?;
+        write_setting(&transaction, "analysis_dictionary_enabled", &enabled_json)?;
+    } else {
+        transaction.execute("UPDATE app_settings SET value='wiktionary' WHERE key='analysis_dictionary' AND value='krdict'", []).map_err(|e| e.to_string())?;
+    }
     transaction.commit().map_err(|e| e.to_string())
 }
 
@@ -271,11 +429,78 @@ mod tests {
         .is_err());
     }
     #[test]
+    fn provider_order_defaults_to_built_in_and_migrates_legacy_choice() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("schema.sql")).unwrap();
+        // Never configured: built-in dictionary leads, KRDict disabled
+        // until a key exists.
+        let settings = provider_settings(&db).unwrap();
+        assert_eq!(settings.key, None);
+        assert_eq!(
+            settings.order,
+            vec![
+                "offline".to_string(),
+                "wiktionary".to_string(),
+                "krdict".to_string()
+            ]
+        );
+        assert_eq!(
+            settings.enabled,
+            vec!["offline".to_string(), "wiktionary".to_string()]
+        );
+        // An explicit legacy Wiktionary choice stays first.
+        write_setting(&db, "analysis_dictionary", "wiktionary").unwrap();
+        assert_eq!(
+            provider_settings(&db).unwrap().order,
+            vec![
+                "wiktionary".to_string(),
+                "offline".to_string(),
+                "krdict".to_string()
+            ]
+        );
+        // An explicit legacy KRDict choice (with key) stays first too.
+        let key = "0123456789ABCDEF0123456789ABCDEF";
+        save_key(&db, key).unwrap();
+        write_setting(&db, "analysis_dictionary", "krdict").unwrap();
+        assert_eq!(
+            provider_settings(&db).unwrap().order,
+            vec![
+                "krdict".to_string(),
+                "offline".to_string(),
+                "wiktionary".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn save_provider_order_persists_and_filters_enabled_to_order() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("schema.sql")).unwrap();
+        save_provider_order(
+            &mut db,
+            &["krdict".into(), "offline".into()],
+            &["offline".into(), "wiktionary".into()],
+        )
+        .unwrap();
+        let settings = provider_settings(&db).unwrap();
+        let (order, enabled) = (settings.order, settings.enabled);
+        assert_eq!(order, vec!["krdict", "offline", "wiktionary"]);
+        assert_eq!(
+            enabled,
+            vec!["offline"],
+            "enabled is limited to the saved order"
+        );
+        assert!(
+            save_provider_order(&mut db, &["bogus".into()], &[]).is_err(),
+            "unknown provider ids are rejected"
+        );
+    }
+
+    #[test]
     fn persists_provider_and_key_and_removal_reverts_to_wiktionary() {
         let mut db = Connection::open_in_memory().unwrap();
         db.execute_batch(include_str!("schema.sql")).unwrap();
-        assert_eq!(read_settings(&db).unwrap(), (None, "wiktionary".into()));
-        assert!(select(&db, "krdict").is_err());
+        assert!(select(&mut db, "krdict").is_err());
         for invalid in [
             "",
             "1234",
@@ -286,19 +511,27 @@ mod tests {
         }
         let key = "0123456789ABCDEF0123456789ABCDEF";
         assert_eq!(save_key(&db, &format!(" {} ", key)).unwrap(), key);
-        select(&db, "krdict").unwrap();
+        select(&mut db, "krdict").unwrap();
         assert_eq!(
-            read_settings(&db).unwrap(),
-            (Some(key.into()), "krdict".into())
+            provider_settings(&db).unwrap().order[0],
+            "krdict",
+            "legacy select still puts the chosen provider first"
         );
-        assert!(select(&db, "invalid").is_err());
+        assert!(select(&mut db, "invalid").is_err());
         db.execute(
             "INSERT INTO app_settings(key,value) VALUES('other_setting','unchanged')",
             [],
         )
         .unwrap();
         remove_key(&mut db).unwrap();
-        assert_eq!(read_settings(&db).unwrap(), (None, "wiktionary".into()));
+        let settings = provider_settings(&db).unwrap();
+        let removed_key = settings.key;
+        let enabled = settings.enabled;
+        assert_eq!(removed_key, None);
+        assert!(
+            !enabled.iter().any(|id| id == "krdict"),
+            "removing the key disables KRDict"
+        );
         assert_eq!(
             db.query_row(
                 "SELECT value FROM app_settings WHERE key='other_setting'",

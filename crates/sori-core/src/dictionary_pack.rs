@@ -18,6 +18,19 @@ pub fn init(directory: PathBuf) -> Result<(), String> {
 }
 
 const DEFAULT_PACK: &str = "krdict-basic.sqlite3";
+const DEFAULT_MANIFEST: &str = "krdict-basic.json";
+
+/// Version and entry count of the bundled pack, from its manifest, when the
+/// dictionaries directory has been initialized and the manifest is readable.
+pub fn manifest_info() -> Option<(String, i64)> {
+    let path = DICTIONARIES.get()?.join(DEFAULT_MANIFEST);
+    let manifest: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
+    Some((
+        manifest.get("version")?.as_str()?.to_string(),
+        manifest.get("entries")?.as_i64()?,
+    ))
+}
 
 /// Look up a term in the bundled dictionary. A missing/unreadable pack is an
 /// error; a word the pack doesn't contain is an empty result.

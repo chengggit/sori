@@ -46,6 +46,7 @@ export type Command =
   | "dictionary:lookup"
   | "dictionary:settings"
   | "dictionary:saveKey"
+  | "dictionary:saveOrder"
   | "dictionary:select"
   | "dictionary:removeKey"
   | "shell:openExternal"

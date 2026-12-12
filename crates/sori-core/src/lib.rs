@@ -109,8 +109,38 @@ fn input(payload: &Value) -> Result<Value, String> {
         .ok_or_else(|| "Provide input.".to_string())
 }
 
-fn dictionary_settings(has_key: bool, provider: String) -> Value {
-    json!({ "provider": provider, "hasKey": has_key })
+fn dictionary_settings(
+    has_key: bool,
+    order: Vec<String>,
+    enabled: Vec<String>,
+    built_in: Option<(String, i64)>,
+) -> Value {
+    let provider = enabled
+        .first()
+        .or_else(|| order.first())
+        .cloned()
+        .unwrap_or_else(|| "offline".to_string());
+    json!({
+        "provider": provider,
+        "order": order,
+        "enabled": enabled,
+        "hasKey": has_key,
+        "builtIn": built_in.map(|(version, entries)| json!({ "version": version, "entries": entries })),
+    })
+}
+
+fn string_list(payload: &Value, key: &str) -> Vec<String> {
+    payload
+        .get(key)
+        .and_then(Value::as_array)
+        .map(|values| {
+            values
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Single entry point for the Node addon. Uses the shared `{ok, data, error}`
@@ -313,8 +343,8 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
                     dictionary.lookup(&term)
                 }
                 "krdict" => {
-                    let (key, _) = krdict::read_settings(&library()?.connection()?)?;
-                    let key = key.ok_or_else(|| "Save a KRDict API key first.".to_string())?;
+                    let key = krdict::read_key(&library()?.connection()?)?
+                        .ok_or_else(|| "Save a KRDict API key first.".to_string())?;
                     krdict::lookup(&term, &key)
                 }
                 "offline" => dictionary_pack::lookup(&term),
@@ -322,8 +352,19 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             }
         })()),
         "dictionary:settings" => bridge::reply((|| {
-            let (key, provider) = krdict::read_settings(&library()?.connection()?)?;
-            Ok(dictionary_settings(key.is_some(), provider))
+            let settings = krdict::provider_settings(&library()?.connection()?)?;
+            Ok(dictionary_settings(
+                settings.key.is_some(),
+                settings.order,
+                settings.enabled,
+                dictionary_pack::manifest_info(),
+            ))
+        })()),
+        "dictionary:saveOrder" => bridge::reply((|| {
+            let order = string_list(payload, "order");
+            let enabled = string_list(payload, "enabled");
+            let mut connection = library()?.connection()?;
+            krdict::save_provider_order(&mut connection, &order, &enabled)
         })()),
         "dictionary:saveKey" => bridge::reply((|| {
             let key = text(payload, "key")?;
@@ -331,7 +372,8 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
         })()),
         "dictionary:select" => bridge::reply((|| {
             let provider = text(payload, "provider")?;
-            krdict::select(&library()?.connection()?, &provider)
+            let mut connection = library()?.connection()?;
+            krdict::select(&mut connection, &provider)
         })()),
         "dictionary:removeKey" => bridge::reply((|| {
             let mut connection = library()?.connection()?;
@@ -432,8 +474,22 @@ mod tests {
 
     #[test]
     fn dictionary_settings_never_return_the_key() {
-        let value = dictionary_settings(true, "krdict".into());
-        assert_eq!(value, json!({"provider": "krdict", "hasKey": true}));
+        let value = dictionary_settings(
+            true,
+            vec!["krdict".into(), "offline".into()],
+            vec!["krdict".into()],
+            Some(("2026-11".into(), 54_134)),
+        );
+        assert_eq!(
+            value,
+            json!({
+                "provider": "krdict",
+                "order": ["krdict", "offline"],
+                "enabled": ["krdict"],
+                "hasKey": true,
+                "builtIn": {"version": "2026-11", "entries": 54134},
+            })
+        );
         assert!(value.get("key").is_none());
     }
 
