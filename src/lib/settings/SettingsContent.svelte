@@ -32,9 +32,7 @@
   }
   function providerDetail(id: string) {
     if (id === "offline")
-      return model.builtIn
-        ? `Offline · ${model.builtIn.entries.toLocaleString()} entries · ${model.builtIn.version} snapshot`
-        : "Offline";
+      return model.builtIn ? `Offline · ${model.builtIn.version} snapshot` : "Offline";
     if (id === "wiktionary") return "Online";
     if (id === "krdict")
       return model.hasKrdictKey ? "Online · API key saved" : "Online · add a key to use";
@@ -109,8 +107,8 @@
   </nav>
   <div class="category" hidden={category !== "general"}><GeneralSettings /></div>
   <div class="category" hidden={category !== "dictionaries"}>
-    <section class="settings-form" data-testid="dictionary-settings" aria-label="Dictionary">
-      <h2>Dictionary</h2>
+    <section class="settings-form" data-testid="dictionary-settings" aria-label="Dictionaries">
+      <h2>Dictionaries</h2>
       <div class="field">
         <ReorderableList
           items={model.order}
@@ -128,8 +126,8 @@
               onchange={() => toggleProvider(id)}
             />
             <span class="min-w-0 flex-1">
-              <span class="block text-sm">{providerLabel(id)}</span>
-              <span class="block text-xs text-muted-foreground">{providerDetail(id)}</span>
+              <span class="block text-xs">{providerLabel(id)}</span>
+              <span class="block text-[10px] text-muted-foreground">{providerDetail(id)}</span>
             </span>
           {/snippet}
         </ReorderableList>
@@ -151,6 +149,7 @@
         <div class="field">
           <span class="field-label">KRDict API key</span>
           <Input
+            class="placeholder:text-xs"
             type="password"
             aria-label="KRDict API key"
             autocomplete="off"
@@ -236,7 +235,7 @@
     gap: 8px;
   }
   .field-label {
-    font-size: 14px;
+    font-size: 12px;
     font-weight: 600;
   }
   :global(.settings-form) {

@@ -132,7 +132,7 @@ test("settings section headings sit the same distance above their controls", asy
   );
   await category(page, "Analysis").click();
   const dictionaryGap = await headingControlGap(
-    page.getByTestId("dictionary-settings").getByText("Dictionary", { exact: true }),
+    page.getByTestId("dictionary-settings").getByText("Dictionaries", { exact: true }),
     page.getByTestId("dictionary-settings").locator(".field").first(),
   );
   expect(dictionaryGap).toBe(14);
