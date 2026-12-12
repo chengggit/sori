@@ -1,19 +1,16 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { Settings, BookOpen, Download, Plus, Trash2, X } from "@lucide/svelte";
+  import { Settings, BookOpen, Trash2 } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Checkbox } from "$lib/components/ui/checkbox";
   import { loadEmbedSettings } from "$lib/dictionary/embed-settings";
   import {
-    cancelDictionaryDownload,
     dictionaryPacks,
-    downloadDictionaryPack,
     removeDictionaryPack,
     type DictionaryProvider,
     type InstalledPack,
   } from "$lib/dictionary/lookup";
   import { DICTIONARY_PACK_CATALOG } from "$lib/dictionary/pack-catalog";
-  import { platform } from "../../platform";
   import GeneralSettings from "./GeneralSettings.svelte";
   import EmbeddedSettings from "./EmbeddedSettings.svelte";
   import ReorderableList from "./ReorderableList.svelte";
@@ -28,10 +25,6 @@
   } = $props();
   const model = new SettingsModel();
   let installedPacks = $state<InstalledPack[]>([]);
-  let downloads = $state<Record<string, { received: number; total: number | null }>>({});
-  function formatMb(bytes: number) {
-    return `${(bytes / 1_000_000).toFixed(1)} MB`;
-  }
   async function loadInstalledPacks() {
     try {
       const reply = await dictionaryPacks();
@@ -53,43 +46,13 @@
   }
   function providerDetail(id: string) {
     if (id === "offline")
-      return model.builtIn
-        ? `Built-in · Offline · ${model.builtIn.version} snapshot`
-        : "Built-in · Offline";
+      return model.builtIn ? `${model.builtIn.version} snapshot` : "Built-in";
     if (id.startsWith("offline:")) {
       const packId = id.slice("offline:".length);
       const installed = installedPacks.find((pack) => pack.id === packId);
-      if (installed?.version) return `Offline · ${installed.version} snapshot`;
-      return "Offline download";
+      return installed?.version ? `${installed.version} snapshot` : "";
     }
     return "";
-  }
-  const cleanError = (message: string) =>
-    message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "");
-  async function downloadPack(entry: (typeof DICTIONARY_PACK_CATALOG)[number]) {
-    downloads[entry.id] = { received: 0, total: entry.sizeBytes };
-    try {
-      const reply = await downloadDictionaryPack(entry);
-      delete downloads[entry.id];
-      if (reply.ok) {
-        await loadInstalledPacks();
-        const providerId = `offline:${entry.id}` as DictionaryProvider;
-        if (!model.order.includes(providerId)) {
-          await model.saveOrder([...model.order, providerId], model.enabled);
-        }
-        await model.loadDictionary();
-      } else {
-        model.dictionary.error = cleanError(reply.error);
-      }
-    } catch (error) {
-      delete downloads[entry.id];
-      model.dictionary.error = cleanError(error instanceof Error ? error.message : String(error));
-    }
-  }
-  async function addPackToList(packId: string) {
-    const providerId = `offline:${packId}` as DictionaryProvider;
-    await model.saveOrder([...model.order, providerId], model.enabled);
-    await loadInstalledPacks();
   }
   async function removePack(packId: string) {
     const providerId = `offline:${packId}` as DictionaryProvider;
@@ -121,23 +84,9 @@
     const unsubscribe = loadEmbedSettings();
     void loadInstalledPacks();
     void model.loadDictionary();
-    const unsubscribeDownloads = platform.onEvent("dictionary-download", (payload) => {
-      const data = (
-        payload as {
-          name?: string;
-          payload?: { packId?: unknown; received?: unknown; total?: unknown };
-        }
-      )?.payload;
-      if (!data || typeof data.packId !== "string" || typeof data.received !== "number") return;
-      downloads[data.packId] = {
-        received: data.received,
-        total: typeof data.total === "number" ? data.total : null,
-      };
-    });
     return () => {
       model.dispose();
       unsubscribe();
-      unsubscribeDownloads();
     };
   });
 </script>
@@ -194,70 +143,6 @@
                 <Trash2 size={14} />
               </Button>
             {/if}
-          {/snippet}
-          {#snippet afterRows()}
-            {#each DICTIONARY_PACK_CATALOG as entry (entry.id)}
-              {@const providerId = `offline:${entry.id}` as DictionaryProvider}
-              {#if !model.order.includes(providerId)}
-                {@const installed = installedPacks.find((pack) => pack.id === entry.id)}
-                {@const downloading = downloads[entry.id]}
-                <li class="pending-dictionary-row">
-                  <span
-                    aria-hidden="true"
-                    class="inline-block size-4 shrink-0 rounded-[5px] border border-dashed border-muted-foreground/60"
-                  ></span>
-                  <span class="min-w-0 flex-1">
-                    <span class="block text-xs">{entry.name}</span>
-                    <span class="block text-[10px] text-muted-foreground">
-                      {#if downloading}
-                        Downloading… {downloading.total
-                          ? `${Math.round((downloading.received / downloading.total) * 100)}%`
-                          : formatMb(downloading.received)}
-                      {:else if installed}
-                        {installed.version ? `Offline · ${installed.version} snapshot` : "Offline"}
-                      {:else}
-                        {formatMb(entry.sizeBytes)}
-                      {/if}
-                    </span>
-                  </span>
-                  {#if downloading}
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      class="text-muted-foreground"
-                      disabled={model.dictionary.busy}
-                      aria-label="Cancel download"
-                      onclick={() => void cancelDictionaryDownload(entry.id)}
-                    >
-                      <X size={15} />
-                    </Button>
-                  {:else if installed}
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      class="text-muted-foreground"
-                      disabled={model.dictionary.busy}
-                      aria-label="Add to list"
-                      onclick={() => void addPackToList(entry.id)}
-                    >
-                      <Plus size={15} />
-                    </Button>
-                  {:else}
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      class="text-muted-foreground"
-                      disabled={model.dictionary.busy}
-                      aria-label={`Download ${entry.name}`}
-                      title={`Download ${entry.name}`}
-                      onclick={() => void downloadPack(entry)}
-                    >
-                      <Download size={15} />
-                    </Button>
-                  {/if}
-                </li>
-              {/if}
-            {/each}
           {/snippet}
         </ReorderableList>
         <p class="hint">Dictionaries are tried in this order until one has a definition.</p>
@@ -348,15 +233,6 @@
   .settings-error {
     color: var(--destructive);
     font-size: 12px;
-  }
-  .pending-dictionary-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 0;
-    min-width: 0;
-    user-select: none;
-    touch-action: none;
   }
   @media (max-width: 640px) {
     .settings-layout {

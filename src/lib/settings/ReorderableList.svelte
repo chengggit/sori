@@ -9,14 +9,12 @@
     onReorder,
     disabled = false,
     children,
-    afterRows,
   }: {
     items: string[];
     itemLabel: (id: string) => string;
     onReorder: (items: string[]) => void;
     disabled?: boolean;
     children: Snippet<[{ id: string; index: number; dragging: boolean }]>;
-    afterRows?: Snippet;
   } = $props();
 
   type Drag = {
@@ -188,9 +186,6 @@
       </span>
     </li>
   {/each}
-  {#if afterRows}
-    {@render afterRows()}
-  {/if}
 </ul>
 
 <style>
