@@ -193,6 +193,36 @@ test("KRDict selection, validation, write-only replacement and removal show cano
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("dictionary priority can be reordered repeatedly and persists", async ({ page }) => {
+  await seed(page);
+  await category(page, "Analysis").click();
+  const names = () =>
+    page
+      .locator('[data-testid="dictionary-settings"] .reorderable-list > li:not(.drag-placeholder)')
+      .allInnerTexts()
+      .then((texts) => texts.map((text) => text.split("\n")[0].trim()));
+  await expect.poll(names).toEqual(["Wiktionary", "Basic Korean Dictionary (built-in)", "KRDict"]);
+
+  await page
+    .getByRole("button", { name: "Reorder Basic Korean Dictionary (built-in)", exact: true })
+    .focus();
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(names).toEqual(["Basic Korean Dictionary (built-in)", "Wiktionary", "KRDict"]);
+
+  await page
+    .getByTestId("dictionary-settings")
+    .getByRole("button", { name: "Reorder KRDict", exact: true })
+    .focus();
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(names).toEqual(["Basic Korean Dictionary (built-in)", "KRDict", "Wiktionary"]);
+
+  // Both reorders persisted through saveOrder (the mock seed's in-page
+  // state resets on reload, so assert against the stored core state).
+  await expect
+    .poll(() => page.evaluate(() => (window as any).settingsCore.order))
+    .toEqual(["offline", "krdict", "wiktionary"]);
+});
+
 test("Settings has no Connections category and keeps dictionary controls", async ({ page }) => {
   await seed(page, "/#/library");
   await page.getByTestId("nav-settings").click();

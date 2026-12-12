@@ -134,7 +134,12 @@ export async function dictionarySettings(): Promise<Response<DictionarySettings>
 }
 
 export function saveDictionaryOrder(order: DictionaryProvider[], enabled: DictionaryProvider[]) {
-  return platform.invoke<null>("dictionary:saveOrder", { order, enabled });
+  // Copy explicitly: callers pass reactive state proxies, which Electron's
+  // IPC structured clone rejects ("An object could not be cloned").
+  return platform.invoke<null>("dictionary:saveOrder", {
+    order: [...order],
+    enabled: [...enabled],
+  });
 }
 
 export function saveDictionaryKey(key: string) {

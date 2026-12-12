@@ -6,7 +6,9 @@ import {
   enabledProviders,
   lookupWithFallback,
   normalizeDictionarySettings,
+  saveDictionaryOrder,
   type DictionaryDefinition,
+  type DictionaryProvider,
 } from "./lookup";
 
 // The mocked bridge is a function property, not a method that needs a receiver.
@@ -98,6 +100,19 @@ describe("lookupWithFallback chain", () => {
     const reply = await lookupWithFallback("겠", ["offline"], "EP");
     expect(seen).toEqual(["겠", "겠-"]);
     expect(reply.data?.[0].text).toBe("will");
+  });
+});
+
+describe("saveDictionaryOrder", () => {
+  it("sends plain copies of the provider arrays across the bridge", async () => {
+    invoke.mockResolvedValue({ ok: true, data: null, error: "" });
+    const order: DictionaryProvider[] = ["offline", "wiktionary"];
+    const enabled: DictionaryProvider[] = ["offline"];
+    await saveDictionaryOrder(order, enabled);
+    expect(invoke).toHaveBeenCalledWith("dictionary:saveOrder", { order, enabled });
+    const payload = invoke.mock.calls[0]?.[1] as { order: unknown[]; enabled: unknown[] };
+    expect(payload.order).not.toBe(order);
+    expect(payload.enabled).not.toBe(enabled);
   });
 });
 

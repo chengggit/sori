@@ -21,17 +21,24 @@ export class SettingsModel {
   }
   async loadDictionary() {
     this.dictionary.loading = true;
-    const reply = await dictionarySettings();
-    if (!this.active) return;
-    this.dictionary.loading = false;
-    this.dictionary.error = reply.ok ? "" : reply.error;
-    if (reply.ok && reply.data) {
-      this.dictionary.ready = true;
-      this.order = reply.data.order;
-      this.enabled = reply.data.enabled;
-      this.builtIn = reply.data.builtIn ?? null;
-      this.hasKrdictKey = reply.data.hasKey;
-      this.krdictKey = "";
+    try {
+      const reply = await dictionarySettings();
+      if (!this.active) return;
+      this.dictionary.error = reply.ok ? "" : reply.error;
+      if (reply.ok && reply.data) {
+        this.dictionary.ready = true;
+        this.order = reply.data.order;
+        this.enabled = reply.data.enabled;
+        this.builtIn = reply.data.builtIn ?? null;
+        this.hasKrdictKey = reply.data.hasKey;
+        this.krdictKey = "";
+      }
+    } catch (error) {
+      if (this.active) {
+        this.dictionary.error = error instanceof Error ? error.message : String(error);
+      }
+    } finally {
+      this.dictionary.loading = false;
     }
   }
   private async mutate(command: () => Promise<Response<null>>, message: string) {
@@ -39,15 +46,22 @@ export class SettingsModel {
     if (state.busy || state.loading || !state.ready) return;
     state.busy = true;
     state.error = state.message = "";
-    const reply = await command();
-    if (!this.active) return;
-    if (!reply.ok) state.error = reply.error;
-    else {
-      await this.loadDictionary();
+    try {
+      const reply = await command();
       if (!this.active) return;
-      state.message = message;
+      if (!reply.ok) state.error = reply.error;
+      else {
+        await this.loadDictionary();
+        if (!this.active) return;
+        state.message = message;
+      }
+    } catch (error) {
+      if (this.active) {
+        state.error = error instanceof Error ? error.message : String(error);
+      }
+    } finally {
+      state.busy = false;
     }
-    state.busy = false;
   }
   saveOrder(order: DictionaryProvider[], enabled: DictionaryProvider[]) {
     this.order = order;
