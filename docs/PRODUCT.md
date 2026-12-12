@@ -28,7 +28,6 @@ vocabulary with its original context.
 - The built-in Basic Korean Dictionary pack provides Korean-to-English definitions
   offline and is the default provider. (The same dictionary was previously available
   online through the KRDict API; the bundled pack replaces that provider.)
-- Wiktionary provides online Korean-to-English definitions without an API key.
 - Providers form a user-ordered priority list: lookups try each enabled dictionary in
   order until one has a definition. If every provider fails, the last error remains
   visible.

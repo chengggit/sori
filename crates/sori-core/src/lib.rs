@@ -8,12 +8,12 @@ mod dictionary;
 mod dictionary_pack;
 mod document_import;
 mod documents;
-mod krdict;
 mod library_jobs;
 mod library_service;
 mod nlp;
 mod process;
 mod progress;
+mod providers;
 mod subtitles;
 mod video_library;
 mod video_transcript;
@@ -334,21 +334,16 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let provider = payload
                 .get("provider")
                 .and_then(Value::as_str)
-                .unwrap_or("wiktionary");
+                .unwrap_or("offline");
             match provider {
-                "wiktionary" => {
-                    let dictionary = dictionary::Dictionary::new()
-                        .map_err(|error| format!("Could not start dictionary lookup: {error}"))?;
-                    dictionary.lookup(&term)
-                }
                 _ if provider == "offline" || provider.starts_with("offline:") => {
                     dictionary_pack::lookup_provider(provider, &term)
                 }
-                _ => Err("Choose Wiktionary or the built-in dictionary.".into()),
+                _ => Err("Unknown dictionary provider.".into()),
             }
         })()),
         "dictionary:settings" => bridge::reply((|| {
-            let settings = krdict::provider_settings(&library()?.connection()?)?;
+            let settings = providers::provider_settings(&library()?.connection()?)?;
             Ok(dictionary_settings(
                 settings.order,
                 settings.enabled,
@@ -360,7 +355,7 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let order = string_list(payload, "order");
             let enabled = string_list(payload, "enabled");
             let mut connection = library()?.connection()?;
-            krdict::save_provider_order(&mut connection, &order, &enabled)
+            providers::save_provider_order(&mut connection, &order, &enabled)
         })()),
         "youtube:metadata" => bridge::reply((|| {
             let id = text(payload, "id")?;
@@ -456,9 +451,9 @@ mod tests {
     }
 
     #[test]
-    fn dictionary_settings_never_return_the_key() {
+    fn dictionary_settings_shape() {
         let value = dictionary_settings(
-            vec!["offline".into(), "wiktionary".into()],
+            vec!["offline".into(), "offline:en-wiktionary".into()],
             vec!["offline".into()],
             Some(("2026-11".into(), 54_134)),
         );
@@ -466,13 +461,11 @@ mod tests {
             value,
             json!({
                 "provider": "offline",
-                "order": ["offline", "wiktionary"],
+                "order": ["offline", "offline:en-wiktionary"],
                 "enabled": ["offline"],
                 "builtIn": {"version": "2026-11", "entries": 54134},
             })
         );
-        assert!(value.get("key").is_none());
-        assert!(value.get("hasKey").is_none());
     }
 
     #[test]

@@ -189,21 +189,31 @@ test("dictionary priority can be reordered repeatedly and persists", async ({ pa
       .allInnerTexts()
       .then((texts) => texts.map((text) => text.split("\n")[0].trim()));
   const handles = () => page.getByTestId("dictionary-settings").locator(".drag-handle");
+  // Initially only the built-in pack is in the list; the downloadable
+  // Wiktionary pack trails it as a pending row.
+  await expect.poll(names).toEqual(["KRDict (한국어기초사전)", "Wiktionary"]);
+
+  await page
+    .getByTestId("dictionary-settings")
+    .getByRole("button", { name: "Download Wiktionary", exact: true })
+    .evaluate((el) => (el as HTMLElement).click());
+  await expect
+    .poll(() => page.evaluate(() => (window as any).settingsCore.order))
+    .toEqual(["offline", "offline:en-wiktionary"]);
+
+  await handles().nth(1).focus();
+  await page.keyboard.press("ArrowUp");
   await expect.poll(names).toEqual(["Wiktionary", "KRDict (한국어기초사전)"]);
 
   await handles().nth(1).focus();
   await page.keyboard.press("ArrowUp");
   await expect.poll(names).toEqual(["KRDict (한국어기초사전)", "Wiktionary"]);
 
-  await handles().nth(1).focus();
-  await page.keyboard.press("ArrowUp");
-  await expect.poll(names).toEqual(["Wiktionary", "KRDict (한국어기초사전)"]);
-
   // Both reorders persisted through saveOrder (the mock seed's in-page
   // state resets on reload, so assert against the stored core state).
   await expect
     .poll(() => page.evaluate(() => (window as any).settingsCore.order))
-    .toEqual(["wiktionary", "offline"]);
+    .toEqual(["offline", "offline:en-wiktionary"]);
 });
 
 test("downloadable dictionary installs, joins the priority list, and can be removed", async ({
@@ -212,15 +222,16 @@ test("downloadable dictionary installs, joins the priority list, and can be remo
   await seed(page);
   await category(page, "Analysis").click();
   const section = page.getByTestId("dictionary-settings");
-  await expect(section.getByText("English Wiktionary", { exact: true })).toBeVisible();
-  await section.getByRole("button", { name: "Download", exact: true }).click();
-
-  await expect(section.getByRole("button", { name: "Add to list", exact: true })).toBeVisible();
+  // The downloadable pack trails the priority list as a pending row with
+  // a download icon instead of a drag handle.
+  await expect(section.getByText("Wiktionary", { exact: true })).toBeVisible();
   await section
-    .getByRole("button", { name: "Add to list", exact: true })
+    .getByRole("button", { name: "Download Wiktionary", exact: true })
     .evaluate((el) => (el as HTMLElement).click());
 
-  const english = section.getByRole("checkbox", { name: "English Wiktionary", exact: true });
+  // On completion it auto-joins the priority list as a normal row,
+  // disabled until enabled.
+  const english = section.getByRole("checkbox", { name: "Wiktionary", exact: true });
   await expect(english).toBeVisible();
   await expect(english).not.toBeChecked();
   await english.check();
@@ -233,17 +244,15 @@ test("downloadable dictionary installs, joins the priority list, and can be remo
       })),
     )
     .toEqual({
-      order: ["wiktionary", "offline", "offline:en-wiktionary"],
-      enabled: ["wiktionary", "offline", "offline:en-wiktionary"],
+      order: ["offline", "offline:en-wiktionary"],
+      enabled: ["offline", "offline:en-wiktionary"],
     });
 
   await section
     .getByRole("button", { name: "Remove download", exact: true })
     .evaluate((el) => (el as HTMLElement).click());
-  await expect(section.getByRole("button", { name: "Download", exact: true })).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => (window as any).settingsCore.order))
-    .toEqual(["wiktionary", "offline"]);
+  await expect(section.getByRole("button", { name: "Download Wiktionary", exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as any).settingsCore.order)).toEqual(["offline"]);
 });
 
 test("Settings has no Connections category and keeps dictionary controls", async ({ page }) => {
@@ -369,7 +378,9 @@ test("Settings load failures stay separate from offline preferences and recover 
     (window as any).settingsFail = false;
   });
   await page.getByRole("button", { name: "Retry dictionary settings" }).click();
-  await expect(builtIn).toBeEnabled();
+  // Built-in is the only enabled provider, so its checkbox stays disabled.
+  await expect(builtIn).toBeChecked();
+  await expect(builtIn).toBeDisabled();
   await expect(page.getByLabel("KRDict API key", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Retry YouTube settings" })).toHaveCount(0);
 });

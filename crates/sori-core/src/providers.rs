@@ -2,7 +2,7 @@ use rusqlite::{Connection, OptionalExtension};
 
 /// Built-in offline dictionary provider id.
 pub const BUILT_IN_PROVIDER: &str = "offline";
-const KNOWN_PROVIDERS: [&str; 2] = ["offline", "wiktionary"];
+const KNOWN_PROVIDERS: [&str; 1] = ["offline"];
 
 fn read_setting(db: &Connection, key: &str) -> Result<Option<String>, String> {
     db.query_row(
@@ -53,13 +53,14 @@ pub struct ProviderSettings {
     pub enabled: Vec<String>,
 }
 
-/// Provider priority order and enabled set. Derived from the legacy single
-/// `analysis_dictionary` choice when no explicit order has been saved: a
-/// stored Wiktionary choice stays first and enabled, otherwise only the
-/// built-in dictionary is enabled — online providers are opt-in. (A legacy
-/// KRDict choice lands on the built-in first: same source dictionary.)
+/// Provider priority order and enabled set. All lookup providers are
+/// offline packs now; the order is the saved list sanitized to valid
+/// provider ids (stale ids from removed providers drop out), with the
+/// built-in appended when missing. Without a saved order the built-in
+/// dictionary leads and is the only enabled provider. (The legacy
+/// single-provider `analysis_dictionary` setting is no longer read: its
+/// KRDict and Wiktionary choices both resolve to offline packs.)
 pub fn provider_settings(db: &Connection) -> Result<ProviderSettings, String> {
-    let legacy = read_setting(db, "analysis_dictionary")?;
     let stored_order = read_setting(db, "analysis_dictionary_order")?;
     let order = if stored_order.is_some() {
         let mut order = deduped(parse_provider_list(stored_order));
@@ -69,27 +70,27 @@ pub fn provider_settings(db: &Connection) -> Result<ProviderSettings, String> {
             }
         }
         order
-    } else if legacy.as_deref() == Some("wiktionary") {
-        vec!["wiktionary".into(), BUILT_IN_PROVIDER.into()]
     } else {
-        vec![BUILT_IN_PROVIDER.into(), "wiktionary".into()]
+        vec![BUILT_IN_PROVIDER.into()]
     };
     let stored_enabled = read_setting(db, "analysis_dictionary_enabled")?;
-    let enabled = if stored_enabled.is_some() {
+    let mut enabled = if stored_enabled.is_some() {
         deduped(
             parse_provider_list(stored_enabled)
                 .into_iter()
                 .filter(|id| order.contains(id))
                 .collect(),
         )
-    } else if legacy.as_deref() == Some("wiktionary") {
-        vec!["wiktionary".into(), BUILT_IN_PROVIDER.into()]
-            .into_iter()
-            .filter(|id| order.contains(id))
-            .collect()
-    } else {
+    } else if order.iter().any(|id| id == BUILT_IN_PROVIDER) {
         vec![BUILT_IN_PROVIDER.into()]
+    } else {
+        Vec::new()
     };
+    if enabled.is_empty() {
+        if let Some(first) = order.first() {
+            enabled.push(first.clone());
+        }
+    }
     Ok(ProviderSettings { order, enabled })
 }
 
@@ -133,37 +134,30 @@ pub fn is_source_url(url: &str) -> bool {
 mod tests {
     use super::*;
     #[test]
-    fn provider_order_defaults_to_built_in_and_migrates_legacy_choice() {
+    fn defaults_to_built_in_only_and_ignores_legacy_choices() {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch(include_str!("schema.sql")).unwrap();
-        // Never configured: built-in dictionary leads and is the only
-        // enabled provider — online dictionaries are opt-in.
+        // Never configured: built-in dictionary is the only provider and
+        // the only enabled one — all lookup providers are offline packs.
         let settings = provider_settings(&db).unwrap();
-        assert_eq!(
-            settings.order,
-            vec!["offline".to_string(), "wiktionary".to_string()]
-        );
+        assert_eq!(settings.order, vec!["offline".to_string()]);
         assert_eq!(settings.enabled, vec!["offline".to_string()]);
-        // An explicit legacy Wiktionary choice stays first and enabled.
-        write_setting(&db, "analysis_dictionary", "wiktionary").unwrap();
-        let settings = provider_settings(&db).unwrap();
-        assert_eq!(
-            settings.order,
-            vec!["wiktionary".to_string(), "offline".to_string()]
-        );
-        assert_eq!(
-            settings.enabled,
-            vec!["wiktionary".to_string(), "offline".to_string()]
-        );
-        // A stale legacy KRDict choice (provider removed) is ignored and
-        // lands on the built-in first, like a fresh install.
-        write_setting(&db, "analysis_dictionary", "krdict").unwrap();
-        let settings = provider_settings(&db).unwrap();
-        assert_eq!(
-            settings.order,
-            vec!["offline".to_string(), "wiktionary".to_string()]
-        );
-        assert_eq!(settings.enabled, vec!["offline".to_string()]);
+        // Legacy single-provider choices (Wiktionary/KRDict online) no
+        // longer have any effect.
+        for legacy in ["wiktionary", "krdict"] {
+            write_setting(&db, "analysis_dictionary", legacy).unwrap();
+            let settings = provider_settings(&db).unwrap();
+            assert_eq!(
+                settings.order,
+                vec!["offline".to_string()],
+                "legacy {legacy}"
+            );
+            assert_eq!(
+                settings.enabled,
+                vec!["offline".to_string()],
+                "legacy {legacy}"
+            );
+        }
     }
 
     #[test]
@@ -172,21 +166,19 @@ mod tests {
         db.execute_batch(include_str!("schema.sql")).unwrap();
         save_provider_order(
             &mut db,
-            &["wiktionary".into(), "offline".into()],
-            &["offline".into()],
+            &["offline:en-wiktionary".into(), "offline".into()],
+            &["offline:en-wiktionary".into()],
         )
         .unwrap();
         let settings = provider_settings(&db).unwrap();
-        assert_eq!(settings.order, vec!["wiktionary", "offline"]);
-        assert_eq!(settings.enabled, vec!["offline"]);
-        assert!(
-            save_provider_order(&mut db, &["bogus".into()], &[]).is_err(),
-            "unknown provider ids are rejected"
-        );
-        assert!(
-            save_provider_order(&mut db, &["krdict".into()], &[]).is_err(),
-            "the removed online KRDict provider is no longer valid"
-        );
+        assert_eq!(settings.order, vec!["offline:en-wiktionary", "offline"]);
+        assert_eq!(settings.enabled, vec!["offline:en-wiktionary"]);
+        for invalid in ["bogus", "wiktionary", "krdict"] {
+            assert!(
+                save_provider_order(&mut db, &[invalid.into()], &[]).is_err(),
+                "provider {invalid} is not valid"
+            );
+        }
     }
 
     #[test]
@@ -198,12 +190,7 @@ mod tests {
             [],
         )
         .unwrap();
-        save_provider_order(
-            &mut db,
-            &["offline".into(), "wiktionary".into()],
-            &["offline".into()],
-        )
-        .unwrap();
+        save_provider_order(&mut db, &["offline".into()], &["offline".into()]).unwrap();
         assert_eq!(
             db.query_row(
                 "SELECT value FROM app_settings WHERE key='other_setting'",

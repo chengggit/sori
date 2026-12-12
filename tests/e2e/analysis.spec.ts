@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-async function seed(page: Page, offline = false, provider = "wiktionary") {
+async function seed(page: Page, offline = false, provider = "offline") {
   await page.addInitScript(
     ({ offline, provider }) => {
       let saved: any = null;
@@ -36,15 +36,15 @@ async function seed(page: Page, offline = false, provider = "wiktionary") {
               provider === "offline"
                 ? {
                     provider,
-                    order: ["offline", "wiktionary"],
-                    enabled: ["offline", "wiktionary"],
+                    order: ["offline"],
+                    enabled: ["offline"],
                     builtIn: { version: "2026-11", entries: 54134 },
                   }
                 : { provider, hasKey: provider === "krdict" };
           if (command === "dictionary:lookup") {
             if (
               payload.term === "-었" &&
-              payload.provider === "wiktionary" &&
+              payload.provider === "offline" &&
               !offline &&
               !(window as any).lookupFail
             )
@@ -60,6 +60,8 @@ async function seed(page: Page, offline = false, provider = "wiktionary") {
                   },
                 ],
               };
+            if ((window as any).offlineEmpty && payload.provider === "offline")
+              return { ok: true, data: [], error: "" };
             if (
               offline ||
               (window as any).lookupFail ||
@@ -67,7 +69,7 @@ async function seed(page: Page, offline = false, provider = "wiktionary") {
             )
               return { ok: false, data: null, error: "Dictionary is offline." };
             data =
-              payload.provider === "wiktionary" && payload.term === "개발하다"
+              payload.provider === "offline" && payload.term === "개발하다"
                 ? [
                     definition(
                       "develop; exploit — To make land, natural resources, etc., useful, or easy to utilize.",
@@ -243,44 +245,43 @@ test("analysis panel visual baselines", async ({ page }) => {
     .screenshot({ path: "test-results/analysis-baseline/save.png" });
 });
 
-test("empty built-in results fall back to Wiktionary", async ({ page }) => {
+test("empty built-in results show no definitions", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).offlineEmpty = true;
+  });
   await seed(page, false, "offline");
-  await expect(page.getByRole("button", { name: "Select meaning 1", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Select meaning 1", exact: true })).toHaveCount(0);
   expect(
-    await page.evaluate(() =>
-      (window as any).analysisCalls.some(
-        (call: any) => call.command === "dictionary:lookup" && call.payload.provider === "wiktionary",
+    await page.evaluate(() => [
+      ...new Set(
+        (window as any).analysisCalls
+          .filter((call: any) => call.command === "dictionary:lookup")
+          .map((call: any) => call.payload.provider),
       ),
-    ),
-  ).toBe(true);
+    ]),
+  ).toEqual(["offline"]);
 });
 
 test("dictionary failures show the last fallback error", async ({ page }) => {
   await seed(page, true, "offline");
   await expect(page.getByTestId("dictionary-error")).toContainText("offline");
   expect(
-    await page.evaluate(() =>
-      (window as any).analysisCalls
-        .filter((call: any) => call.command === "dictionary:lookup")
-        .map((call: any) => call.payload.provider),
-    ),
-  ).toEqual(["offline", "wiktionary"]);
+    await page.evaluate(() => [
+      ...new Set(
+        (window as any).analysisCalls
+          .filter((call: any) => call.command === "dictionary:lookup")
+          .map((call: any) => call.payload.provider),
+      ),
+    ]),
+  ).toEqual(["offline"]);
 });
 
-test("built-in errors fall back to Wiktionary definitions", async ({ page }) => {
+test("built-in errors are shown without a fallback", async ({ page }) => {
   await page.addInitScript(() => {
     (window as any).offlineFail = true;
   });
   await seed(page, false, "offline");
-  await expect(page.getByRole("button", { name: "Select meaning 1", exact: true })).toBeVisible();
-  await expect(page.getByTestId("dictionary-error")).toHaveCount(0);
-  expect(
-    await page.evaluate(() =>
-      (window as any).analysisCalls
-        .filter((call: any) => call.command === "dictionary:lookup")
-        .map((call: any) => call.payload.provider),
-    ),
-  ).toContain("wiktionary");
+  await expect(page.getByTestId("dictionary-error")).toContainText("Dictionary is offline.");
 });
 
 test("breakdown fetches lexical meanings independently of the current dictionary result", async ({

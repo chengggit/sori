@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { Settings, BookOpen } from "@lucide/svelte";
+  import { Settings, BookOpen, Download, Plus, Trash2, X } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Checkbox } from "$lib/components/ui/checkbox";
   import { loadEmbedSettings } from "$lib/dictionary/embed-settings";
@@ -42,7 +42,6 @@
   }
   function providerLabel(id: string) {
     if (id === "offline") return "KRDict (한국어기초사전)";
-    if (id === "wiktionary") return "Wiktionary";
     if (id.startsWith("offline:")) {
       const packId = id.slice("offline:".length);
       const catalogEntry = DICTIONARY_PACK_CATALOG.find((entry) => entry.id === packId);
@@ -57,7 +56,6 @@
       return model.builtIn
         ? `Built-in · Offline · ${model.builtIn.version} snapshot`
         : "Built-in · Offline";
-    if (id === "wiktionary") return "Online";
     if (id.startsWith("offline:")) {
       const packId = id.slice("offline:".length);
       const installed = installedPacks.find((pack) => pack.id === packId);
@@ -73,6 +71,10 @@
       delete downloads[entry.id];
       if (reply.ok) {
         await loadInstalledPacks();
+        const providerId = `offline:${entry.id}` as DictionaryProvider;
+        if (!model.order.includes(providerId)) {
+          await model.saveOrder([...model.order, providerId], model.enabled);
+        }
         await model.loadDictionary();
       } else {
         model.dictionary.error = reply.error;
@@ -162,6 +164,10 @@
           onReorder={(order) => void model.saveOrder(order as DictionaryProvider[], model.enabled)}
         >
           {#snippet children({ id }: { id: string; index: number; dragging: boolean })}
+            {@const packId = id.startsWith("offline:") ? id.slice("offline:".length) : null}
+            {@const catalogEntry = packId
+              ? DICTIONARY_PACK_CATALOG.find((entry) => entry.id === packId)
+              : undefined}
             <Checkbox
               label={providerLabel(id)}
               showLabel={false}
@@ -174,6 +180,73 @@
               <span class="block text-xs">{providerLabel(id)}</span>
               <span class="block text-[10px] text-muted-foreground">{providerDetail(id)}</span>
             </span>
+            {#if packId && catalogEntry}
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                disabled={model.dictionary.busy}
+                aria-label="Remove download"
+                title="Remove download"
+                onclick={() => void removePack(packId)}
+              >
+                <Trash2 size={14} />
+              </Button>
+            {/if}
+          {/snippet}
+          {#snippet afterRows()}
+            {#each DICTIONARY_PACK_CATALOG as entry (entry.id)}
+              {@const providerId = `offline:${entry.id}` as DictionaryProvider}
+              {#if !model.order.includes(providerId)}
+                {@const installed = installedPacks.find((pack) => pack.id === entry.id)}
+                {@const downloading = downloads[entry.id]}
+                <li class="pending-dictionary-row">
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-xs">{entry.name}</span>
+                    <span class="block text-[10px] text-muted-foreground">
+                      {#if downloading}
+                        Downloading… {downloading.total
+                          ? `${Math.round((downloading.received / downloading.total) * 100)}%`
+                          : formatMb(downloading.received)}
+                      {:else}
+                        {entry.description} · {formatMb(entry.sizeBytes)}
+                      {/if}
+                    </span>
+                  </span>
+                  {#if downloading}
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={model.dictionary.busy}
+                      aria-label="Cancel download"
+                      onclick={() => void cancelDictionaryDownload(entry.id)}
+                    >
+                      <X size={15} />
+                    </Button>
+                  {:else if installed}
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={model.dictionary.busy}
+                      aria-label="Add to list"
+                      onclick={() => void addPackToList(entry.id)}
+                    >
+                      <Plus size={15} />
+                    </Button>
+                  {:else}
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={model.dictionary.busy}
+                      aria-label={`Download ${entry.name}`}
+                      title={`Download ${entry.name}`}
+                      onclick={() => void downloadPack(entry)}
+                    >
+                      <Download size={15} />
+                    </Button>
+                  {/if}
+                </li>
+              {/if}
+            {/each}
           {/snippet}
         </ReorderableList>
         <p class="hint">
@@ -181,67 +254,6 @@
           works offline.
         </p>
       </div>
-      {#if DICTIONARY_PACK_CATALOG.length}
-        <h3>More dictionaries</h3>
-        {#each DICTIONARY_PACK_CATALOG as entry (entry.id)}
-          {@const installed = installedPacks.find((pack) => pack.id === entry.id)}
-          {@const downloading = downloads[entry.id]}
-          {@const providerId = `offline:${entry.id}` as DictionaryProvider}
-          <div class="flex items-center gap-3">
-            <span class="min-w-0 flex-1">
-              <span class="block text-sm">{entry.name}</span>
-              <span class="block text-xs text-muted-foreground">
-                {entry.description} · {formatMb(entry.sizeBytes)}
-              </span>
-            </span>
-            {#if downloading}
-              <span class="text-xs text-muted-foreground">
-                Downloading… {downloading.total
-                  ? `${Math.round((downloading.received / downloading.total) * 100)}%`
-                  : formatMb(downloading.received)}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={model.dictionary.busy}
-                onclick={() => void cancelDictionaryDownload(entry.id)}
-              >
-                Cancel
-              </Button>
-            {:else if installed}
-              {#if model.order.includes(providerId)}
-                <span class="text-xs text-muted-foreground">In your list</span>
-              {:else}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={model.dictionary.busy}
-                  onclick={() => void addPackToList(entry.id)}
-                >
-                  Add to list
-                </Button>
-              {/if}
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={model.dictionary.busy}
-                onclick={() => void removePack(entry.id)}
-              >
-                Remove download
-              </Button>
-            {:else}
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={model.dictionary.busy || downloading !== undefined}
-                onclick={() => void downloadPack(entry)}
-              >
-                Download
-              </Button>
-            {/if}
-          </div>
-        {/each}
-      {/if}
       {#if model.dictionary.loading}<p role="status" class="hint">
           Loading dictionary settings…
         </p>{:else if !model.dictionary.ready}<Button
@@ -328,6 +340,15 @@
   .settings-error {
     color: var(--destructive);
     font-size: 12px;
+  }
+  .pending-dictionary-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0 4px 22px;
+    min-width: 0;
+    user-select: none;
+    touch-action: none;
   }
   @media (max-width: 640px) {
     .settings-layout {

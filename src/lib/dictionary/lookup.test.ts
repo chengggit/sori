@@ -42,7 +42,7 @@ beforeEach(() => {
 describe("lookupWithFallback chain", () => {
   it("stops at the first provider with definitions", async () => {
     routeByProvider({ offline: [ok([definition("school")])] });
-    const reply = await lookupWithFallback("학교", ["offline", "wiktionary"]);
+    const reply = await lookupWithFallback("학교", ["offline", "offline:en-wiktionary"]);
     expect(reply.data?.[0].text).toBe("school");
     expect(invoke).toHaveBeenCalledTimes(1);
   });
@@ -50,34 +50,40 @@ describe("lookupWithFallback chain", () => {
   it("advances past empty results and errors in order", async () => {
     routeByProvider({
       offline: [ok([])],
-      wiktionary: [ok([definition("school")])],
+      "offline:en-wiktionary": [ok([definition("school")])],
     });
-    const reply = await lookupWithFallback("학교", ["offline", "wiktionary"]);
+    const reply = await lookupWithFallback("학교", ["offline", "offline:en-wiktionary"]);
     expect(reply.data?.[0].text).toBe("school");
-    expect(invoke.mock.calls.map((call) => call[1]?.provider)).toEqual(["offline", "wiktionary"]);
+    expect(invoke.mock.calls.map((call) => call[1]?.provider)).toEqual([
+      "offline",
+      "offline:en-wiktionary",
+    ]);
 
     invoke.mockClear();
     routeByProvider({
       offline: [fail("pack missing")],
-      wiktionary: [ok([definition("school")])],
+      "offline:en-wiktionary": [ok([definition("school")])],
     });
-    const retry = await lookupWithFallback("학교", ["offline", "wiktionary"]);
+    const retry = await lookupWithFallback("학교", ["offline", "offline:en-wiktionary"]);
     expect(retry.data?.[0].text).toBe("school");
-    expect(invoke.mock.calls.map((call) => call[1]?.provider)).toEqual(["offline", "wiktionary"]);
+    expect(invoke.mock.calls.map((call) => call[1]?.provider)).toEqual([
+      "offline",
+      "offline:en-wiktionary",
+    ]);
   });
 
   it("advances when POS filtering empties a result", async () => {
     routeByProvider({
       offline: [ok([definition("some noun", "Noun")])],
-      wiktionary: [ok([definition("an ending", "Ending")])],
+      "offline:en-wiktionary": [ok([definition("an ending", "Ending")])],
     });
-    const reply = await lookupWithFallback("겠", ["offline", "wiktionary"], "EF");
+    const reply = await lookupWithFallback("겠", ["offline", "offline:en-wiktionary"], "EF");
     expect(reply.data?.[0].text).toBe("an ending");
   });
 
   it("returns the last error when every provider fails", async () => {
-    routeByProvider({ offline: [fail("pack missing")], wiktionary: [fail("503")] });
-    const reply = await lookupWithFallback("학교", ["offline", "wiktionary"]);
+    routeByProvider({ offline: [fail("pack missing")], "offline:en-wiktionary": [fail("503")] });
+    const reply = await lookupWithFallback("학교", ["offline", "offline:en-wiktionary"]);
     expect(reply).toEqual(fail("503"));
   });
 
@@ -88,8 +94,14 @@ describe("lookupWithFallback chain", () => {
   });
 
   it("respects the total time budget between providers", async () => {
-    routeByProvider({ offline: [ok([])], wiktionary: [ok([definition("school")])] });
-    const reply = await lookupWithFallback("학교", ["offline", "wiktionary"], undefined, undefined, 0);
+    routeByProvider({ offline: [ok([])], "offline:en-wiktionary": [ok([definition("school")])] });
+    const reply = await lookupWithFallback(
+      "학교",
+      ["offline", "offline:en-wiktionary"],
+      undefined,
+      undefined,
+      0,
+    );
     expect(reply.data).toEqual([]);
     expect(invoke).toHaveBeenCalledTimes(1);
   });
@@ -110,7 +122,7 @@ describe("lookupWithFallback chain", () => {
 describe("saveDictionaryOrder", () => {
   it("sends plain copies of the provider arrays across the bridge", async () => {
     invoke.mockResolvedValue({ ok: true, data: null, error: "" });
-    const order: DictionaryProvider[] = ["offline", "wiktionary"];
+    const order: DictionaryProvider[] = ["offline", "offline:en-wiktionary"];
     const enabled: DictionaryProvider[] = ["offline"];
     await saveDictionaryOrder(order, enabled);
     expect(invoke).toHaveBeenCalledWith("dictionary:saveOrder", { order, enabled });
@@ -123,29 +135,29 @@ describe("saveDictionaryOrder", () => {
 describe("normalizeDictionarySettings", () => {
   it("derives order and enabled from a legacy single-provider reply", () => {
     const settings = normalizeDictionarySettings({ provider: "wiktionary" });
-    expect(settings.order).toEqual(["wiktionary", "offline"]);
-    expect(settings.enabled).toEqual(["wiktionary", "offline"]);
-    expect(enabledProviders(settings)).toEqual(["wiktionary", "offline"]);
-    expect(settings.provider).toBe("wiktionary");
+    expect(settings.order).toEqual(["offline"]);
+    expect(settings.enabled).toEqual(["offline"]);
+    expect(enabledProviders(settings)).toEqual(["offline"]);
+    expect(settings.provider).toBe("offline");
   });
 
   it("enabledProviders follows priority order, not enabled-list order", () => {
     const settings = normalizeDictionarySettings({
       provider: "offline",
-      order: ["offline", "wiktionary"],
-      enabled: ["wiktionary", "offline"],
+      order: ["offline", "offline:en-wiktionary"],
+      enabled: ["offline:en-wiktionary", "offline"],
     });
-    expect(enabledProviders(settings)).toEqual(["offline", "wiktionary"]);
+    expect(enabledProviders(settings)).toEqual(["offline", "offline:en-wiktionary"]);
   });
 
   it("keeps the core-provided order and enabled lists", () => {
     const settings = normalizeDictionarySettings({
       provider: "offline",
-      order: ["offline", "wiktionary"],
+      order: ["offline", "offline:en-wiktionary"],
       enabled: ["offline"],
       builtIn: { version: "2026-11", entries: 54134 },
     });
-    expect(settings.order).toEqual(["offline", "wiktionary"]);
+    expect(settings.order).toEqual(["offline", "offline:en-wiktionary"]);
     expect(enabledProviders(settings)).toEqual(["offline"]);
     expect(settings.builtIn).toEqual({ version: "2026-11", entries: 54134 });
   });

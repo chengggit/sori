@@ -18,7 +18,7 @@ export type DictionaryPackCatalogEntry = {
 export const DICTIONARY_PACK_CATALOG: DictionaryPackCatalogEntry[] = [
   {
     id: "en-wiktionary",
-    name: "English Wiktionary",
+    name: "Wiktionary",
     description: "English definitions from Wiktionary, available offline.",
     version: "2026-10",
     sizeBytes: 7217152,

@@ -350,7 +350,7 @@ fn validate_definition(definition: Option<&Definition>) -> Result<(), String> {
         || definition.term.trim().is_empty()
         || definition.term.chars().count() > 100
         || (definition.source_url != crate::dictionary::source_url(&definition.term)
-            && !crate::krdict::is_source_url(&definition.source_url)
+            && !crate::providers::is_source_url(&definition.source_url)
             && !(definition.custom && definition.source_url.is_empty()))
         || definition
             .note

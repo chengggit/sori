@@ -2,7 +2,7 @@ import type { DictionarySessionCache } from "./session-cache";
 import type { Response } from "../../envelope";
 import { platform } from "../../platform";
 
-export type DictionaryProvider = "wiktionary" | "offline" | `offline:${string}`;
+export type DictionaryProvider = "offline" | `offline:${string}`;
 
 export type DictionaryDefinition = {
   term: string;
@@ -28,7 +28,7 @@ type RawDictionarySettings = {
   builtIn?: { version: string; entries: number } | null;
 };
 
-const KNOWN_PROVIDERS: DictionaryProvider[] = ["offline", "wiktionary"];
+const KNOWN_PROVIDERS: DictionaryProvider[] = ["offline"];
 
 function isValidProvider(id: unknown): id is DictionaryProvider {
   return (
