@@ -1,4 +1,5 @@
 /resources/kiwi/
+/resources/dictionaries/
 /.cache/
 .DS_Store
 .env

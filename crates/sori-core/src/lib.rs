@@ -5,6 +5,7 @@
 mod bridge;
 mod db;
 mod dictionary;
+mod dictionary_pack;
 mod document_import;
 mod documents;
 mod krdict;
@@ -43,6 +44,12 @@ pub fn init(resources: PathBuf) -> Result<(), String> {
     ANALYZER
         .set(Mutex::new(analyzer))
         .map_err(|_| "Korean analyzer was already initialized.".to_string())
+}
+
+/// Point the offline dictionary lookup at a directory of dictionary packs
+/// (see `scripts/build-dictionary-pack.mjs`). Safe to call again after success.
+pub fn init_dictionaries(directory: PathBuf) -> Result<(), String> {
+    dictionary_pack::init(directory)
 }
 
 /// Open (and migrate) the library database in `directory`. Safe to call again.
@@ -310,7 +317,8 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
                     let key = key.ok_or_else(|| "Save a KRDict API key first.".to_string())?;
                     krdict::lookup(&term, &key)
                 }
-                _ => Err("Choose Wiktionary or KRDict.".into()),
+                "offline" => dictionary_pack::lookup(&term),
+                _ => Err("Choose Wiktionary, KRDict, or the built-in dictionary.".into()),
             }
         })()),
         "dictionary:settings" => bridge::reply((|| {

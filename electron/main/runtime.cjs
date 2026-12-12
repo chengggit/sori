@@ -30,6 +30,10 @@ function loadNative() {
       ? join(app.getAppPath(), "resources", "kiwi")
       : join(process.resourcesPath, "kiwi");
     addon.init(resources);
+    const dictionaries = !app.isPackaged
+      ? join(app.getAppPath(), "resources", "dictionaries")
+      : join(process.resourcesPath, "dictionaries");
+    addon.initDictionaries(dictionaries);
     addon.initLibrary(app.getPath("userData"));
     return addon;
   } catch (error) {

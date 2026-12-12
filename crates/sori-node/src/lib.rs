@@ -11,6 +11,12 @@ pub fn init(resources_dir: String) -> Result<()> {
     sori_core::init(PathBuf::from(resources_dir)).map_err(Error::from_reason)
 }
 
+/// Point the offline dictionary lookup at a directory of dictionary packs.
+#[napi]
+pub fn init_dictionaries(directory: String) -> Result<()> {
+    sori_core::init_dictionaries(PathBuf::from(directory)).map_err(Error::from_reason)
+}
+
 /// Open and migrate the local library database at startup.
 #[napi]
 pub fn init_library(directory: String) -> Result<()> {
