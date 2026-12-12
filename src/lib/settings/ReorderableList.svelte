@@ -1,5 +1,6 @@
 <script lang="ts">
   import { GripVertical } from "@lucide/svelte";
+  import { onDestroy } from "svelte";
   import type { Snippet } from "svelte";
 
   let {
@@ -27,6 +28,54 @@
   };
   let drag = $state<Drag | null>(null);
 
+  type Settle = {
+    id: string;
+    residual: number;
+    hold: boolean;
+    released: boolean;
+  };
+  let settle = $state<Settle | null>(null);
+  let settleFrame = 0;
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
+  let unmounted = false;
+
+  function cancelSettleTimers() {
+    cancelAnimationFrame(settleFrame);
+    settleFrame = 0;
+    clearTimeout(settleTimer);
+    settleTimer = undefined;
+  }
+  function clearSettle() {
+    cancelSettleTimers();
+    settle = null;
+  }
+  onDestroy(() => {
+    unmounted = true;
+    cancelSettleTimers();
+  });
+  function scheduleSettle(id: string) {
+    cancelSettleTimers();
+    settleFrame = requestAnimationFrame(() => {
+      settleFrame = requestAnimationFrame(() => {
+        settleFrame = 0;
+        const current = settle;
+        if (unmounted || !current || current.id !== id) return;
+        settle = { ...current, hold: false };
+        settleFrame = requestAnimationFrame(() => {
+          settleFrame = 0;
+          const next = settle;
+          if (unmounted || !next || next.id !== id) return;
+          settle = { ...next, released: true };
+          settleTimer = setTimeout(() => {
+            settleTimer = undefined;
+            if (unmounted || settle?.id !== id) return;
+            settle = null;
+          }, 160);
+        });
+      });
+    });
+  }
+
   function move(id: string, to: number) {
     if (disabled) return;
     const order = [...items],
@@ -50,6 +99,7 @@
     event.preventDefault();
     handle.setPointerCapture(event.pointerId);
     const rowHeight = row.getBoundingClientRect().height;
+    clearSettle();
     drag = {
       id,
       from: index,
@@ -67,15 +117,28 @@
   }
   function endDrag() {
     if (!drag) return;
-    if (drag.to !== drag.from) move(drag.id, drag.to);
-    drag = null;
+    const { id, from, to, offset, step } = drag;
+    if (to !== from) {
+      const residual = offset - (to - from) * step;
+      drag = null;
+      settle = { id, residual, hold: true, released: false };
+      move(id, to);
+      scheduleSettle(id);
+    } else {
+      drag = null;
+    }
   }
   function rowTransform(id: string) {
-    if (!drag) return "";
-    if (id === drag.id) return `translateY(${drag.offset}px) scale(1.02)`;
-    const index = items.indexOf(id);
-    if (index === drag.to && drag.to !== drag.from) {
-      return `translateY(${drag.to > drag.from ? -drag.step : drag.step}px)`;
+    if (drag) {
+      if (id === drag.id) return `translateY(${drag.offset}px) scale(1.02)`;
+      const index = items.indexOf(id);
+      if (index === drag.to && drag.to !== drag.from) {
+        return `translateY(${drag.to > drag.from ? -drag.step : drag.step}px)`;
+      }
+      return "";
+    }
+    if (settle && settle.id === id && !settle.released) {
+      return `translateY(${settle.residual}px) scale(1.02)`;
     }
     return "";
   }
@@ -88,7 +151,7 @@
   }
 </script>
 
-<ul class="reorderable-list">
+<ul class={["reorderable-list", { "is-settling": settle?.hold }]}>
   {#if drag}
     <li
       class="drag-placeholder"
@@ -99,7 +162,10 @@
   {/if}
   {#each items as id, index (id)}
     <li
-      class={{ "is-dragging": drag?.id === id }}
+      class={{
+        "is-dragging": drag?.id === id,
+        "is-settling-row": settle?.id === id,
+      }}
       style:transform={rowTransform(id)}
       onpointerdown={(event) => startDrag(event, id, index)}
       onpointermove={moveDrag}
@@ -139,6 +205,9 @@
     min-width: 0;
     position: relative;
     transition: transform 140ms ease-out;
+  }
+  .reorderable-list.is-settling li {
+    transition: none;
   }
   .reorderable-list li.is-dragging {
     cursor: grabbing;
