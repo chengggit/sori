@@ -21,9 +21,9 @@
   const model = new SettingsModel();
   const showKrdictFields = $derived(model.enabled.includes("krdict"));
   function providerLabel(id: string) {
-    if (id === "offline") return "Basic Korean Dictionary (built-in)";
+    if (id === "offline") return "KRDict (한국어기초사전)";
     if (id === "wiktionary") return "Wiktionary";
-    if (id === "krdict") return "KRDict";
+    if (id === "krdict") return "KRDict (한국어기초사전)";
     if (id.startsWith("offline:")) {
       const suffix = id.slice("offline:".length).replace(/-/g, " ");
       return suffix.charAt(0).toUpperCase() + suffix.slice(1);
@@ -32,7 +32,9 @@
   }
   function providerDetail(id: string) {
     if (id === "offline")
-      return model.builtIn ? `Offline · ${model.builtIn.version} snapshot` : "Offline";
+      return model.builtIn
+        ? `Built-in · Offline · ${model.builtIn.version} snapshot`
+        : "Built-in · Offline";
     if (id === "wiktionary") return "Online";
     if (id === "krdict")
       return model.hasKrdictKey ? "Online · API key saved" : "Online · add a key to use";

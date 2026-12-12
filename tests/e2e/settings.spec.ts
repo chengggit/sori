@@ -146,7 +146,8 @@ test("KRDict selection, validation, write-only replacement and removal show cano
   await category(page, "Analysis").click();
   const krdict = page
     .getByTestId("dictionary-settings")
-    .getByRole("checkbox", { name: "KRDict", exact: true });
+    .getByRole("checkbox", { name: "KRDict (한국어기초사전)", exact: true })
+    .nth(1);
   const key = page.getByLabel("KRDict API key", { exact: true });
   const saved = "0123456789abcdef0123456789abcdef";
   const mask = "•".repeat(32);
@@ -201,20 +202,22 @@ test("dictionary priority can be reordered repeatedly and persists", async ({ pa
       .locator('[data-testid="dictionary-settings"] .reorderable-list > li:not(.drag-placeholder)')
       .allInnerTexts()
       .then((texts) => texts.map((text) => text.split("\n")[0].trim()));
-  await expect.poll(names).toEqual(["Wiktionary", "Basic Korean Dictionary (built-in)", "KRDict"]);
+  const handles = () => page.getByTestId("dictionary-settings").locator(".drag-handle");
+  await expect
+    .poll(names)
+    .toEqual(["Wiktionary", "KRDict (한국어기초사전)", "KRDict (한국어기초사전)"]);
 
-  await page
-    .getByRole("button", { name: "Reorder Basic Korean Dictionary (built-in)", exact: true })
-    .focus();
+  await handles().nth(1).focus();
   await page.keyboard.press("ArrowUp");
-  await expect.poll(names).toEqual(["Basic Korean Dictionary (built-in)", "Wiktionary", "KRDict"]);
+  await expect
+    .poll(names)
+    .toEqual(["KRDict (한국어기초사전)", "Wiktionary", "KRDict (한국어기초사전)"]);
 
-  await page
-    .getByTestId("dictionary-settings")
-    .getByRole("button", { name: "Reorder KRDict", exact: true })
-    .focus();
+  await handles().nth(2).focus();
   await page.keyboard.press("ArrowUp");
-  await expect.poll(names).toEqual(["Basic Korean Dictionary (built-in)", "KRDict", "Wiktionary"]);
+  await expect
+    .poll(names)
+    .toEqual(["KRDict (한국어기초사전)", "KRDict (한국어기초사전)", "Wiktionary"]);
 
   // Both reorders persisted through saveOrder (the mock seed's in-page
   // state resets on reload, so assert against the stored core state).
@@ -234,7 +237,10 @@ test("Settings has no Connections category and keeps dictionary controls", async
   await category(page, "Analysis").click();
   await expect(dialog.getByTestId("dictionary-settings")).toBeVisible();
   await expect(
-    dialog.getByRole("checkbox", { name: "Basic Korean Dictionary (built-in)", exact: true }),
+    dialog
+      .getByTestId("dictionary-settings")
+      .getByRole("checkbox", { name: "KRDict (한국어기초사전)", exact: true })
+      .first(),
   ).toBeVisible();
 });
 
@@ -337,7 +343,8 @@ test("Settings load failures stay separate from offline preferences and recover 
   await expect(page.getByRole("alert")).toHaveText("Could not read connection settings.");
   const krdict = page
     .getByTestId("dictionary-settings")
-    .getByRole("checkbox", { name: "KRDict", exact: true });
+    .getByRole("checkbox", { name: "KRDict (한국어기초사전)", exact: true })
+    .nth(1);
   await expect(krdict).toBeDisabled();
   await page.evaluate(() => {
     (window as any).settingsFail = false;
