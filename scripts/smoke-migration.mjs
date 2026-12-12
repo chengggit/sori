@@ -84,6 +84,8 @@ try {
   }
   const title = upgraded.prepare("SELECT title FROM documents WHERE id=7").get().title;
   if (title !== "한국어") throw new Error("Existing data was lost.");
+  const version = upgraded.prepare("PRAGMA user_version").get().user_version;
+  if (version !== 2) throw new Error(`Schema version was not upgraded to 2 (got ${version}).`);
   upgraded.close();
 
   console.log("Migration smoke: OK");
