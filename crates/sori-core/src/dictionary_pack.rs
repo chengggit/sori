@@ -72,7 +72,7 @@ pub fn lookup_provider(provider: &str, term: &str) -> Result<Vec<Definition>, St
         return Err("Unknown dictionary provider.".into());
     };
     let path = resolve_pack(id)?;
-    lookup_in_pack(&path, term)
+    lookup_in_pack_with(&path, term, &|headword| source_url_for(id, headword))
 }
 
 fn read_meta(path: &Path) -> BTreeMap<String, String> {
@@ -160,7 +160,16 @@ pub fn manifest_info() -> Option<(String, i64)> {
     ))
 }
 
+#[cfg(test)]
 pub fn lookup_in_pack(path: &Path, term: &str) -> Result<Vec<Definition>, String> {
+    lookup_in_pack_with(path, term, &search_url)
+}
+
+fn lookup_in_pack_with(
+    path: &Path,
+    term: &str,
+    make_source_url: &dyn Fn(&str) -> String,
+) -> Result<Vec<Definition>, String> {
     let term = term.trim();
     if term.is_empty() || term.chars().count() > 100 || term.chars().any(char::is_control) {
         return Err("Enter a word of up to 100 characters.".into());
@@ -201,7 +210,7 @@ pub fn lookup_in_pack(path: &Path, term: &str) -> Result<Vec<Definition>, String
         definitions.push(Definition {
             term: headword.clone(),
             part_of_speech: pos,
-            source_url: search_url(&headword),
+            source_url: make_source_url(&headword),
             text,
             hanja,
             custom: false,
@@ -209,6 +218,17 @@ pub fn lookup_in_pack(path: &Path, term: &str) -> Result<Vec<Definition>, String
         });
     }
     Ok(definitions)
+}
+
+/// Source-entry URL for a definition, by pack: the Wiktionary pack links
+/// to the Wiktionary entry it came from; other packs use the KRDict
+/// English search for the headword.
+fn source_url_for(pack_id: &str, term: &str) -> String {
+    if pack_id == "en-wiktionary" {
+        crate::dictionary::source_url(term)
+    } else {
+        search_url(term)
+    }
 }
 
 fn search_url(term: &str) -> String {
@@ -401,6 +421,18 @@ mod tests {
         assert!(!overridden.bundled);
 
         std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn source_urls_match_the_pack_source() {
+        assert_eq!(
+            source_url_for("en-wiktionary", "학교"),
+            "https://en.wiktionary.org/wiki/%ED%95%99%EA%B5%90#Korean"
+        );
+        assert_eq!(
+            source_url_for("krdict-basic", "학교"),
+            "https://krdict.korean.go.kr/eng/dicMarinerSearch/search?mainSearchWord=%ED%95%99%EA%B5%90"
+        );
     }
 
     #[test]
