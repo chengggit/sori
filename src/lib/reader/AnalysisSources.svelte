@@ -13,7 +13,7 @@
         ...Object.values(model.partMeanings).flat(),
         ...(model.saved?.definition ? [model.saved.definition] : []),
       ]
-        .filter((definition) => definition.sourceUrl.startsWith("https://"))
+        .filter((definition) => definition.sourceUrl.startsWith("https://") && !definition.custom)
         .map((definition) => [
           `${normalizeSourceUrl(definition.sourceUrl)}\0${definition.term}`,
           definition,
@@ -43,6 +43,22 @@
           </span>
         </p>
       {/each}
+      {#if sources.some((source) => !source.sourceUrl.includes("wiktionary.org"))}
+        <p>
+          KRDict definitions are from the Basic Korean Dictionary (National Institute of Korean
+          Language) and licensed under
+          <a
+            href="https://creativecommons.org/licenses/by-sa/2.0/kr/"
+            class="underline"
+            onclick={(event) => {
+              event.preventDefault();
+              void openExternal("https://creativecommons.org/licenses/by-sa/2.0/kr/");
+            }}
+          >
+            CC BY-SA 2.0 KR
+          </a>.
+        </p>
+      {/if}
       {#if sources.some((source) => source.sourceUrl.includes("wiktionary.org"))}
         <p>
           Wiktionary definitions are licensed under
