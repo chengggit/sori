@@ -377,7 +377,7 @@ test("native resource paths resolve from the application root in dev and package
     const initialized = [];
     const addon = {
       init: (path) => initialized.push(path),
-      initDictionaries: (path) => initialized.push(path),
+      initDictionaries: (bundled, user) => initialized.push(bundled, user),
       initLibrary: (path) => initialized.push(path),
     };
     const addonPath = isPackaged
@@ -402,7 +402,8 @@ test("native resource paths resolve from the application root in dev and package
     assert.equal(loadNative(), addon);
     assert.equal(initialized[0], isPackaged ? "/bundle/kiwi" : "/repo/resources/kiwi");
     assert.equal(initialized[1], isPackaged ? "/bundle/dictionaries" : "/repo/resources/dictionaries");
-    assert.equal(initialized[2], "/temp/library");
+    assert.equal(initialized[2], "/temp/library/dictionaries");
+    assert.equal(initialized[3], "/temp/library");
     assert.equal(toolPath("ffmpeg"), isPackaged ? "/bundle/bin/ffmpeg" : "ffmpeg");
   }
 });

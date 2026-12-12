@@ -1,44 +1,163 @@
-use std::{path::Path, path::PathBuf, sync::OnceLock};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    sync::OnceLock,
+};
 
 use rusqlite::{Connection, OpenFlags};
+use serde::Serialize;
 use url::Url;
 
 use crate::dictionary::Definition;
 
-static DICTIONARIES: OnceLock<PathBuf> = OnceLock::new();
+static BUNDLED_DICTIONARIES: OnceLock<PathBuf> = OnceLock::new();
+static USER_DICTIONARIES: OnceLock<PathBuf> = OnceLock::new();
 
-/// Directory holding installed dictionary packs. Set once at startup.
-pub fn init(directory: PathBuf) -> Result<(), String> {
-    if DICTIONARIES.get().is_some() {
+/// Directories holding dictionary packs: the bundled (read-only) packs and
+/// downloaded user packs. Set once at startup. User packs win on id clashes.
+pub fn init(bundled: PathBuf, user: PathBuf) -> Result<(), String> {
+    if BUNDLED_DICTIONARIES.get().is_some() {
         return Ok(());
     }
-    DICTIONARIES
-        .set(directory)
+    BUNDLED_DICTIONARIES
+        .set(bundled)
+        .map_err(|_| "Dictionaries were already initialized.".to_string())?;
+    USER_DICTIONARIES
+        .set(user)
         .map_err(|_| "Dictionaries were already initialized.".to_string())
 }
 
-const DEFAULT_PACK: &str = "krdict-basic.sqlite3";
+const DEFAULT_PACK_ID: &str = "krdict-basic";
 const DEFAULT_MANIFEST: &str = "krdict-basic.json";
+
+#[derive(Debug, Serialize)]
+pub struct PackInfo {
+    pub id: String,
+    pub version: Option<String>,
+    pub entries: Option<i64>,
+    pub source: Option<String>,
+    pub license: Option<String>,
+    pub bundled: bool,
+}
+
+fn pack_file_name(id: &str) -> Option<String> {
+    if id.is_empty() || !id.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-') {
+        return None;
+    }
+    Some(format!("{id}.sqlite3"))
+}
+
+fn resolve_pack(id: &str) -> Result<PathBuf, String> {
+    let file = pack_file_name(id).ok_or_else(|| format!("Unknown dictionary pack: {id}"))?;
+    let candidates = [
+        USER_DICTIONARIES.get().map(|dir| dir.join(&file)),
+        BUNDLED_DICTIONARIES.get().map(|dir| dir.join(&file)),
+    ];
+    for candidate in candidates.into_iter().flatten() {
+        if candidate.exists() {
+            return Ok(candidate);
+        }
+    }
+    Err(format!("Offline dictionary pack '{id}' is not installed."))
+}
+
+/// Look up a term by provider id: `offline` (built-in pack) or
+/// `offline:<pack-id>` (a downloaded pack).
+pub fn lookup_provider(provider: &str, term: &str) -> Result<Vec<Definition>, String> {
+    let id = if provider == "offline" {
+        DEFAULT_PACK_ID
+    } else if let Some(id) = provider.strip_prefix("offline:") {
+        id
+    } else {
+        return Err("Unknown dictionary provider.".into());
+    };
+    let path = resolve_pack(id)?;
+    lookup_in_pack(&path, term)
+}
+
+fn read_meta(path: &Path) -> BTreeMap<String, String> {
+    let mut meta = BTreeMap::new();
+    let Ok(connection) = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    ) else {
+        return meta;
+    };
+    let Ok(mut statement) = connection.prepare("SELECT key, value FROM meta") else {
+        return meta;
+    };
+    let rows = statement.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    });
+    if let Ok(rows) = rows {
+        for row in rows.flatten() {
+            meta.insert(row.0, row.1);
+        }
+    }
+    meta
+}
+
+fn scan_packs_in(directory: &Path, bundled: bool, into: &mut BTreeMap<String, PackInfo>) {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("sqlite3") {
+            continue;
+        }
+        let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
+            continue;
+        };
+        let meta = read_meta(&path);
+        let id = meta
+            .get("pack_id")
+            .cloned()
+            .unwrap_or_else(|| stem.to_string());
+        into.insert(
+            id.clone(),
+            PackInfo {
+                entries: meta.get("entries").and_then(|value| value.parse().ok()),
+                version: meta.get("version").cloned(),
+                source: meta.get("source").cloned(),
+                license: meta.get("license").cloned(),
+                bundled,
+                id,
+            },
+        );
+    }
+}
+
+fn installed_packs_in(bundled: Option<&Path>, user: Option<&Path>) -> Vec<PackInfo> {
+    let mut packs = BTreeMap::new();
+    // Bundled first so user copies win on duplicate ids.
+    if let Some(directory) = bundled {
+        scan_packs_in(directory, true, &mut packs);
+    }
+    if let Some(directory) = user {
+        scan_packs_in(directory, false, &mut packs);
+    }
+    packs.into_values().collect()
+}
+
+/// All installed packs (bundled plus downloaded), sorted by pack id.
+pub fn installed_packs() -> Vec<PackInfo> {
+    installed_packs_in(
+        BUNDLED_DICTIONARIES.get().map(PathBuf::as_path),
+        USER_DICTIONARIES.get().map(PathBuf::as_path),
+    )
+}
 
 /// Version and entry count of the bundled pack, from its manifest, when the
 /// dictionaries directory has been initialized and the manifest is readable.
 pub fn manifest_info() -> Option<(String, i64)> {
-    let path = DICTIONARIES.get()?.join(DEFAULT_MANIFEST);
+    let path = BUNDLED_DICTIONARIES.get()?.join(DEFAULT_MANIFEST);
     let manifest: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
     Some((
         manifest.get("version")?.as_str()?.to_string(),
         manifest.get("entries")?.as_i64()?,
     ))
-}
-
-/// Look up a term in the bundled dictionary. A missing/unreadable pack is an
-/// error; a word the pack doesn't contain is an empty result.
-pub fn lookup(term: &str) -> Result<Vec<Definition>, String> {
-    let directory = DICTIONARIES
-        .get()
-        .ok_or_else(|| "Offline dictionary is not available.".to_string())?;
-    lookup_in_pack(&directory.join(DEFAULT_PACK), term)
 }
 
 pub fn lookup_in_pack(path: &Path, term: &str) -> Result<Vec<Definition>, String> {
@@ -218,6 +337,65 @@ mod tests {
 
         let absent = lookup_in_pack(&directory.join("absent.sqlite3"), "학교");
         assert!(absent.is_err(), "missing pack file must be an error");
+
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn installed_packs_lists_bundled_and_user_packs_with_user_winning() {
+        let directory = std::env::temp_dir().join(format!(
+            "sori-dict-packs-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let bundled_dir = directory.join("bundled");
+        let user_dir = directory.join("user");
+        std::fs::create_dir_all(&bundled_dir).unwrap();
+        std::fs::create_dir_all(&user_dir).unwrap();
+        let make_pack = |path: &Path, version: &str, entries: i64| {
+            let connection = Connection::open(path).unwrap();
+            connection
+                .execute_batch(
+                    "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                     CREATE TABLE entries(entry_id INTEGER PRIMARY KEY, headword TEXT NOT NULL);
+                     CREATE TABLE senses(entry_id INTEGER NOT NULL, sense_index INTEGER NOT NULL, en_gloss TEXT);",
+                )
+                .unwrap();
+            for (key, value) in [
+                ("pack_format", "1"),
+                ("pack_id", path.file_stem().unwrap().to_str().unwrap()),
+                ("version", version),
+                ("entries", &entries.to_string()),
+                ("source", "test source"),
+                ("license", "CC BY-SA"),
+            ] {
+                connection
+                    .execute("INSERT INTO meta VALUES (?1, ?2)", [key, value])
+                    .unwrap();
+            }
+        };
+        make_pack(&bundled_dir.join("krdict-basic.sqlite3"), "2026-11", 54134);
+        make_pack(&user_dir.join("en-wiktionary.sqlite3"), "2026-10", 53216);
+        make_pack(&user_dir.join("krdict-basic.sqlite3"), "2099-01", 1);
+
+        let packs = installed_packs_in(Some(&bundled_dir), Some(&user_dir));
+        assert_eq!(packs.len(), 2);
+        let downloaded = &packs[0];
+        assert_eq!(downloaded.id, "en-wiktionary");
+        assert_eq!(downloaded.version.as_deref(), Some("2026-10"));
+        assert_eq!(downloaded.entries, Some(53216));
+        assert!(!downloaded.bundled);
+        let overridden = &packs[1];
+        assert_eq!(overridden.id, "krdict-basic");
+        assert_eq!(
+            overridden.version.as_deref(),
+            Some("2099-01"),
+            "user copy wins"
+        );
+        assert!(!overridden.bundled);
 
         std::fs::remove_dir_all(directory).unwrap();
     }

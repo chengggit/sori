@@ -46,6 +46,7 @@ export type Command =
   | "dictionary:lookup"
   | "dictionary:settings"
   | "dictionary:saveOrder"
+  | "dictionary:packs"
   | "shell:openExternal"
   | "youtube:metadata"
   | "youtube:search"

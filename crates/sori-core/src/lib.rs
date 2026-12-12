@@ -46,10 +46,11 @@ pub fn init(resources: PathBuf) -> Result<(), String> {
         .map_err(|_| "Korean analyzer was already initialized.".to_string())
 }
 
-/// Point the offline dictionary lookup at a directory of dictionary packs
-/// (see `scripts/build-dictionary-pack.mjs`). Safe to call again after success.
-pub fn init_dictionaries(directory: PathBuf) -> Result<(), String> {
-    dictionary_pack::init(directory)
+/// Point the offline dictionary lookup at the bundled packs directory and
+/// the user-downloaded packs directory (see
+/// `scripts/build-dictionary-pack.mjs`). Safe to call again after success.
+pub fn init_dictionaries(bundled: PathBuf, user: PathBuf) -> Result<(), String> {
+    dictionary_pack::init(bundled, user)
 }
 
 /// Open (and migrate) the library database in `directory`. Safe to call again.
@@ -340,7 +341,9 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
                         .map_err(|error| format!("Could not start dictionary lookup: {error}"))?;
                     dictionary.lookup(&term)
                 }
-                "offline" => dictionary_pack::lookup(&term),
+                _ if provider == "offline" || provider.starts_with("offline:") => {
+                    dictionary_pack::lookup_provider(provider, &term)
+                }
                 _ => Err("Choose Wiktionary or the built-in dictionary.".into()),
             }
         })()),
@@ -352,6 +355,7 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
                 dictionary_pack::manifest_info(),
             ))
         })()),
+        "dictionary:packs" => bridge::reply(Ok(dictionary_pack::installed_packs())),
         "dictionary:saveOrder" => bridge::reply((|| {
             let order = string_list(payload, "order");
             let enabled = string_list(payload, "enabled");
