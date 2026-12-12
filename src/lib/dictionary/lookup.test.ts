@@ -161,9 +161,9 @@ describe("normalizeSourceUrl", () => {
 describe("normalizeDictionarySettings", () => {
   it("derives order and enabled from a legacy single-provider reply", () => {
     const settings = normalizeDictionarySettings({ provider: "wiktionary" });
-    expect(settings.order).toEqual(["offline"]);
-    expect(settings.enabled).toEqual(["offline"]);
-    expect(enabledProviders(settings)).toEqual(["offline"]);
+    expect(settings.order).toEqual(["offline", "offline:en-wiktionary"]);
+    expect(settings.enabled).toEqual(["offline", "offline:en-wiktionary"]);
+    expect(enabledProviders(settings)).toEqual(["offline", "offline:en-wiktionary"]);
     expect(settings.provider).toBe("offline");
   });
 

@@ -68,10 +68,10 @@ context even if you delete the original document or video.
 
 ## Dictionaries
 
-| Setting       | What it does                                                                                                                                                                                                                                                           |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dictionaries  | The built-in Basic Korean Dictionary is the default and works offline. Drag to reorder the priority list — Sori tries dictionaries in order until one has a definition. More dictionaries (such as English Wiktionary) can be downloaded and enabled in the same list. |
-| Embedded tabs | Naver, KRDict, Papago, and custom dictionaries show up beside Analysis. Turn them on or off and drag to reorder in settings.                                                                                                                                           |
+| Setting       | What it does                                                                                                                                                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dictionaries  | The built-in Basic Korean Dictionary is the default and works offline, with the bundled English Wiktionary pack enabled behind it as fallback. Drag to reorder the priority list — Sori tries dictionaries in order until one has a definition. |
+| Embedded tabs | Naver, KRDict, Papago, and custom dictionaries show up beside Analysis. Turn them on or off and drag to reorder in settings.                                                                                                                    |
 
 Custom dictionaries need a name and an HTTPS link, with `{word}` where the word goes.
 

@@ -6,8 +6,8 @@ import {
 import type { Response } from "../../envelope";
 
 export class SettingsModel {
-  order = $state<DictionaryProvider[]>(["offline"]);
-  enabled = $state<DictionaryProvider[]>(["offline"]);
+  order = $state<DictionaryProvider[]>(["offline", "offline:en-wiktionary"]);
+  enabled = $state<DictionaryProvider[]>(["offline", "offline:en-wiktionary"]);
   builtIn = $state<{ version: string; entries: number } | null>(null);
   dictionary = $state({ loading: true, busy: false, ready: false, error: "", message: "" });
   private active = true;

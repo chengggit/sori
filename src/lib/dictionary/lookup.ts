@@ -28,7 +28,7 @@ type RawDictionarySettings = {
   builtIn?: { version: string; entries: number } | null;
 };
 
-const KNOWN_PROVIDERS: DictionaryProvider[] = ["offline"];
+const KNOWN_PROVIDERS: DictionaryProvider[] = ["offline", "offline:en-wiktionary"];
 
 function isValidProvider(id: unknown): id is DictionaryProvider {
   return (
@@ -52,13 +52,14 @@ export function normalizeDictionarySettings(data: RawDictionarySettings): Dictio
     }
   }
   const storedEnabled = dedupedProviders(data.enabled ?? []).filter((id) => order.includes(id));
-  // No stored enablement (older cores/mocks): an explicit legacy choice
-  // stays enabled alongside the built-in; otherwise built-in only.
+  // No stored enablement (older cores/mocks): both bundled packs are
+  // enabled by default, with an explicit legacy choice kept alongside.
   const enabled = storedEnabled.length
     ? storedEnabled
-    : dedupedProviders([...(isValidProvider(data.provider) ? [data.provider] : []), "offline"]).filter(
-        (id) => order.includes(id),
-      );
+    : dedupedProviders([
+        ...(isValidProvider(data.provider) ? [data.provider] : []),
+        ...KNOWN_PROVIDERS,
+      ]).filter((id) => order.includes(id));
   return {
     provider: enabled[0] ?? order[0] ?? "offline",
     order,

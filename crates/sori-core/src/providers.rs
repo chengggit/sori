@@ -2,7 +2,7 @@ use rusqlite::{Connection, OptionalExtension};
 
 /// Built-in offline dictionary provider id.
 pub const BUILT_IN_PROVIDER: &str = "offline";
-const KNOWN_PROVIDERS: [&str; 1] = ["offline"];
+const KNOWN_PROVIDERS: [&str; 2] = ["offline", "offline:en-wiktionary"];
 
 fn read_setting(db: &Connection, key: &str) -> Result<Option<String>, String> {
     db.query_row(
@@ -56,10 +56,10 @@ pub struct ProviderSettings {
 /// Provider priority order and enabled set. All lookup providers are
 /// offline packs now; the order is the saved list sanitized to valid
 /// provider ids (stale ids from removed providers drop out), with the
-/// built-in appended when missing. Without a saved order the built-in
-/// dictionary leads and is the only enabled provider. (The legacy
-/// single-provider `analysis_dictionary` setting is no longer read: its
-/// KRDict and Wiktionary choices both resolve to offline packs.)
+/// built-in appended when missing. Without a saved order both bundled
+/// packs are enabled, KRDict built-in first and the English Wiktionary
+/// pack as fallback. (The legacy single-provider `analysis_dictionary`
+/// setting is no longer read.)
 pub fn provider_settings(db: &Connection) -> Result<ProviderSettings, String> {
     let stored_order = read_setting(db, "analysis_dictionary_order")?;
     let order = if stored_order.is_some() {
@@ -71,7 +71,7 @@ pub fn provider_settings(db: &Connection) -> Result<ProviderSettings, String> {
         }
         order
     } else {
-        vec![BUILT_IN_PROVIDER.into()]
+        vec![BUILT_IN_PROVIDER.into(), "offline:en-wiktionary".into()]
     };
     let stored_enabled = read_setting(db, "analysis_dictionary_enabled")?;
     let mut enabled = if stored_enabled.is_some() {
@@ -81,10 +81,8 @@ pub fn provider_settings(db: &Connection) -> Result<ProviderSettings, String> {
                 .filter(|id| order.contains(id))
                 .collect(),
         )
-    } else if order.iter().any(|id| id == BUILT_IN_PROVIDER) {
-        vec![BUILT_IN_PROVIDER.into()]
     } else {
-        Vec::new()
+        order.clone()
     };
     if enabled.is_empty() {
         if let Some(first) = order.first() {
@@ -134,14 +132,19 @@ pub fn is_source_url(url: &str) -> bool {
 mod tests {
     use super::*;
     #[test]
-    fn defaults_to_built_in_only_and_ignores_legacy_choices() {
+    fn defaults_to_both_bundled_packs_and_ignores_legacy_choices() {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch(include_str!("schema.sql")).unwrap();
-        // Never configured: built-in dictionary is the only provider and
-        // the only enabled one — all lookup providers are offline packs.
+        // Never configured: both bundled packs enabled, KRDict first.
         let settings = provider_settings(&db).unwrap();
-        assert_eq!(settings.order, vec!["offline".to_string()]);
-        assert_eq!(settings.enabled, vec!["offline".to_string()]);
+        assert_eq!(
+            settings.order,
+            vec!["offline".to_string(), "offline:en-wiktionary".to_string()]
+        );
+        assert_eq!(
+            settings.enabled,
+            vec!["offline".to_string(), "offline:en-wiktionary".to_string()]
+        );
         // Legacy single-provider choices (Wiktionary/KRDict online) no
         // longer have any effect.
         for legacy in ["wiktionary", "krdict"] {
@@ -149,12 +152,12 @@ mod tests {
             let settings = provider_settings(&db).unwrap();
             assert_eq!(
                 settings.order,
-                vec!["offline".to_string()],
+                vec!["offline".to_string(), "offline:en-wiktionary".to_string()],
                 "legacy {legacy}"
             );
             assert_eq!(
                 settings.enabled,
-                vec!["offline".to_string()],
+                vec!["offline".to_string(), "offline:en-wiktionary".to_string()],
                 "legacy {legacy}"
             );
         }

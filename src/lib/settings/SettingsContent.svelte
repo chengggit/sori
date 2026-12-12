@@ -182,7 +182,7 @@
               <span class="block text-xs">{providerLabel(id)}</span>
               <span class="block text-[10px] text-muted-foreground">{providerDetail(id)}</span>
             </span>
-            {#if packId && catalogEntry}
+            {#if packId && catalogEntry && installedPacks.some((pack) => pack.id === packId && !pack.bundled)}
               <Button
                 variant="ghost"
                 size="icon-sm"

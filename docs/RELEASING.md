@@ -109,10 +109,11 @@ npm run checksums  # hashes files in release/; does not build or publish
   caption fetch in the packaged app. These use unofficial endpoints and can
   change without notice.
 - **Checksums** — verify them against the actual attached files.
-- **Dictionary packs** — the workflow builds the bundled KRDict pack from its
-  pinned snapshot and attaches the downloadable `en-wiktionary.sqlite3` pack,
-  failing if its SHA-256 differs from `src/lib/dictionary/pack-catalog.ts`.
-  Confirm the asset is present before publishing.
+- **Dictionary packs** — the workflow builds both bundled packs (KRDict and
+  English Wiktionary) from their pinned snapshots into `resources/dictionaries/`,
+  failing if the Kaikki pack's SHA-256 differs from
+  `src/lib/dictionary/pack-catalog.ts`. Confirm both packs are present before
+  packaging.
 - **Notices** — confirm license texts in `resources/licenses/` and `resources/kiwi/`.
 - **Gaps** — record platform behavior and live online responses not exercised.
 

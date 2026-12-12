@@ -9,11 +9,12 @@ export type DictionaryPackCatalogEntry = {
 };
 
 /**
- * Optional dictionaries offered for download in Settings. The built-in
- * KRDict pack is not listed here — it ships with the app. Entry hashes are
- * of the packs built by scripts/build-kaikki-pack.mjs from the pinned
- * snapshots; the release workflow verifies its built pack against this
- * catalog before publishing.
+ * Dictionaries known to the app. The English Wiktionary pack is bundled
+ * with the app (built by scripts/setup-kaikki-pack.mjs from the pinned
+ * snapshot, hash asserted against this catalog) and enabled by default
+ * behind the KRDict pack; its entry here provides the display name and
+ * remains the manual-install download path. Future downloadable packs
+ * get entries here too.
  */
 export const DICTIONARY_PACK_CATALOG: DictionaryPackCatalogEntry[] = [
   {

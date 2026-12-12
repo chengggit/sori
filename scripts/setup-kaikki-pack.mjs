@@ -1,9 +1,9 @@
-// Prepare the downloadable English Wiktionary dictionary pack under
-// release-assets/, mirroring scripts/setup-dictionary.mjs: download the
-// pinned kaikki.org snapshot, verify its checksum, build the pack, verify
-// the pack hash against the catalogued value, and publish atomically.
-// The release workflow uploads the pack as a release asset; the app's
-// catalog (src/lib/dictionary/pack-catalog.ts) points at it.
+// Prepare the bundled English Wiktionary dictionary pack under
+// resources/dictionaries/, mirroring scripts/setup-dictionary.mjs: download
+// the pinned kaikki.org snapshot, verify its checksum, build the pack,
+// verify the pack hash against the catalogued value, and publish
+// atomically. The pack ships inside every installer next to the KRDict
+// pack and is enabled by default as the fallback dictionary.
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -38,7 +38,9 @@ async function isFile(path) {
 }
 
 export async function prepareKaikkiPack({
-  destination = resolve(process.env.SORI_KAIKKI_PACK_DESTINATION || join(root, "release-assets")),
+  destination = resolve(
+    process.env.SORI_KAIKKI_PACK_DESTINATION || join(root, "resources", "dictionaries"),
+  ),
   allowDownloads = downloadsAllowed(process.env.SORI_ALLOW_DOWNLOADS),
   snapshot = SNAPSHOT,
   download = downloadArchive,
