@@ -170,23 +170,9 @@ export type InstalledPack = {
   bundled: boolean;
 };
 
-export type DictionaryDownload = { packId: string; bytes: number };
-
 export async function dictionaryPacks() {
   const reply = await platform.invoke<InstalledPack[]>("dictionary:packs");
   return reply.ok && Array.isArray(reply.data) ? reply : { ...reply, data: [] };
-}
-
-export function downloadDictionaryPack(pack: { id: string; url: string; sha256: string }) {
-  return platform.invoke<DictionaryDownload>("dictionaries:download", {
-    packId: pack.id,
-    url: pack.url,
-    sha256: pack.sha256,
-  });
-}
-
-export function cancelDictionaryDownload(packId: string) {
-  return platform.invoke<null>("dictionaries:cancelDownload", { packId });
 }
 
 export function removeDictionaryPack(packId: string) {
