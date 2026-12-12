@@ -3,8 +3,9 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 // Force immediate connection failures through a closed loopback proxy. This
-// exercises real blocking HTTP client creation without contacting live services,
-// using API keys, or opening a library database.
+// exercises real blocking HTTP client creation without contacting live services
+// or opening a library database. Dictionary lookup is offline now, so its case
+// covers the graceful no-pack-initialized failure instead of the network.
 for (const name of [
   "HTTP_PROXY",
   "HTTPS_PROXY",
@@ -21,11 +22,7 @@ const addon = require(fileURLToPath(new URL("../native/sori-node.node", import.m
 for (let attempt = 0; attempt < 2; attempt++) {
   for (const [command, payload, expected] of [
     ["youtube:metadata", { id: "abcdefghijk" }, /Could not reach YouTube/],
-    [
-      "dictionary:lookup",
-      { term: "학교", provider: "wiktionary" },
-      /Wiktionary|request|connect|sending/i,
-    ],
+    ["dictionary:lookup", { term: "학교", provider: "offline" }, /not available|not installed/i],
   ]) {
     const reply = JSON.parse(await addon.invoke(command, JSON.stringify(payload)));
     assert.equal(reply.ok, false);
