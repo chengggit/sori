@@ -290,6 +290,12 @@ pub fn edit(
             note: None,
         });
         definition.custom |= definition.text != meaning;
+        if definition.custom {
+            // Manually typed text is not the dictionary's wording: drop its
+            // source link so the entry is not presented as dictionary-sourced
+            // (also normalizes legacy rows that kept a URL after a manual edit).
+            definition.source_url.clear();
+        }
         definition.text = meaning.to_string();
         definition.note = (!note.is_empty()).then(|| note.to_string());
         Some(definition)
@@ -349,7 +355,9 @@ fn validate_definition(definition: Option<&Definition>) -> Result<(), String> {
         || definition.text.len() > 32_768
         || definition.term.trim().is_empty()
         || definition.term.chars().count() > 100
+        || (definition.custom && !definition.source_url.is_empty())
         || (definition.source_url != crate::dictionary::source_url(&definition.term)
+            && definition.source_url != crate::dictionary::krdict_search_url(&definition.term)
             && !crate::providers::is_source_url(&definition.source_url)
             && !(definition.custom && definition.source_url.is_empty()))
         || definition
@@ -475,6 +483,24 @@ mod tests {
         )
         .unwrap();
         assert_eq!(video.definition, Some(definition.clone()));
+
+        // Manually changing the meaning makes it custom and drops the
+        // dictionary source link.
+        let manual = edit(
+            &database,
+            saved.id,
+            EditVocabulary {
+                normalized_form: saved.word.clone(),
+                meaning: "my own gloss".into(),
+                note: String::new(),
+                tags: vec![],
+            },
+        )
+        .unwrap();
+        let manual_definition = manual.definition.unwrap();
+        assert!(manual_definition.custom);
+        assert_eq!(manual_definition.text, "my own gloss");
+        assert!(manual_definition.source_url.is_empty());
         for url in [
             "https://krdict.korean.go.kr.evil.test/eng/dicSearch/SearchView?ParaWordNo=1",
             "http://krdict.korean.go.kr/eng/dicSearch/SearchView?ParaWordNo=1",
@@ -483,6 +509,28 @@ mod tests {
         ] {
             let mut bad = definition.clone();
             bad.source_url = url.into();
+            assert!(validate_definition(Some(&bad)).is_err(), "{url}");
+        }
+
+        // The bundled KRDict pack links to the dicMarinerSearch URL for the
+        // definition's term; that exact URL must save, lookalikes must not.
+        let mut pack_definition = definition.clone();
+        pack_definition.term = "학교".into();
+        pack_definition.source_url = crate::dictionary::krdict_search_url("학교");
+        assert!(validate_definition(Some(&pack_definition)).is_ok());
+        let mut pack_input = selection();
+        pack_input.word = "학교".into();
+        pack_input.definition = Some(pack_definition.clone());
+        assert!(save(&database, pack_input).is_ok());
+        for url in [
+            crate::dictionary::krdict_search_url("다른"),
+            format!("{}&redirect=evil", crate::dictionary::krdict_search_url("학교")),
+            crate::dictionary::krdict_search_url("학교")
+                .replace("krdict.korean.go.kr", "krdict.korean.go.kr.evil.test"),
+            "http://krdict.korean.go.kr/eng/dicMarinerSearch/search?mainSearchWord=%ED%95%99%EA%B5%90".into(),
+        ] {
+            let mut bad = pack_definition.clone();
+            bad.source_url = url.clone();
             assert!(validate_definition(Some(&bad)).is_err(), "{url}");
         }
     }
@@ -615,9 +663,14 @@ mod tests {
         empty.text = "  ".into();
         let mut oversized = definition.clone();
         oversized.note = Some("a".repeat(16_001));
-        let mut invalid_source = definition;
+        let mut invalid_source = definition.clone();
         invalid_source.source_url = "https://example.com".into();
-        for invalid in [empty, oversized, invalid_source] {
+        // Even a canonical dictionary URL is invalid on a custom meaning:
+        // manually typed text must not claim a dictionary source.
+        let mut custom_with_source = definition;
+        custom_with_source.source_url =
+            crate::dictionary::krdict_search_url(&custom_with_source.term);
+        for invalid in [empty, oversized, invalid_source, custom_with_source] {
             let mut input = selection();
             input.definition = Some(invalid);
             assert!(save(&database, input).is_err());
@@ -657,7 +710,7 @@ mod tests {
     }
 
     #[test]
-    fn edits_detached_entry_and_preserves_source_and_attribution() {
+    fn edits_detached_entry_and_drops_dictionary_source_on_manual_meaning() {
         let database = database();
         let mut input = selection();
         let source_url = crate::dictionary::source_url("가다");
@@ -698,7 +751,9 @@ mod tests {
         let definition = stored.definition.unwrap();
         assert_eq!(definition.text, "went");
         assert_eq!(definition.note.as_deref(), Some("Past tense"));
-        assert_eq!(definition.source_url, source_url);
+        // The meaning was typed manually, so it no longer carries the
+        // dictionary's source link or attribution.
+        assert!(definition.source_url.is_empty());
         assert!(definition.custom);
 
         let cleared = edit(

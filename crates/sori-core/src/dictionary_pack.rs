@@ -6,7 +6,6 @@ use std::{
 
 use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
-use url::Url;
 
 use crate::dictionary::Definition;
 
@@ -232,12 +231,7 @@ fn source_url_for(pack_id: &str, term: &str) -> String {
 }
 
 fn search_url(term: &str) -> String {
-    // The old /search/searchResult path no longer exists (404); the
-    // English dicMarinerSearch endpoint is the working desktop entry point.
-    let mut url = Url::parse("https://krdict.korean.go.kr/eng/dicMarinerSearch/search")
-        .expect("constant dictionary URL");
-    url.query_pairs_mut().append_pair("mainSearchWord", term);
-    url.into()
+    crate::dictionary::krdict_search_url(term)
 }
 
 /// Compose Hangul jamo sequences (NFD input) into syllables so they match
