@@ -146,8 +146,9 @@ export type InstalledPack = {
 
 export type DictionaryDownload = { packId: string; bytes: number };
 
-export function dictionaryPacks() {
-  return platform.invoke<InstalledPack[]>("dictionary:packs");
+export async function dictionaryPacks() {
+  const reply = await platform.invoke<InstalledPack[]>("dictionary:packs");
+  return reply.ok && Array.isArray(reply.data) ? reply : { ...reply, data: [] };
 }
 
 export function downloadDictionaryPack(pack: { id: string; url: string; sha256: string }) {
