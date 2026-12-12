@@ -73,7 +73,7 @@ async function seed(page: Page, offline = false, provider = "wiktionary") {
             )
               return { ok: false, data: null, error: "Dictionary is offline." };
             data =
-              payload.provider !== "krdict" && payload.term === "개발하다"
+              payload.provider === "wiktionary" && payload.term === "개발하다"
                 ? [
                     definition(
                       "develop; exploit — To make land, natural resources, etc., useful, or easy to utilize.",

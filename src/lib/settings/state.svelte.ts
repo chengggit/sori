@@ -9,7 +9,7 @@ import type { Response } from "../../envelope";
 
 export class SettingsModel {
   order = $state<DictionaryProvider[]>(["offline", "wiktionary", "krdict"]);
-  enabled = $state<DictionaryProvider[]>(["offline", "wiktionary"]);
+  enabled = $state<DictionaryProvider[]>(["offline"]);
   builtIn = $state<{ version: string; entries: number } | null>(null);
   krdictKey = $state("");
   hasKrdictKey = $state(false);

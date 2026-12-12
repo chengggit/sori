@@ -47,7 +47,6 @@ export type Command =
   | "dictionary:settings"
   | "dictionary:saveKey"
   | "dictionary:saveOrder"
-  | "dictionary:select"
   | "dictionary:removeKey"
   | "shell:openExternal"
   | "youtube:metadata"

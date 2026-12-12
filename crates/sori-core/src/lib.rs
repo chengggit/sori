@@ -370,11 +370,6 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let key = text(payload, "key")?;
             krdict::save_key(&library()?.connection()?, &key).map(|_| ())
         })()),
-        "dictionary:select" => bridge::reply((|| {
-            let provider = text(payload, "provider")?;
-            let mut connection = library()?.connection()?;
-            krdict::select(&mut connection, &provider)
-        })()),
         "dictionary:removeKey" => bridge::reply((|| {
             let mut connection = library()?.connection()?;
             krdict::remove_key(&mut connection)

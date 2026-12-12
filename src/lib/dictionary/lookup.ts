@@ -54,9 +54,18 @@ export function normalizeDictionarySettings(data: RawDictionarySettings): Dictio
     }
   }
   const storedEnabled = dedupedProviders(data.enabled ?? []).filter((id) => order.includes(id));
+  // No stored enablement (older cores/mocks): an explicit legacy choice
+  // stays enabled alongside the built-in (KRDict also keeps Wiktionary
+  // behind it, matching the old hardcoded fallback); otherwise built-in only.
   const enabled = storedEnabled.length
     ? storedEnabled
-    : order.filter((id) => id !== "krdict" || data.hasKey);
+    : dedupedProviders([
+        ...(isValidProvider(data.provider) && (data.provider !== "krdict" || data.hasKey)
+          ? [data.provider]
+          : []),
+        ...(data.provider === "krdict" && data.hasKey ? ["wiktionary"] : []),
+        "offline",
+      ]).filter((id) => order.includes(id));
   return {
     provider: enabled[0] ?? order[0] ?? "offline",
     order,
@@ -68,8 +77,9 @@ export function normalizeDictionarySettings(data: RawDictionarySettings): Dictio
 
 /** Enabled providers in priority order, for the lookup chain. */
 export function enabledProviders(settings: DictionarySettings): DictionaryProvider[] {
-  const list = settings.enabled?.length ? settings.enabled : settings.order;
-  return dedupedProviders(list ?? []);
+  const enabled = new Set(settings.enabled ?? []);
+  const ordered = (settings.order ?? []).filter((id) => enabled.has(id));
+  return dedupedProviders(ordered.length ? ordered : (settings.enabled ?? []));
 }
 
 function lookupWord(term: string, provider: DictionaryProvider) {
@@ -144,10 +154,6 @@ export function saveDictionaryOrder(order: DictionaryProvider[], enabled: Dictio
 
 export function saveDictionaryKey(key: string) {
   return platform.invoke<null>("dictionary:saveKey", { key });
-}
-
-export function selectDictionary(provider: DictionaryProvider) {
-  return platform.invoke<null>("dictionary:select", { provider });
 }
 
 export function removeDictionaryKey() {

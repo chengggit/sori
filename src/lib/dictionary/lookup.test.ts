@@ -125,6 +125,16 @@ describe("normalizeDictionarySettings", () => {
     expect(settings.provider).toBe("wiktionary");
   });
 
+  it("enabledProviders follows priority order, not enabled-list order", () => {
+    const settings = normalizeDictionarySettings({
+      provider: "offline",
+      order: ["offline", "wiktionary", "krdict"],
+      enabled: ["krdict", "offline"],
+      hasKey: true,
+    });
+    expect(enabledProviders(settings)).toEqual(["offline", "krdict"]);
+  });
+
   it("keeps the core-provided order and enabled lists", () => {
     const settings = normalizeDictionarySettings({
       provider: "offline",
