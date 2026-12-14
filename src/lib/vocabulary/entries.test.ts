@@ -43,6 +43,21 @@ describe("saved vocabulary presentation", () => {
     expect(displayWord(entry({ normalizedForm: " " }))).toBe("개발했다고");
     expect(filterEntries([word], "missing", "All types", "Recent")).toEqual([]);
   });
+  it("treats the pack's Unknown part of speech as no class", () => {
+    const word = entry({
+      definition: {
+        term: "이렇게",
+        partOfSpeech: "Unknown",
+        text: "like this",
+        sourceUrl: "",
+      },
+      tags: [],
+    });
+    expect(partOfSpeech(word)).toBe("");
+    expect(typeOptions([word])).toEqual(["All types"]);
+    // Falls back to a class tag when one is present.
+    expect(partOfSpeech(entry({ ...word, tags: ["Adverbs"] }))).toBe("adverb");
+  });
   it("prefers the saved dictionary class over tags and supports class tags without a definition", () => {
     const verb = entry({ tags: ["nouns"] });
     const noun = entry({ id: 2, definition: null, tags: ["reading", "Nouns"] });
