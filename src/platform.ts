@@ -51,6 +51,8 @@ const desktopPlatform: Platform = {
         return native(() => host.invoke<T>("dialog:openTranscript"));
       case "dialog:openVideo":
         return native(() => host.invoke<T>("dialog:openVideo"));
+      case "vocabulary:export":
+        return native(() => host.invoke<T>("vocabulary:export", payload));
       case "video:expose":
         return native(() => host.invoke<T>("video:expose", payload.path));
       case "video:release":

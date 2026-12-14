@@ -43,6 +43,7 @@ export type Command =
   | "vocabulary:find"
   | "vocabulary:edit"
   | "vocabulary:remove"
+  | "vocabulary:export"
   | "dictionary:lookup"
   | "dictionary:settings"
   | "dictionary:saveOrder"

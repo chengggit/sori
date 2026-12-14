@@ -1,6 +1,16 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { Bookmark, Search, ArrowUpDown, Filter, X } from "@lucide/svelte";
+  import {
+    Bookmark,
+    Search,
+    ArrowUpDown,
+    Filter,
+    X,
+    Download,
+    Braces,
+    FileSpreadsheet,
+  } from "@lucide/svelte";
+  import { DropdownMenu } from "bits-ui";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { Select } from "$lib/components/ui/select";
@@ -117,9 +127,60 @@
       >
         {#snippet icon()}<ArrowUpDown size={14} aria-hidden="true" />{/snippet}
       </Select>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger disabled={!vocabulary.filtered.length || vocabulary.exporting}>
+          {#snippet child({ props })}<Button
+              {...props}
+              variant="outline"
+              class="h-[38px] font-medium"
+              aria-label="Export vocabulary"
+              data-testid="vocabulary-export"
+            >
+              <Download size={14} aria-hidden="true" />Export
+            </Button>{/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            align="end"
+            sideOffset={5}
+            class="z-50 min-w-36 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+          >
+            <DropdownMenu.Item
+              disabled={vocabulary.exporting}
+              onSelect={() => void vocabulary.export("json")}
+              class="export-menu-item"
+            >
+              <Braces size={15} />Export JSON
+            </DropdownMenu.Item>
+            <DropdownMenu.Item
+              disabled={vocabulary.exporting}
+              onSelect={() => void vocabulary.export("csv")}
+              class="export-menu-item"
+            >
+              <FileSpreadsheet size={15} />Export CSV
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
     </div>
   </div>
-  <p class="count" data-testid="vocabulary-count">{vocabulary.countLabel}</p>
+  <div class="list-meta">
+    <p class="count" data-testid="vocabulary-count">{vocabulary.countLabel}</p>
+    {#if vocabulary.exportMessage}<p
+        class="export-status"
+        role="status"
+        data-testid="vocabulary-export-status"
+      >
+        {vocabulary.exportMessage}
+      </p>{/if}
+    {#if vocabulary.exportError}<p
+        class="export-status error"
+        role="alert"
+        data-testid="vocabulary-export-error"
+      >
+        {vocabulary.exportError}
+      </p>{/if}
+  </div>
   {#if vocabulary.error}<div role="alert" class="load-error" data-testid="vocabulary-error">
       <p>{vocabulary.error}</p>
       <Button
@@ -244,10 +305,42 @@
 </Sheet.Root>
 
 <style>
+  .list-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
   .count {
     color: var(--muted-foreground);
     font-size: 12px;
-    margin-bottom: 14px;
+    margin-bottom: 0;
+  }
+  .export-status {
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+  .export-status.error {
+    color: var(--destructive);
+  }
+  :global(.export-menu-item) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 5px;
+    font-size: 12px;
+    cursor: pointer;
+    outline: none;
+  }
+  :global(.export-menu-item[data-highlighted]) {
+    background: var(--neutral-hover);
+  }
+  :global(.export-menu-item[data-disabled]) {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
   .filters {
     display: flex;

@@ -1,7 +1,7 @@
-const { BrowserWindow, dialog, shell } = require("electron");
+const { app, BrowserWindow, dialog, shell } = require("electron");
 const { execFile } = require("node:child_process");
-const { stat, readFile } = require("node:fs/promises");
-const { basename } = require("node:path");
+const { stat, readFile, writeFile } = require("node:fs/promises");
+const { basename, join } = require("node:path");
 const { promisify } = require("node:util");
 const { toolPath } = require("./runtime.cjs");
 const {
@@ -101,6 +101,31 @@ module.exports = function registerIpc(handle, native) {
       ],
     });
     return result.canceled ? null : result.filePaths[0];
+  });
+  handle("vocabulary:export", async (event, payload = {}) => {
+    const format = payload?.format;
+    if (format !== "json" && format !== "csv") {
+      throw new Error("Unsupported vocabulary export format.");
+    }
+    const content = payload?.content;
+    if (typeof content !== "string" || content.length === 0) {
+      throw new Error("There are no saved words to export.");
+    }
+    if (content.length > 64 * 1024 * 1024) {
+      throw new Error("The vocabulary export is too large to save.");
+    }
+    const date = new Date().toISOString().slice(0, 10);
+    const result = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), {
+      title: "Export vocabulary",
+      defaultPath: join(app.getPath("documents"), `vocabulary-${date}.${format}`),
+      filters: [{ name: format === "json" ? "JSON" : "CSV", extensions: [format] }],
+    });
+    if (result.canceled || !result.filePath) return null;
+    const filePath = result.filePath.toLowerCase().endsWith(`.${format}`)
+      ? result.filePath
+      : `${result.filePath}.${format}`;
+    await writeFile(filePath, content, "utf8");
+    return filePath;
   });
   const mediaOwners = new WeakMap();
   handle("video:expose", async (event, path) => {

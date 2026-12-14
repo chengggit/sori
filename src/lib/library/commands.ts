@@ -161,3 +161,7 @@ export function editWord(id: number, input: VocabularyEdit) {
 export function removeWord(id: number) {
   return platform.invoke<null>("vocabulary:remove", { id });
 }
+
+export function exportVocabulary(format: "json" | "csv", content: string) {
+  return platform.invoke<string | null>("vocabulary:export", { format, content });
+}

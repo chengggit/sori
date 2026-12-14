@@ -14,14 +14,14 @@ vocabulary with its original context.
 
 ## Current scope
 
-| Area       | Capabilities                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------------ |
-| Library    | Import, organize, inspect, resume, and remove supported local media                              |
-| Reading    | Read TXT/PDF content, select Korean words, and retain reading progress                           |
-| Watching   | Play local videos with interactive subtitles and retain playback progress                        |
-| Analysis   | Analyze Korean words and morphemes locally with Kiwi                                             |
-| Vocabulary | Save words and selected meanings, browse/edit entries, review source context, and remove entries |
-| Storage    | Persist library, vocabulary, and progress locally                                                |
+| Area       | Capabilities                                                                                                                             |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Library    | Import, organize, inspect, resume, and remove supported local media                                                                      |
+| Reading    | Read TXT/PDF content, select Korean words, and retain reading progress                                                                   |
+| Watching   | Play local videos with interactive subtitles and retain playback progress                                                                |
+| Analysis   | Analyze Korean words and morphemes locally with Kiwi                                                                                     |
+| Vocabulary | Save words and selected meanings, browse/edit entries, review source context, export the current view as JSON or CSV, and remove entries |
+| Storage    | Persist library, vocabulary, and progress locally                                                                                        |
 
 ## Dictionaries
 
