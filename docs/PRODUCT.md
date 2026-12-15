@@ -21,6 +21,7 @@ vocabulary with its original context.
 | Watching   | Play local videos with interactive subtitles and retain playback progress                                                                |
 | Analysis   | Analyze Korean words and morphemes locally with Kiwi                                                                                     |
 | Vocabulary | Save words and selected meanings, browse/edit entries, review source context, export the current view as JSON or CSV, and remove entries |
+| Review     | Scheduled flashcard sessions from saved vocabulary, with per-word repetition state                                                       |
 | Storage    | Persist library, vocabulary, and progress locally                                                                                        |
 
 ## Dictionaries

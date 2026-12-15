@@ -76,17 +76,24 @@ try {
   ]) {
     if (!columns(table).includes(column)) throw new Error(`${table}.${column} was not migrated.`);
   }
-  for (const table of ["video_transcripts", "youtube_transcripts", "app_settings"]) {
+  for (const table of [
+    "video_transcripts",
+    "youtube_transcripts",
+    "app_settings",
+    "vocabulary_review",
+  ]) {
     const found = upgraded
       .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
       .get(table);
     if (!found) throw new Error(`${table} was not created.`);
   }
   const title = upgraded.prepare("SELECT title FROM documents WHERE id=7").get().title;
-  if (title !== "한국어") throw new Error("Existing data was lost.");
   const version = upgraded.prepare("PRAGMA user_version").get().user_version;
-  if (version !== 2) throw new Error(`Schema version was not upgraded to 2 (got ${version}).`);
+  // Close before asserting so a failure does not leave the file locked
+  // against cleanup on Windows.
   upgraded.close();
+  if (title !== "한국어") throw new Error("Existing data was lost.");
+  if (version !== 3) throw new Error(`Schema version was not upgraded to 3 (got ${version}).`);
 
   console.log("Migration smoke: OK");
 } finally {

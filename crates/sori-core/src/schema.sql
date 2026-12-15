@@ -32,6 +32,21 @@ CREATE TABLE IF NOT EXISTS vocabulary_meanings (
     definition_json TEXT NOT NULL
 );
 
+-- Spaced-repetition scheduling state per saved word. Absence of a row means
+-- the word is new and has never been reviewed.
+CREATE TABLE IF NOT EXISTS vocabulary_review (
+    vocabulary_id INTEGER PRIMARY KEY REFERENCES vocabulary(id) ON DELETE CASCADE,
+    ease REAL NOT NULL DEFAULT 2.5 CHECK (ease >= 1.3 AND ease <= 2.8),
+    interval_seconds INTEGER NOT NULL DEFAULT 0 CHECK (interval_seconds >= 0),
+    repetitions INTEGER NOT NULL DEFAULT 0 CHECK (repetitions >= 0),
+    lapses INTEGER NOT NULL DEFAULT 0 CHECK (lapses >= 0),
+    due_at INTEGER,
+    last_reviewed_at INTEGER,
+    review_count INTEGER NOT NULL DEFAULT 0 CHECK (review_count >= 0)
+);
+
+CREATE INDEX IF NOT EXISTS vocabulary_review_due_at ON vocabulary_review(due_at);
+
 CREATE TABLE IF NOT EXISTS vocabulary_tags (
     vocabulary_id INTEGER NOT NULL REFERENCES vocabulary(id) ON DELETE CASCADE,
     tag TEXT NOT NULL,

@@ -45,6 +45,7 @@
     library: "Library",
     history: "History",
     vocabulary: "Vocabulary",
+    review: "Review",
     settings: "Settings",
   };
   const title = $derived(titleOverride ?? titles[page] ?? "Home");
@@ -87,15 +88,22 @@
     >
       <div
         class="mx-auto flex h-14 items-center gap-2 px-4 sm:px-8"
-        class:home-width={["home", "library", "explore", "history", "vocabulary", "reader"].includes(
-          page,
-        )}
+        class:home-width={[
+          "home",
+          "library",
+          "explore",
+          "history",
+          "vocabulary",
+          "review",
+          "reader",
+        ].includes(page)}
         class:max-w-6xl={![
           "home",
           "library",
           "explore",
           "history",
           "vocabulary",
+          "review",
           "reader",
           "watch",
         ].includes(page)}
@@ -116,13 +124,16 @@
       class:reader-workspace={page === "reader"}
       class:watch-workspace={page === "watch"}
       class:page-padding={page !== "reader" && page !== "watch"}
-      class:home-width={["home", "library", "explore", "history", "vocabulary"].includes(page)}
+      class:home-width={["home", "library", "explore", "history", "vocabulary", "review"].includes(
+        page,
+      )}
       class:max-w-6xl={![
         "home",
         "library",
         "explore",
         "history",
         "vocabulary",
+        "review",
         "reader",
         "watch",
       ].includes(page)}
