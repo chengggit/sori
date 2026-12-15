@@ -86,28 +86,7 @@
       class:hidden={page === "watch"}
       class="sticky top-0 z-10 border-b border-border bg-sidebar select-none"
     >
-      <div
-        class="mx-auto flex h-14 items-center gap-2 px-4 sm:px-8"
-        class:home-width={[
-          "home",
-          "library",
-          "explore",
-          "history",
-          "vocabulary",
-          "review",
-          "reader",
-        ].includes(page)}
-        class:max-w-6xl={![
-          "home",
-          "library",
-          "explore",
-          "history",
-          "vocabulary",
-          "review",
-          "reader",
-          "watch",
-        ].includes(page)}
-      >
+      <div class="page-container flex h-14 items-center gap-2 px-4 sm:px-8">
         <Sidebar.Trigger class="md:hidden" />
         <h1
           data-testid="page-title"
@@ -120,23 +99,10 @@
       </div>
     </header>
     <div
-      class="mx-auto"
+      class:page-container={page !== "reader" && page !== "watch"}
       class:reader-workspace={page === "reader"}
       class:watch-workspace={page === "watch"}
       class:page-padding={page !== "reader" && page !== "watch"}
-      class:home-width={["home", "library", "explore", "history", "vocabulary", "review"].includes(
-        page,
-      )}
-      class:max-w-6xl={![
-        "home",
-        "library",
-        "explore",
-        "history",
-        "vocabulary",
-        "review",
-        "reader",
-        "watch",
-      ].includes(page)}
     >
       {@render children?.()}
     </div>
@@ -169,7 +135,8 @@
   .reader-workspace {
     height: calc(var(--app-height) - 3.5rem);
   }
-  .home-width {
+  .page-container {
     max-width: 1592px;
+    margin-inline: auto;
   }
 </style>

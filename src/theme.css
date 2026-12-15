@@ -42,7 +42,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --radius-sm: 8px;
   --radius: 12px;
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-md: 10px;
   --font-ui: Inter, system-ui, sans-serif;
   --font-korean: "Noto Sans KR", Inter, sans-serif;
   /* Mixed text: Inter for Latin, Noto Sans KR for Korean glyphs it lacks. */

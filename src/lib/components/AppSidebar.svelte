@@ -60,7 +60,7 @@
               <Sidebar.MenuButton
                 isActive={current === label}
                 tooltipContent={label}
-                class="h-[34px] rounded-xl px-3 text-xs data-active:text-dashboard-accent"
+                class="h-[34px] rounded-xl px-3 text-xs"
               >
                 {#snippet child({ props })}
                   <a

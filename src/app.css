@@ -35,7 +35,7 @@
   --color-dashboard-accent: var(--dashboard-accent);
   --color-accent-soft: var(--accent-soft);
   --color-destructive: var(--destructive);
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-md: 10px;
   --font-sans: var(--font-ui);
 }
 

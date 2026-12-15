@@ -157,7 +157,6 @@
   .review-page {
     width: 100%;
     max-width: 640px;
-    margin: 0 auto;
     display: flex;
     flex-direction: column;
     gap: 14px;
