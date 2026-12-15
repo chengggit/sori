@@ -1,14 +1,32 @@
 <script lang="ts">
-  import { Bookmark, Compass, History, House, Library, Settings } from "@lucide/svelte";
+  import { Bookmark, Compass, GraduationCap, History, House, Library, Settings } from "@lucide/svelte";
+  import { onMount } from "svelte";
   import * as Sidebar from "$lib/components/ui/sidebar";
+  import { reviewSummary } from "$lib/library/commands";
+  import { platform } from "../../platform";
 
   let { page, openSettings }: { page: string; openSettings: () => void } = $props();
   const sidebar = Sidebar.useSidebar();
+  let due = $state(0);
+  let active = true;
+  async function loadDue() {
+    const reply = await reviewSummary();
+    if (active && reply.ok && reply.data) due = reply.data.due;
+  }
+  onMount(() => {
+    void loadDue();
+    const unsubscribe = platform.onEvent("library-changed", () => void loadDue());
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  });
   const links = [
     { label: "Home", icon: House, href: "#/home" },
     { label: "Explore", icon: Compass, href: "#/explore" },
     { label: "Library", icon: Library, href: "#/library" },
     { label: "Vocabulary", icon: Bookmark, href: "#/vocabulary" },
+    { label: "Review", icon: GraduationCap, href: "#/review" },
     { label: "History", icon: History, href: "#/history" },
   ];
   const current = $derived(
@@ -55,6 +73,12 @@
                   >
                     <Icon />
                     <span class="group-data-[collapsible=icon]:hidden">{label}</span>
+                    {#if label === "Review" && due > 0}<span
+                        data-testid="nav-review-due"
+                        class="ml-auto rounded-full bg-primary px-1.5 py-px text-[10px] leading-4 font-semibold text-primary-foreground group-data-[collapsible=icon]:hidden"
+                      >
+                        {due > 99 ? "99+" : due}
+                      </span>{/if}
                   </a>
                 {/snippet}
               </Sidebar.MenuButton>

@@ -12,6 +12,7 @@
   import HistoryPage from "./pages/HistoryPage.svelte";
   import LibraryPage from "./pages/LibraryPage.svelte";
   import ReaderPage from "./pages/ReaderPage.svelte";
+  import ReviewPage from "./pages/ReviewPage.svelte";
   import SettingsPage from "./pages/SettingsPage.svelte";
   import VocabularyPage from "./pages/VocabularyPage.svelte";
   import WatchPage from "./pages/WatchPage.svelte";
@@ -114,6 +115,8 @@
           />{/key}
       {:else if page === "vocabulary"}
         <VocabularyPage />
+      {:else if page === "review"}
+        <ReviewPage />
       {:else if page === "watch"}
         {#key `${watchId}:${watchYouTubeId}`}<WatchPage
             videoId={watchId}

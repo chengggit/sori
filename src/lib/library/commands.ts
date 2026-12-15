@@ -165,3 +165,38 @@ export function removeWord(id: number) {
 export function exportVocabulary(format: "json" | "csv", content: string) {
   return platform.invoke<string | null>("vocabulary:export", { format, content });
 }
+
+export type ReviewGrade = "again" | "good" | "easy";
+
+export type ReviewSummary = {
+  due: number;
+  dueReviews: number;
+  newWords: number;
+};
+
+export type ReviewState = {
+  vocabularyId: number;
+  ease: number;
+  intervalSeconds: number;
+  repetitions: number;
+  lapses: number;
+  dueAt: number | null;
+  lastReviewedAt: number | null;
+  reviewCount: number;
+};
+
+export function reviewSummary() {
+  return platform.invoke<ReviewSummary>("review:summary");
+}
+
+export function reviewSession() {
+  return platform.invoke<VocabularyEntry[]>("review:session");
+}
+
+export function reviewGrade(id: number, grade: ReviewGrade) {
+  return platform.invoke<ReviewState>("review:grade", { id, grade });
+}
+
+export function reviewUndo() {
+  return platform.invoke<number | null>("review:undo");
+}
