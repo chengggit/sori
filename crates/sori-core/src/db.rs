@@ -57,7 +57,7 @@ impl Database {
 
 /// Current library schema version. Bump only together with a migration step
 /// below that upgrades the previous version to the new shape.
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 
 fn schema_version(connection: &Connection) -> Result<i64, String> {
     connection
@@ -113,6 +113,9 @@ fn initialize_schema(connection: &mut Connection) -> Result<(), String> {
     if version <= 1 {
         migrate_v1_to_v2(&transaction)?;
     }
+    if version <= 2 {
+        migrate_v2_to_v3(&transaction)?;
+    }
     transaction.commit().map_err(|error| error.to_string())
 }
 
@@ -149,6 +152,16 @@ fn migrate_v1_to_v2(transaction: &rusqlite::Transaction<'_>) -> Result<(), Strin
             .map_err(|error| error.to_string())?;
     }
     set_schema_version(transaction, 2)
+}
+
+/// Upgrade a v2 library to v3: adds per-word review scheduling state.
+/// The baseline schema's create-if-missing table covers existing rows,
+/// which simply have no review row yet (new words for review).
+fn migrate_v2_to_v3(transaction: &rusqlite::Transaction<'_>) -> Result<(), String> {
+    transaction
+        .execute_batch(include_str!("schema.sql"))
+        .map_err(|error| error.to_string())?;
+    set_schema_version(transaction, 3)
 }
 
 fn has_column(connection: &Connection, table: &str, column: &str) -> Result<bool, String> {
@@ -284,6 +297,59 @@ mod tests {
             })
             .unwrap();
         assert_eq!(title, "한국어");
+        drop(connection);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn migrates_v2_library_with_review_table_and_words_intact() {
+        let directory = std::env::temp_dir().join(format!(
+            "sori-db-migration-v2-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        let database_path = directory.join("library.sqlite3");
+        {
+            let connection = Connection::open(&database_path).unwrap();
+            connection
+                .execute_batch(
+                    "CREATE TABLE documents (id INTEGER PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL);
+                     CREATE TABLE vocabulary (
+                         id INTEGER PRIMARY KEY,
+                         word TEXT NOT NULL,
+                         normalized_form TEXT,
+                         document_id INTEGER,
+                         source_title TEXT NOT NULL,
+                         context TEXT NOT NULL,
+                         created_at INTEGER NOT NULL DEFAULT (unixepoch())
+                     );
+                     INSERT INTO vocabulary (word, source_title, context)
+                     VALUES ('학교', '이야기', '학교에 갔어요.');
+                     PRAGMA user_version = 2;",
+                )
+                .unwrap();
+        }
+        let database = Database::initialize(directory.clone()).unwrap();
+        assert!(database_path
+            .with_file_name("library.sqlite3.pre-v2.bak")
+            .exists());
+        let connection = database.connect().unwrap();
+        assert_eq!(schema_version(&connection).unwrap(), 3);
+        assert!(connection.table_exists(None, "vocabulary_review").unwrap());
+        let word: String = connection
+            .query_row("SELECT word FROM vocabulary", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(word, "학교");
+        let reviews: i64 = connection
+            .query_row("SELECT count(*) FROM vocabulary_review", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(reviews, 0);
         drop(connection);
         std::fs::remove_dir_all(directory).unwrap();
     }

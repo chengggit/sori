@@ -329,6 +329,29 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let id = number(payload, "id")?;
             library()?.remove_word(id)
         })()),
+        "review:summary" => bridge::reply((|| {
+            let connection = library()?.connection()?;
+            vocabulary::review_summary(&connection, vocabulary::now_unix())
+        })()),
+        "review:session" => bridge::reply((|| {
+            let connection = library()?.connection()?;
+            vocabulary::review_session(&connection, vocabulary::now_unix())
+        })()),
+        "review:grade" => bridge::reply((|| {
+            let id = number(payload, "id")?;
+            let grade = match payload.get("grade").and_then(Value::as_str) {
+                Some("again") => vocabulary::Grade::Again,
+                Some("good") => vocabulary::Grade::Good,
+                Some("easy") => vocabulary::Grade::Easy,
+                _ => return Err("Choose Again, Good, or Easy.".into()),
+            };
+            let connection = library()?.connection()?;
+            vocabulary::review_grade(&connection, id, grade)
+        })()),
+        "review:undo" => bridge::reply((|| {
+            let connection = library()?.connection()?;
+            vocabulary::review_undo(&connection)
+        })()),
         "dictionary:lookup" => bridge::reply((|| {
             let term = text(payload, "term")?;
             let provider = payload

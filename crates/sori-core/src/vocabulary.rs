@@ -414,6 +414,308 @@ pub fn remove(database: &Connection, id: i64) -> Result<(), String> {
     Ok(())
 }
 
+/// New words introduced per review session, so a large saved-word backlog
+/// drips in gradually instead of flooding the first session.
+pub const NEW_WORDS_PER_SESSION: i64 = 10;
+
+const DAY_SECONDS: i64 = 86_400;
+const RELEARN_SECONDS: i64 = 600;
+const LAST_GRADE_SETTING: &str = "review_last_grade";
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Grade {
+    Again,
+    Good,
+    Easy,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewState {
+    pub vocabulary_id: i64,
+    pub ease: f64,
+    pub interval_seconds: i64,
+    pub repetitions: i64,
+    pub lapses: i64,
+    pub due_at: Option<i64>,
+    pub last_reviewed_at: Option<i64>,
+    pub review_count: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSummary {
+    /// Cards actionable now: due reviews plus new words up to the per-session cap.
+    pub due: i64,
+    pub due_reviews: i64,
+    pub new_words: i64,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LastGrade {
+    vocabulary_id: i64,
+    previous: Option<ReviewState>,
+}
+
+/// Next scheduling state for a grade. A deliberately simple SM-2 variant:
+/// Again lapses back to a short relearn step, Good grows the interval by
+/// the ease factor, Easy grows it faster and raises the ease. The stored
+/// state (ease/interval/repetitions/lapses/due) is enough for a better
+/// algorithm to replace this later without a schema redesign.
+fn schedule(
+    vocabulary_id: i64,
+    previous: Option<&ReviewState>,
+    grade: Grade,
+    now: i64,
+) -> ReviewState {
+    let (mut ease, previous_interval, mut repetitions, mut lapses, review_count) = match previous {
+        Some(state) => (
+            state.ease,
+            state.interval_seconds,
+            state.repetitions,
+            state.lapses,
+            state.review_count,
+        ),
+        None => (2.5, 0, 0, 0, 0),
+    };
+    let interval_seconds = match grade {
+        Grade::Again => {
+            repetitions = 0;
+            lapses += 1;
+            ease = (ease - 0.2).max(1.3);
+            RELEARN_SECONDS
+        }
+        Grade::Good => {
+            repetitions += 1;
+            if previous_interval < DAY_SECONDS {
+                DAY_SECONDS
+            } else {
+                (previous_interval as f64 * ease).round() as i64
+            }
+        }
+        Grade::Easy => {
+            repetitions += 1;
+            ease = (ease + 0.15).min(2.8);
+            if previous_interval < DAY_SECONDS {
+                4 * DAY_SECONDS
+            } else {
+                ((previous_interval as f64 * ease * 1.3).round() as i64).max(4 * DAY_SECONDS)
+            }
+        }
+    };
+    ReviewState {
+        vocabulary_id,
+        ease,
+        interval_seconds,
+        repetitions,
+        lapses,
+        due_at: Some(now + interval_seconds),
+        last_reviewed_at: Some(now),
+        review_count: review_count + 1,
+    }
+}
+
+pub(crate) fn now_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn read_review(database: &Connection, vocabulary_id: i64) -> Result<Option<ReviewState>, String> {
+    database
+        .query_row(
+            "SELECT vocabulary_id, ease, interval_seconds, repetitions, lapses, due_at,
+             last_reviewed_at, review_count FROM vocabulary_review WHERE vocabulary_id = ?1",
+            [vocabulary_id],
+            |row| {
+                Ok(ReviewState {
+                    vocabulary_id: row.get(0)?,
+                    ease: row.get(1)?,
+                    interval_seconds: row.get(2)?,
+                    repetitions: row.get(3)?,
+                    lapses: row.get(4)?,
+                    due_at: row.get(5)?,
+                    last_reviewed_at: row.get(6)?,
+                    review_count: row.get(7)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(|error| error.to_string())
+}
+
+fn write_review(database: &Connection, state: &ReviewState) -> Result<(), String> {
+    database
+        .execute(
+            "INSERT INTO vocabulary_review
+             (vocabulary_id, ease, interval_seconds, repetitions, lapses, due_at, last_reviewed_at, review_count)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+             ON CONFLICT (vocabulary_id) DO UPDATE SET
+             ease = excluded.ease, interval_seconds = excluded.interval_seconds,
+             repetitions = excluded.repetitions, lapses = excluded.lapses,
+             due_at = excluded.due_at, last_reviewed_at = excluded.last_reviewed_at,
+             review_count = excluded.review_count",
+            params![
+                state.vocabulary_id,
+                state.ease,
+                state.interval_seconds,
+                state.repetitions,
+                state.lapses,
+                state.due_at,
+                state.last_reviewed_at,
+                state.review_count,
+            ],
+        )
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+const ENTRY_SELECT: &str = "SELECT v.id, word, normalized_form, document_id, source_title, context, created_at, definition_json,
+         (SELECT json_group_array(tag) FROM vocabulary_tags WHERE vocabulary_id = v.id)
+         FROM vocabulary v LEFT JOIN vocabulary_meanings m ON m.vocabulary_id = v.id";
+
+pub fn review_summary(database: &Connection, now: i64) -> Result<ReviewSummary, String> {
+    let due_reviews: i64 = database
+        .query_row(
+            "SELECT count(*) FROM vocabulary_review WHERE due_at IS NOT NULL AND due_at <= ?1",
+            [now],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())?;
+    let new_words: i64 = database
+        .query_row(
+            "SELECT count(*) FROM vocabulary v
+             LEFT JOIN vocabulary_review r ON r.vocabulary_id = v.id
+             WHERE r.vocabulary_id IS NULL",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())?;
+    Ok(ReviewSummary {
+        due: due_reviews + new_words.min(NEW_WORDS_PER_SESSION),
+        due_reviews,
+        new_words,
+    })
+}
+
+/// Cards for one session: everything due (oldest first), then up to
+/// `NEW_WORDS_PER_SESSION` never-reviewed words (oldest saved first).
+pub fn review_session(database: &Connection, now: i64) -> Result<Vec<VocabularyEntry>, String> {
+    let mut entries = Vec::new();
+    let mut statement = database
+        .prepare(&format!(
+            "{ENTRY_SELECT}
+             JOIN vocabulary_review r ON r.vocabulary_id = v.id
+             WHERE r.due_at IS NOT NULL AND r.due_at <= ?1
+             ORDER BY r.due_at ASC, v.id ASC"
+        ))
+        .map_err(|error| error.to_string())?;
+    let due = statement
+        .query_map([now], entry)
+        .map_err(|error| error.to_string())?;
+    for row in due {
+        entries.push(row.map_err(|error| error.to_string())?);
+    }
+    drop(statement);
+    let mut statement = database
+        .prepare(&format!(
+            "{ENTRY_SELECT}
+             LEFT JOIN vocabulary_review r ON r.vocabulary_id = v.id
+             WHERE r.vocabulary_id IS NULL
+             ORDER BY v.created_at ASC, v.id ASC
+             LIMIT ?1"
+        ))
+        .map_err(|error| error.to_string())?;
+    let fresh = statement
+        .query_map([NEW_WORDS_PER_SESSION], entry)
+        .map_err(|error| error.to_string())?;
+    for row in fresh {
+        entries.push(row.map_err(|error| error.to_string())?);
+    }
+    Ok(entries)
+}
+
+pub fn review_grade(
+    database: &Connection,
+    vocabulary_id: i64,
+    grade: Grade,
+) -> Result<ReviewState, String> {
+    review_grade_at(database, vocabulary_id, grade, now_unix())
+}
+
+fn review_grade_at(
+    database: &Connection,
+    vocabulary_id: i64,
+    grade: Grade,
+    now: i64,
+) -> Result<ReviewState, String> {
+    read_entry(database, vocabulary_id)?;
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let previous = read_review(&transaction, vocabulary_id)?;
+    let next = schedule(vocabulary_id, previous.as_ref(), grade, now);
+    transaction
+        .execute(
+            "INSERT INTO app_settings (key, value) VALUES (?1, ?2)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            params![
+                LAST_GRADE_SETTING,
+                serde_json::to_string(&LastGrade {
+                    vocabulary_id,
+                    previous,
+                })
+                .map_err(|error| error.to_string())?,
+            ],
+        )
+        .map_err(|error| error.to_string())?;
+    write_review(&transaction, &next)?;
+    transaction.commit().map_err(|error| error.to_string())?;
+    Ok(next)
+}
+
+/// Undo the most recent grade, restoring its previous scheduling row
+/// (or deleting it when the word was new). Returns the vocabulary id.
+pub fn review_undo(database: &Connection) -> Result<Option<i64>, String> {
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let snapshot: Option<String> = transaction
+        .query_row(
+            "SELECT value FROM app_settings WHERE key = ?1",
+            [LAST_GRADE_SETTING],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| error.to_string())?;
+    let Some(snapshot) = snapshot else {
+        return Ok(None);
+    };
+    let last: LastGrade = serde_json::from_str(&snapshot).map_err(|error| error.to_string())?;
+    match &last.previous {
+        Some(previous) => write_review(&transaction, previous)?,
+        None => {
+            transaction
+                .execute(
+                    "DELETE FROM vocabulary_review WHERE vocabulary_id = ?1",
+                    [last.vocabulary_id],
+                )
+                .map_err(|error| error.to_string())?;
+        }
+    }
+    transaction
+        .execute(
+            "DELETE FROM app_settings WHERE key = ?1",
+            [LAST_GRADE_SETTING],
+        )
+        .map_err(|error| error.to_string())?;
+    transaction.commit().map_err(|error| error.to_string())?;
+    Ok(Some(last.vocabulary_id))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -645,6 +947,101 @@ mod tests {
         database.execute("DELETE FROM documents", []).unwrap();
         assert_eq!(list(&database).unwrap()[0].tags, vec!["reading", "verbs"]);
         assert_eq!(list(&database).unwrap()[0].definition, Some(definition));
+    }
+
+    #[test]
+    fn schedule_grows_intervals_and_lapses_back_to_relearning() {
+        let now = 1_700_000_000;
+        let new_good = schedule(1, None, Grade::Good, now);
+        assert_eq!(new_good.interval_seconds, DAY_SECONDS);
+        assert_eq!(new_good.due_at, Some(now + DAY_SECONDS));
+        assert_eq!(new_good.repetitions, 1);
+
+        let new_easy = schedule(1, None, Grade::Easy, now);
+        assert_eq!(new_easy.interval_seconds, 4 * DAY_SECONDS);
+        assert!((new_easy.ease - 2.65).abs() < f64::EPSILON);
+
+        let second_good = schedule(1, Some(&new_good), Grade::Good, now);
+        assert_eq!(
+            second_good.interval_seconds,
+            (DAY_SECONDS as f64 * 2.5) as i64
+        );
+        assert_eq!(second_good.repetitions, 2);
+
+        let easy = schedule(1, Some(&second_good), Grade::Easy, now);
+        assert_eq!(
+            easy.interval_seconds,
+            ((second_good.interval_seconds as f64 * 2.65 * 1.3).round() as i64)
+        );
+
+        let lapsed = schedule(1, Some(&second_good), Grade::Again, now);
+        assert_eq!(lapsed.interval_seconds, RELEARN_SECONDS);
+        assert_eq!(lapsed.repetitions, 0);
+        assert_eq!(lapsed.lapses, 1);
+        assert_eq!(lapsed.due_at, Some(now + RELEARN_SECONDS));
+
+        // Ease never drops below the floor or rises above the cap.
+        let mut state = second_good.clone();
+        for _ in 0..10 {
+            state = schedule(1, Some(&state), Grade::Again, now);
+        }
+        assert_eq!(state.ease, 1.3);
+        let mut state = second_good.clone();
+        for _ in 0..10 {
+            state = schedule(1, Some(&state), Grade::Easy, now);
+        }
+        assert_eq!(state.ease, 2.8);
+    }
+
+    #[test]
+    fn review_session_orders_due_before_new_and_caps_new_words() {
+        let database = database();
+        let mut first_input = selection();
+        first_input.word = "학교".into();
+        first_input.context = "학교에 갔어요.".into();
+        let first = save(&database, first_input).unwrap();
+        let mut second_input = selection();
+        second_input.word = "학교".into();
+        second_input.context = "학교가 커요.".into();
+        let second = save(&database, second_input).unwrap();
+
+        let now = 1_700_000_000;
+        // Nothing reviewed yet: both words are new, summary caps at the limit.
+        let summary = review_summary(&database, now).unwrap();
+        assert_eq!(summary.due_reviews, 0);
+        assert_eq!(summary.new_words, 2);
+        assert_eq!(summary.due, 2);
+        let session = review_session(&database, now).unwrap();
+        assert_eq!(
+            session.iter().map(|entry| entry.id).collect::<Vec<_>>(),
+            vec![first.id, second.id]
+        );
+
+        // Grade the second word Good in the past: it is due before new words.
+        let graded =
+            review_grade_at(&database, second.id, Grade::Good, now - 2 * DAY_SECONDS).unwrap();
+        assert_eq!(graded.due_at, Some(now - DAY_SECONDS));
+        let summary = review_summary(&database, now).unwrap();
+        assert_eq!(summary.due_reviews, 1);
+        assert_eq!(summary.new_words, 1);
+        assert_eq!(summary.due, 2);
+        let session = review_session(&database, now).unwrap();
+        assert_eq!(
+            session.iter().map(|entry| entry.id).collect::<Vec<_>>(),
+            vec![second.id, first.id]
+        );
+
+        // Undo restores the word to new (no review row) and clears the snapshot.
+        assert_eq!(review_undo(&database).unwrap(), Some(second.id));
+        assert!(read_review(&database, second.id).unwrap().is_none());
+        assert_eq!(review_undo(&database).unwrap(), None);
+
+        // Grading again records a snapshot; undo of a lapse restores the prior row.
+        let good = review_grade_at(&database, first.id, Grade::Good, now).unwrap();
+        let lapsed = review_grade_at(&database, first.id, Grade::Again, now).unwrap();
+        assert_eq!(lapsed.lapses, 1);
+        assert_eq!(review_undo(&database).unwrap(), Some(first.id));
+        assert_eq!(read_review(&database, first.id).unwrap(), Some(good));
     }
 
     #[test]
