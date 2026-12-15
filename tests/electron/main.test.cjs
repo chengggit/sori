@@ -504,6 +504,65 @@ test("dictionary download 404 is friendly packaged and falls back locally in dev
   rmSync(repoRoot, { recursive: true, force: true });
 });
 
+test("vocabulary export saves the chosen format through the native dialog", async () => {
+  const { existsSync, mkdtempSync, readFileSync, rmSync } = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const directory = mkdtempSync(join(tmpdir(), "sori-vocab-export-"));
+  const handlers = new Map();
+  const requested = [];
+  let reply = { canceled: false, filePath: join(directory, "words") };
+  const registerIpc = loadMainModule("ipc.cjs", {
+    electron: {
+      app: { getPath: (name) => (name === "documents" ? directory : "") },
+      BrowserWindow: { fromWebContents: () => null },
+      dialog: {
+        showSaveDialog: async (_window, options) => {
+          requested.push(options);
+          return reply;
+        },
+      },
+    },
+    "./runtime.cjs": {},
+    "./media.cjs": {},
+    "./captions.cjs": { tracks: async () => ({}), fetch: async () => ({}) },
+  });
+  registerIpc((channel, handler) => handlers.set(channel, handler), {
+    invoke: async () => "{}",
+  });
+  const save = handlers.get("vocabulary:export");
+  const event = { sender: {} };
+  const csv = "\ufeffWord\r\n개발하다\r\n";
+
+  // Missing extension is appended; the dialog offers the matching filter.
+  assert.equal(await save(event, { format: "csv", content: csv }), join(directory, "words.csv"));
+  assert.equal(readFileSync(join(directory, "words.csv"), "utf8"), csv);
+  assert.match(requested[0].defaultPath, /vocabulary-\d{4}-\d{2}-\d{2}\.csv$/);
+  assert.equal(
+    JSON.stringify(requested[0].filters),
+    JSON.stringify([{ name: "CSV", extensions: ["csv"] }]),
+  );
+
+  // An existing extension is preserved; cancel writes nothing and returns null.
+  reply = { canceled: false, filePath: join(directory, "backup.JSON") };
+  assert.equal(
+    await save(event, { format: "json", content: '{"format":"sori-vocabulary"}' }),
+    join(directory, "backup.JSON"),
+  );
+  assert.equal(readFileSync(join(directory, "backup.JSON"), "utf8"), '{"format":"sori-vocabulary"}');
+  assert.equal(
+    JSON.stringify(requested[1].filters),
+    JSON.stringify([{ name: "JSON", extensions: ["json"] }]),
+  );
+  reply = { canceled: true, filePath: join(directory, "ignored.csv") };
+  assert.equal(await save(event, { format: "csv", content: csv }), null);
+  assert.equal(existsSync(join(directory, "ignored.csv")), false);
+
+  await assert.rejects(save(event, { format: "txt", content: csv }), /Unsupported/);
+  await assert.rejects(save(event, { format: "csv", content: "" }), /no saved words/);
+  await assert.rejects(save(event, { format: "csv", content: 42 }), /no saved words/);
+  rmSync(directory, { recursive: true, force: true });
+});
+
 test("app protocol serves bundled files with CSP and rejects traversal", async () => {
   const { pathToFileURL } = require("node:url");
   const fetched = [];

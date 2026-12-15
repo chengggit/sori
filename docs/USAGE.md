@@ -66,6 +66,10 @@ Your saved words, with search, filters, and sorting. Click a word to see its
 details, and use the three-dot menu to edit or remove it. Saved words keep their
 context even if you delete the original document or video.
 
+**Export** saves the words currently shown by your search and filters, in their
+current sort order, as JSON (a versioned backup of all entry fields) or CSV
+(spreadsheet-ready, semicolon-separated tags).
+
 ## Dictionaries
 
 | Setting       | What it does                                                                                                                                                                                                                                    |

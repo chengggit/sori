@@ -12,6 +12,9 @@ async function seed(page: Page, mode = "normal") {
       host.vocabFail = mode === "error";
       host.vocabEditFail = false;
       host.vocabRemoveFail = false;
+      host.vocabExportFail = false;
+      host.vocabExportCancel = false;
+      host.vocabExports = [];
       host.vocabSlow = false;
       host.vocabCalls = [];
       host.vocabEntries =
@@ -76,6 +79,12 @@ async function seed(page: Page, mode = "normal") {
           const name = channel === "core:invoke" ? command : channel;
           const input = channel === "core:invoke" ? payload : command;
           host.vocabCalls.push({ name, input });
+          if (channel === "vocabulary:export") {
+            if (host.vocabExportFail) throw new Error("Could not save export file.");
+            if (host.vocabExportCancel) return null;
+            host.vocabExports.push({ format: command.format, content: command.content });
+            return `/tmp/vocabulary.${command.format}`;
+          }
           if (name === "library:state") {
             if (host.vocabFail) return { ok: false, data: null, error: "Could not read saved words." };
             return {
@@ -341,6 +350,74 @@ test("Empty vocabulary and database errors have distinct states with working ret
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByTestId("empty-vocabulary")).toBeVisible();
+});
+
+test("Vocabulary exports the filtered view as JSON and CSV through the native save dialog", async ({
+  page,
+}) => {
+  await seed(page);
+  const exportButton = page.getByRole("button", { name: "Export vocabulary" });
+  await page.getByLabel("Search vocabulary").fill("개발");
+  await expect(page.getByTestId("vocabulary-count")).toHaveText("1 of 3 saved words");
+
+  await exportButton.click();
+  await page.getByRole("menuitem", { name: "Export JSON", exact: true }).click();
+  await expect(page.getByTestId("vocabulary-export-status")).toHaveText("Exported 1 word as JSON.");
+  const jsonExport = await page.evaluate(() => (window as any).vocabExports.at(-1));
+  expect(jsonExport.format).toBe("json");
+  const parsed = JSON.parse(jsonExport.content);
+  expect(parsed.format).toBe("sori-vocabulary");
+  expect(parsed.version).toBe(1);
+  expect(parsed.words).toHaveLength(1);
+  expect(parsed.words[0]).toMatchObject({
+    word: "개발했다고",
+    normalizedForm: "개발하다",
+    meaning: "develop; exploit — To make land, natural resources, etc., useful, or easy to utilize.",
+    partOfSpeech: "verb",
+    hanja: "開發하다",
+    context: "새로운 기술을 개발했다고 밝혔다.",
+    sourceTitle: "KAIST",
+    tags: ["reading", "science"],
+    note: "Science vocabulary",
+  });
+  expect(Number.isNaN(Date.parse(parsed.words[0].savedAt))).toBe(false);
+
+  await exportButton.click();
+  await page.getByRole("menuitem", { name: "Export CSV", exact: true }).click();
+  await expect(page.getByTestId("vocabulary-export-status")).toHaveText("Exported 1 word as CSV.");
+  const csvExport = await page.evaluate(() => (window as any).vocabExports.at(-1));
+  expect(csvExport.format).toBe("csv");
+  expect(csvExport.content.startsWith("\ufeffWord,Normalized form,Meaning")).toBe(true);
+  expect(csvExport.content).toContain(
+    '"develop; exploit — To make land, natural resources, etc., useful, or easy to utilize."',
+  );
+  expect(csvExport.content).toContain("reading; science");
+
+  // Cancel leaves no status message and writes nothing.
+  await page.evaluate(() => {
+    (window as any).vocabExportCancel = true;
+  });
+  await exportButton.click();
+  await page.getByRole("menuitem", { name: "Export JSON", exact: true }).click();
+  await expect(page.getByTestId("vocabulary-export-status")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).vocabExports.length)).toBe(2);
+
+  // Failure surfaces an alert and keeps the filtered view.
+  await page.evaluate(() => {
+    (window as any).vocabExportCancel = false;
+    (window as any).vocabExportFail = true;
+  });
+  await exportButton.click();
+  await page.getByRole("menuitem", { name: "Export CSV", exact: true }).click();
+  await expect(page.getByTestId("vocabulary-export-error")).toHaveText("Could not save export file.");
+  await expect(page.getByTestId("vocabulary-count")).toHaveText("1 of 3 saved words");
+
+  // An empty filtered view disables export.
+  await page.evaluate(() => {
+    (window as any).vocabExportFail = false;
+  });
+  await page.getByLabel("Search vocabulary").fill("missing");
+  await expect(exportButton).toBeDisabled();
 });
 
 test("Vocabulary visual baselines fit themes, details, editing, narrow windows and zoom", async ({
