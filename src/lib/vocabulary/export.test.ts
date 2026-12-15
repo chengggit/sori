@@ -5,6 +5,7 @@ import {
   vocabularyCsv,
   vocabularyExport,
   vocabularyJson,
+  type ExportedVocabularyWord,
 } from "./export";
 import type { VocabularyEntry } from "./types";
 
@@ -47,7 +48,12 @@ describe("vocabulary export", () => {
         ],
         exportedAt,
       ),
-    );
+    ) as {
+      format: string;
+      version: number;
+      exportedAt: string;
+      words: ExportedVocabularyWord[];
+    };
     expect(parsed).toEqual({
       format: VOCABULARY_EXPORT_FORMAT,
       version: VOCABULARY_EXPORT_VERSION,
