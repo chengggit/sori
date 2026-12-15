@@ -70,6 +70,16 @@ context even if you delete the original document or video.
 current sort order, as JSON (a versioned backup of all entry fields) or CSV
 (spreadsheet-ready, semicolon-separated tags).
 
+## Review
+
+Review resurfaces saved words as flashcards on a schedule. Due words appear
+in the sidebar badge and on Home; open **Review** to start a session. Due
+reviews come first, then up to 10 new words. Press Space to reveal the
+answer, then grade with 1 (**Again** — the card returns later this session),
+2 (**Good**), or 3 (**Easy**); U undoes the last grade. Cards rotate between
+word → meaning, meaning → word, and a cloze exercise using the saved
+sentence. Scheduling is fully offline and stored per word.
+
 ## Dictionaries
 
 | Setting       | What it does                                                                                                                                                                                                                                    |

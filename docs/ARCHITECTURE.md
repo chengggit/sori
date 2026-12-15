@@ -85,7 +85,7 @@ Rust keeps only bounded subprocess output.
 - **Location** — `library.sqlite3` in the platform-specific
   [library directory](../DEVELOPING.md#library-data); `SORI_DATA_DIR` overrides it.
 - **Connections** — one per operation, foreign keys on, five-second busy timeout.
-- **Schema** — media, progress, vocabulary/meanings/tags, transcripts, YouTube
+- **Schema** — media, progress, vocabulary/meanings/tags/review scheduling, transcripts, YouTube
   subscriptions/history and settings. Versioned via `PRAGMA user_version`:
   initialization creates the baseline shape and applies stepwise migrations
   in one transaction, copying `library.sqlite3` to a pre-migration backup
