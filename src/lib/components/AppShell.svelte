@@ -44,7 +44,6 @@
     explore: "Explore",
     library: "Library",
     history: "History",
-    vocabulary: "Vocabulary",
     review: "Review",
     settings: "Settings",
   };
@@ -95,7 +94,7 @@
         >
           {title}
         </h1>
-        {#if page === "home" || page === "reader"}{@render header?.()}{/if}
+        {#if page === "home" || page === "reader" || page === "review"}{@render header?.()}{/if}
       </div>
     </header>
     <div

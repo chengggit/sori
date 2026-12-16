@@ -40,10 +40,10 @@ export class ReviewModel {
     if (!this.active) return;
     if (reply.ok && reply.data) this.summary = reply.data;
   }
-  async loadSession() {
+  async loadSession(deck: string | null = null) {
     this.loading = true;
     this.error = "";
-    const reply = await reviewSession();
+    const reply = await reviewSession(deck);
     if (!this.active) return;
     this.loading = false;
     if (!reply.ok) {

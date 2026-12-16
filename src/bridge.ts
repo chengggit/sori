@@ -45,6 +45,7 @@ export type Command =
   | "vocabulary:remove"
   | "vocabulary:export"
   | "review:summary"
+  | "review:overview"
   | "review:session"
   | "review:grade"
   | "review:undo"

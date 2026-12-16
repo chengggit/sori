@@ -1,0 +1,316 @@
+<script lang="ts">
+  import { Bookmark, ChevronRight } from "@lucide/svelte";
+  import { Button } from "$lib/components/ui/button";
+  import EmptyState from "$lib/components/EmptyState.svelte";
+  import type { ReviewDeck } from "$lib/library/commands";
+  import type { ReviewOverviewModel } from "./overview.svelte";
+
+  let {
+    model,
+    onStudy,
+    onBrowse,
+  }: {
+    model: ReviewOverviewModel;
+    onStudy: (deckKey: string | null, deckName: string) => void;
+    onBrowse: () => void;
+  } = $props();
+
+  const overview = $derived(model.overview);
+  const allDeck = $derived<ReviewDeck | null>(
+    overview
+      ? {
+          key: "",
+          name: "All Saved Words",
+          totalWords: overview.savedWords,
+          newWords: overview.newWords,
+          learningWords: overview.decks.reduce((sum, deck) => sum + deck.learningWords, 0),
+          dueReviews: overview.dueReviews,
+        }
+      : null,
+  );
+  const deckCount = (count: number) => (count > 99 ? "99+" : String(count));
+</script>
+
+<div class="decks-view" data-testid="review-decks-view">
+  {#if model.loading && !overview}
+    <p class="status" role="status" data-testid="review-decks-loading">Loading review decks…</p>
+  {:else if model.error && !overview}
+    <div class="load-error" role="alert">
+      <p>{model.error}</p>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={model.refreshing}
+        data-testid="review-decks-retry"
+        onclick={() => void model.load()}
+      >
+        Retry
+      </Button>
+    </div>
+  {:else if overview}
+    {#if model.error}<div class="load-error" role="alert">
+        <p>{model.error}</p>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={model.refreshing}
+          onclick={() => void model.load()}
+        >
+          Retry
+        </Button>
+      </div>{/if}
+    <section class="queue-card" aria-labelledby="today-queue-heading">
+      <div class="queue-copy">
+        <h2 class="eyebrow" id="today-queue-heading">TODAY'S QUEUE</h2>
+        <p class="queue-summary" data-testid="review-queue-summary">
+          <span><strong data-testid="review-queue-due">{overview.dueReviews}</strong> due today</span>
+          <span class="dot" aria-hidden="true">·</span>
+          <span><strong data-testid="review-queue-new">{overview.newWords}</strong> new</span>
+          <span class="dot" aria-hidden="true">·</span>
+          <span class="saved">
+            <strong data-testid="review-queue-saved">{overview.savedWords}</strong> saved
+            {overview.savedWords === 1 ? "word" : "words"}
+          </span>
+        </p>
+      </div>
+      <Button
+        data-testid="review-study-now"
+        disabled={overview.due === 0}
+        onclick={() => onStudy(null, "All Saved Words")}
+      >
+        Study Now
+      </Button>
+    </section>
+
+    <section class="deck-section" aria-labelledby="decks-heading">
+      <div class="deck-toolbar">
+        <h2 id="decks-heading">Decks</h2>
+      </div>
+      {#if overview.savedWords === 0}
+        <EmptyState
+          title="No saved words yet"
+          description="Save a word from Reader or a video to start building decks."
+        >
+          {#snippet icon()}<Bookmark size={32} aria-hidden="true" />{/snippet}
+          <Button data-testid="review-empty-browse" onclick={onBrowse}>Browse vocabulary</Button>
+        </EmptyState>
+      {:else if allDeck}
+        <div class="deck-table">
+          <div class="deck-head" aria-hidden="true">
+            <span>Deck</span>
+            <span>New</span>
+            <span>Learn</span>
+            <span>Due</span>
+            <span></span>
+          </div>
+          <ul class="deck-list">
+            {#each [allDeck, ...overview.decks] as deck, index (index === 0 ? "all" : `source:${deck.key}`)}
+              <li>
+                <button
+                  type="button"
+                  class="deck-row"
+                  data-testid={deck === allDeck ? "deck-all" : "deck-row"}
+                  data-deck-key={deck.key}
+                  onclick={() => onStudy(deck === allDeck ? null : deck.key, deck.name)}
+                >
+                  <span class="deck-info">
+                    <span class="deck-name">{deck.name}</span>
+                    <span class="deck-meta">
+                      {deck === allDeck
+                        ? "Default"
+                        : `${deck.totalWords} saved ${deck.totalWords === 1 ? "word" : "words"}`}
+                    </span>
+                  </span>
+                  <span class="count" data-testid="deck-new">{deckCount(deck.newWords)}</span>
+                  <span class="count" data-testid="deck-learn">{deckCount(deck.learningWords)}</span>
+                  <span class="count" data-testid="deck-due">{deckCount(deck.dueReviews)}</span>
+                  <span class="chevron"><ChevronRight size={16} aria-hidden="true" /></span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
+    </section>
+  {/if}
+</div>
+
+<style>
+  .decks-view {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    width: 100%;
+  }
+  .status {
+    font-size: 14px;
+    color: var(--muted-foreground);
+  }
+  .load-error {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 14px;
+    color: var(--destructive);
+  }
+  .queue-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 16px 24px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+  }
+  .queue-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .eyebrow {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted-foreground);
+  }
+  .queue-summary {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--foreground);
+  }
+  .queue-summary strong {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .dot {
+    color: var(--muted-foreground);
+  }
+  .saved {
+    color: var(--muted-foreground);
+  }
+  .saved strong {
+    color: var(--foreground);
+  }
+  .deck-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .deck-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .deck-toolbar h2 {
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+  .deck-table {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+    overflow: hidden;
+  }
+  .deck-head,
+  .deck-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 64px 64px 64px 24px;
+    align-items: center;
+    gap: 8px;
+    padding-inline: 16px;
+  }
+  .deck-head {
+    padding-block: 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--secondary);
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+  }
+  .deck-head span:not(:first-child):not(:last-child) {
+    text-align: center;
+  }
+  .deck-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .deck-list li + li {
+    border-top: 1px solid var(--border);
+  }
+  .deck-row {
+    width: 100%;
+    min-height: 64px;
+    padding-block: 12px;
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    text-align: left;
+    cursor: pointer;
+  }
+  .deck-row:hover {
+    background: var(--neutral-hover);
+  }
+  .deck-row:focus-visible {
+    outline-offset: -2px;
+  }
+  .deck-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .deck-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+  }
+  .deck-meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--muted-foreground);
+  }
+  .count {
+    text-align: center;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .chevron {
+    display: inline-flex;
+    justify-self: end;
+    color: var(--muted-foreground);
+  }
+  @media (max-width: 640px) {
+    .queue-card {
+      align-items: stretch;
+      flex-direction: column;
+      padding: 16px;
+    }
+    .deck-head,
+    .deck-row {
+      grid-template-columns: minmax(0, 1fr) 40px 40px 40px 16px;
+      gap: 4px;
+      padding-inline: 12px;
+    }
+  }
+</style>

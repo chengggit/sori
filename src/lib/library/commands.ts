@@ -185,12 +185,30 @@ export type ReviewState = {
   reviewCount: number;
 };
 
+export type ReviewDeck = {
+  key: string;
+  name: string;
+  totalWords: number;
+  newWords: number;
+  learningWords: number;
+  dueReviews: number;
+};
+
+export type ReviewOverview = ReviewSummary & {
+  savedWords: number;
+  decks: ReviewDeck[];
+};
+
 export function reviewSummary() {
   return platform.invoke<ReviewSummary>("review:summary");
 }
 
-export function reviewSession() {
-  return platform.invoke<VocabularyEntry[]>("review:session");
+export function reviewOverview() {
+  return platform.invoke<ReviewOverview>("review:overview");
+}
+
+export function reviewSession(deck: string | null = null) {
+  return platform.invoke<VocabularyEntry[]>("review:session", deck === null ? {} : { deck });
 }
 
 export function reviewGrade(id: number, grade: ReviewGrade) {
