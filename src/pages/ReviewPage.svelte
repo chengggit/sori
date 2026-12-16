@@ -283,7 +283,7 @@
   }
   .context {
     font-family: var(--font-korean);
-    font-size: 15px;
+    font-size: 14px;
     line-height: 1.65;
   }
   .source,
@@ -300,7 +300,7 @@
     justify-content: center;
   }
   .grade-error {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--destructive);
     text-align: center;
   }

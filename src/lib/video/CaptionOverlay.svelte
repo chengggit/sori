@@ -88,7 +88,7 @@
   .caption-group {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 4px;
     max-width: 100%;
     background: #000d;
     padding: 4px 12px;
@@ -113,7 +113,7 @@
     text-underline-offset: 4px;
   }
   .secondary {
-    font-size: 15px;
+    font-size: 14px;
   }
   :global(.stage:fullscreen) .caption {
     font-size: 28px;

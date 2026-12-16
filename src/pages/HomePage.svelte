@@ -164,7 +164,7 @@
             size="sm"
             type="button"
             data-testid="feed-order"
-            class="h-7 px-1.5 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+            class="h-7 px-2 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
             aria-label={`Feed order: ${feedOrderLabel}. Switch to ${nextFeedOrderLabel}.`}
             title={`Switch to ${nextFeedOrderLabel.toLowerCase()} order`}
             onclick={() =>
@@ -278,7 +278,7 @@
     border-radius: 10px;
     background: var(--primary);
     color: var(--primary-foreground);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
   }
   .resume-hero {

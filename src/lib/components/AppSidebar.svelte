@@ -52,7 +52,7 @@
   </Sidebar.Header>
 
   <Sidebar.Content class="pt-4">
-    <Sidebar.Group class="px-3.5 group-data-[collapsible=icon]:px-2">
+    <Sidebar.Group class="px-4 group-data-[collapsible=icon]:px-2">
       <nav aria-label="Main navigation" class="border-b border-sidebar-border pb-6">
         <Sidebar.Menu class="gap-1">
           {#each links as { label, icon: Icon, href } (label)}
@@ -60,7 +60,7 @@
               <Sidebar.MenuButton
                 isActive={current === label}
                 tooltipContent={label}
-                class="h-[34px] rounded-xl px-3 text-xs"
+                class="h-9 rounded-xl px-3 text-xs"
               >
                 {#snippet child({ props })}
                   <a
@@ -75,7 +75,7 @@
                     <span class="group-data-[collapsible=icon]:hidden">{label}</span>
                     {#if label === "Review" && due > 0}<span
                         data-testid="nav-review-due"
-                        class="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-micro font-semibold text-primary-foreground group-data-[collapsible=icon]:hidden"
+                        class="ml-auto rounded-full bg-primary px-2 py-0.5 text-micro font-semibold text-primary-foreground group-data-[collapsible=icon]:hidden"
                       >
                         {due > 99 ? "99+" : due}
                       </span>{/if}
@@ -102,7 +102,7 @@
           aria-current={page === "settings" ? "page" : undefined}
           aria-label="Settings"
           tooltipContent="Settings"
-          class="h-[34px] rounded-xl px-3 text-xs"
+          class="h-9 rounded-xl px-3 text-xs"
         >
           <Settings />
           <span class="group-data-[collapsible=icon]:hidden">Settings</span>

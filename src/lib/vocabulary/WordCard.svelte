@@ -123,7 +123,7 @@
   }
   .word {
     font-family: var(--font-korean);
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 600;
     max-width: 60%;
     white-space: nowrap;

@@ -144,7 +144,7 @@
     cursor: pointer;
   }
   input[type="range"]::-webkit-slider-runnable-track {
-    height: 3px;
+    height: 4px;
     border: 0;
     border-radius: 999px;
     background: linear-gradient(to right, white var(--range-progress), #ffffff40 var(--range-progress));
@@ -159,7 +159,7 @@
     background: white;
   }
   input[type="range"]::-moz-range-track {
-    height: 3px;
+    height: 4px;
     border: 0;
     border-radius: 999px;
     background: linear-gradient(to right, white var(--range-progress), #ffffff40 var(--range-progress));

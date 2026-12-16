@@ -132,7 +132,7 @@
           {#snippet child({ props })}<Button
               {...props}
               variant="outline"
-              class="h-[38px] font-medium"
+              class="h-9 font-medium"
               aria-label="Export vocabulary"
               data-testid="vocabulary-export"
             >

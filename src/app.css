@@ -39,6 +39,8 @@
   --radius-2xl: 20px;
   --text-micro: 10px;
   --text-micro--line-height: 16px;
+  --spacing-dialog-sm: 520px;
+  --spacing-dialog: 560px;
   --font-sans: var(--font-ui);
 }
 

@@ -498,7 +498,7 @@
       min-height: 550px;
     }
     .video-title {
-      font-size: 17px;
+      font-size: 16px;
     }
   }
 </style>

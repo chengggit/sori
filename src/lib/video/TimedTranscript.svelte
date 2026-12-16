@@ -175,7 +175,7 @@
     left: 0;
     top: 10px;
     bottom: 10px;
-    width: 3px;
+    width: 4px;
     border-radius: 10px;
     background: var(--accent);
   }

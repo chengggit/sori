@@ -70,7 +70,7 @@
         size="icon"
         type="submit"
         aria-label="Search"
-        class="h-[38px] w-[38px] bg-card dark:bg-card"
+        class="h-9 w-9 bg-card dark:bg-card"
         data-testid="youtube-search"
       >
         <Search size={16} />

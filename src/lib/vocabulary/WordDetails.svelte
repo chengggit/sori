@@ -253,7 +253,7 @@
   .context {
     font-family: var(--font-korean);
     font-size: 14px;
-    line-height: 23px;
+    line-height: 20px;
     white-space: pre-wrap;
   }
   .source {
@@ -279,7 +279,7 @@
   }
   .tags li {
     background: var(--neutral-hover);
-    padding: 3px 8px;
+    padding: 4px 8px;
     border-radius: 999px;
     font-size: 12px;
   }
