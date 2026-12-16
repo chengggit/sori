@@ -9,7 +9,7 @@ covers setup, so this page sticks to everyday use.
 - **Library** holds your documents and local videos. Sort both shelves newest-first or by title with the sort button in the toolbar; document cards show how far you've read.
 - **Explore** is for searching YouTube, browsing topics, and managing channel subscriptions.
 - **History** lists what you've watched, newest first. Open a row to pick up where you left off.
-- **Vocabulary** is your saved words.
+- **Review** holds your saved words in **Decks** and **Browse**.
 
 ## Adding content
 
@@ -60,25 +60,36 @@ Click a Korean word in the reader or a transcript to open the analysis panel.
 
 You can save a word with your own meaning, or none at all. Click a filled bookmark to edit or remove it.
 
-## Vocabulary
+## Review
 
-Your saved words, with search, filters, and sorting. Click a word to see its
-details, and use the three-dot menu to edit or remove it. Saved words keep their
-context even if you delete the original document or video.
+Open **Review** to see **Decks** or switch to **Browse** for the full saved-word
+list. The sidebar badge and Home show how many cards are ready.
+
+### Decks
+
+Today's queue shows how many reviews are due today, how many new words are
+waiting, and how many words are saved. **All Saved Words** reviews everything;
+each other deck groups saved words by their saved source snapshot, with **New**,
+**Learn**, and **Due** counts. Decks stay available even if the original
+document or video is deleted; words without a source title appear under
+**General Vocabulary**.
+
+Select **Study Now** to review all due words first, then up to 10 new words, or
+select a deck to review only that source. Press Space to reveal the answer,
+then grade with 1 (**Again** — the card returns later this session), 2
+(**Good**), or 3 (**Easy**); U undoes the last grade. Cards rotate between
+word → meaning, meaning → word, and a cloze exercise using the saved sentence.
+Scheduling is fully offline and stored per word.
+
+### Browse
+
+Browse shows your saved words with search, filters, and sorting. Click a word
+to see its details, and use the three-dot menu to edit or remove it. Saved words
+keep their context even if you delete the original document or video.
 
 **Export** saves the words currently shown by your search and filters, in their
 current sort order, as JSON (a versioned backup of all entry fields) or CSV
 (spreadsheet-ready, semicolon-separated tags).
-
-## Review
-
-Review resurfaces saved words as flashcards on a schedule. Due words appear
-in the sidebar badge and on Home; open **Review** to start a session. Due
-reviews come first, then up to 10 new words. Press Space to reveal the
-answer, then grade with 1 (**Again** — the card returns later this session),
-2 (**Good**), or 3 (**Easy**); U undoes the last grade. Cards rotate between
-word → meaning, meaning → word, and a cloze exercise using the saved
-sentence. Scheduling is fully offline and stored per word.
 
 ## Dictionaries
 

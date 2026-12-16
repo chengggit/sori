@@ -66,7 +66,7 @@ application and a Cargo workspace.
 | `db.rs`, `schema.sql`                                 | SQLite initialization and schema updates                             |
 | `library_service.rs`                                  | library state and domain operations; no UI dependency                |
 | `documents.rs`, `document_import.rs`                  | TXT/PDF import validation and storage                                |
-| `vocabulary.rs`                                       | saved words, meanings, tags, source snapshots                        |
+| `vocabulary.rs`                                       | saved words, meanings, tags, source snapshots, review decks          |
 | `nlp.rs`                                              | dedicated Kiwi thread with UTF-16 token offsets                      |
 | `progress.rs`                                         | reading positions                                                    |
 | `video_library.rs`                                    | canonical video paths, FFmpeg/FFprobe helpers, checkpoints           |
