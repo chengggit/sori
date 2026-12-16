@@ -452,6 +452,28 @@ pub struct ReviewSummary {
     pub new_words: i64,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewDeck {
+    /// Stable filter for the deck: the saved source title (empty for unsourced words).
+    pub key: String,
+    pub name: String,
+    pub total_words: i64,
+    pub new_words: i64,
+    pub learning_words: i64,
+    pub due_reviews: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewOverview {
+    pub due: i64,
+    pub due_reviews: i64,
+    pub new_words: i64,
+    pub saved_words: i64,
+    pub decks: Vec<ReviewDeck>,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct LastGrade {
@@ -601,20 +623,103 @@ pub fn review_summary(database: &Connection, now: i64) -> Result<ReviewSummary, 
     })
 }
 
+/// Deck overview for the Review hub: the overall queue summary plus one
+/// grouping per saved source title. Decks are derived from the saved source
+/// snapshot, so they survive source deletion; words without a source title
+/// share the General Vocabulary deck. "Learn" counts lapsed words still in
+/// the short relearn step, while mature scheduled words appear in no column.
+pub fn review_overview(database: &Connection, now: i64) -> Result<ReviewOverview, String> {
+    let summary = review_summary(database, now)?;
+    let mut statement = database
+        .prepare(
+            "SELECT v.source_title,
+                    MAX(CASE WHEN v.document_id IS NOT NULL THEN 1 ELSE 0 END),
+                    MAX(CASE WHEN EXISTS (
+                        SELECT 1 FROM video_vocabulary link
+                        WHERE link.vocabulary_id = v.id AND link.youtube_id IS NOT NULL
+                    ) THEN 1 ELSE 0 END),
+                    MAX(CASE WHEN EXISTS (
+                        SELECT 1 FROM video_vocabulary link
+                        WHERE link.vocabulary_id = v.id AND link.video_id IS NOT NULL
+                    ) THEN 1 ELSE 0 END),
+                    count(*),
+                    sum(CASE WHEN r.vocabulary_id IS NULL THEN 1 ELSE 0 END),
+                    sum(CASE WHEN r.vocabulary_id IS NOT NULL AND r.repetitions = 0 THEN 1 ELSE 0 END),
+                    sum(CASE WHEN r.repetitions > 0 AND r.due_at IS NOT NULL AND r.due_at <= ?1 THEN 1 ELSE 0 END)
+             FROM vocabulary v
+             LEFT JOIN vocabulary_review r ON r.vocabulary_id = v.id
+             GROUP BY v.source_title
+             ORDER BY MAX(v.created_at) DESC, v.source_title ASC",
+        )
+        .map_err(|error| error.to_string())?;
+    let rows = statement
+        .query_map([now], |row| {
+            let key: String = row.get(0)?;
+            let has_document: i64 = row.get(1)?;
+            let has_youtube: i64 = row.get(2)?;
+            let has_video: i64 = row.get(3)?;
+            let title = key.trim();
+            let name = if title.is_empty() {
+                "General Vocabulary".to_string()
+            } else {
+                let kind = if has_youtube > 0 {
+                    "YouTube"
+                } else if has_document > 0 {
+                    "Document"
+                } else if has_video > 0 {
+                    "Video"
+                } else {
+                    ""
+                };
+                if kind.is_empty() {
+                    title.to_string()
+                } else {
+                    format!("{kind} · {title}")
+                }
+            };
+            Ok(ReviewDeck {
+                key,
+                name,
+                total_words: row.get(4)?,
+                new_words: row.get(5)?,
+                learning_words: row.get(6)?,
+                due_reviews: row.get(7)?,
+            })
+        })
+        .map_err(|error| error.to_string())?;
+    let decks = rows
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.to_string())?;
+    let saved_words = decks.iter().map(|deck| deck.total_words).sum();
+    Ok(ReviewOverview {
+        due: summary.due,
+        due_reviews: summary.due_reviews,
+        new_words: summary.new_words,
+        saved_words,
+        decks,
+    })
+}
+
 /// Cards for one session: everything due (oldest first), then up to
-/// `NEW_WORDS_PER_SESSION` never-reviewed words (oldest saved first).
-pub fn review_session(database: &Connection, now: i64) -> Result<Vec<VocabularyEntry>, String> {
+/// `NEW_WORDS_PER_SESSION` never-reviewed words (oldest saved first). An optional
+/// deck key filters both queues by the saved source title.
+pub fn review_session(
+    database: &Connection,
+    now: i64,
+    deck: Option<&str>,
+) -> Result<Vec<VocabularyEntry>, String> {
     let mut entries = Vec::new();
     let mut statement = database
         .prepare(&format!(
             "{ENTRY_SELECT}
              JOIN vocabulary_review r ON r.vocabulary_id = v.id
              WHERE r.due_at IS NOT NULL AND r.due_at <= ?1
+               AND (?2 IS NULL OR v.source_title = ?2)
              ORDER BY r.due_at ASC, v.id ASC"
         ))
         .map_err(|error| error.to_string())?;
     let due = statement
-        .query_map([now], entry)
+        .query_map(params![now, deck], entry)
         .map_err(|error| error.to_string())?;
     for row in due {
         entries.push(row.map_err(|error| error.to_string())?);
@@ -625,12 +730,13 @@ pub fn review_session(database: &Connection, now: i64) -> Result<Vec<VocabularyE
             "{ENTRY_SELECT}
              LEFT JOIN vocabulary_review r ON r.vocabulary_id = v.id
              WHERE r.vocabulary_id IS NULL
+               AND (?1 IS NULL OR v.source_title = ?1)
              ORDER BY v.created_at ASC, v.id ASC
-             LIMIT ?1"
+             LIMIT ?2"
         ))
         .map_err(|error| error.to_string())?;
     let fresh = statement
-        .query_map([NEW_WORDS_PER_SESSION], entry)
+        .query_map(params![deck, NEW_WORDS_PER_SESSION], entry)
         .map_err(|error| error.to_string())?;
     for row in fresh {
         entries.push(row.map_err(|error| error.to_string())?);
@@ -1011,7 +1117,7 @@ mod tests {
         assert_eq!(summary.due_reviews, 0);
         assert_eq!(summary.new_words, 2);
         assert_eq!(summary.due, 2);
-        let session = review_session(&database, now).unwrap();
+        let session = review_session(&database, now, None).unwrap();
         assert_eq!(
             session.iter().map(|entry| entry.id).collect::<Vec<_>>(),
             vec![first.id, second.id]
@@ -1025,7 +1131,7 @@ mod tests {
         assert_eq!(summary.due_reviews, 1);
         assert_eq!(summary.new_words, 1);
         assert_eq!(summary.due, 2);
-        let session = review_session(&database, now).unwrap();
+        let session = review_session(&database, now, None).unwrap();
         assert_eq!(
             session.iter().map(|entry| entry.id).collect::<Vec<_>>(),
             vec![second.id, first.id]
@@ -1042,6 +1148,129 @@ mod tests {
         assert_eq!(lapsed.lapses, 1);
         assert_eq!(review_undo(&database).unwrap(), Some(first.id));
         assert_eq!(read_review(&database, first.id).unwrap(), Some(good));
+    }
+
+    #[test]
+    fn review_overview_groups_decks_and_scopes_sessions() {
+        let database = database();
+        database
+            .execute(
+                "INSERT INTO documents (id, title, content) VALUES (2, '일상 대화', '인사했어요.')",
+                [],
+            )
+            .unwrap();
+        let now = 1_700_000_000;
+
+        let word = |document_id: i64, word: &str, context: &str| {
+            let mut input = selection();
+            input.document_id = document_id;
+            input.word = word.into();
+            input.context = context.into();
+            save(&database, input).unwrap()
+        };
+        let new_story = word(1, "학교", "학교에 갔어요.");
+        let mature_story = word(1, "커요", "학교가 커요.");
+        let learning = word(2, "인사", "인사했어요.");
+        let due = word(2, "대화", "일상 대화를 나눠요.");
+        let youtube = save_video(
+            &database,
+            SaveVideoVocabulary {
+                source: VideoSource::Youtube {
+                    id: "dQw4w9WgXcQ".into(),
+                    title: "10CM - 볼눈".into(),
+                },
+                word: "볼눈".into(),
+                normalized_form: None,
+                context: "볼눈이 예뻐요.".into(),
+                definition: None,
+                tags: vec![],
+            },
+        )
+        .unwrap();
+        let unsourced = save_video(
+            &database,
+            SaveVideoVocabulary {
+                source: VideoSource::Youtube {
+                    id: "aBcDeFgHiJ0".into(),
+                    title: String::new(),
+                },
+                word: "예뻐요".into(),
+                normalized_form: None,
+                context: "볼눈이 예뻐요.".into(),
+                definition: None,
+                tags: vec![],
+            },
+        )
+        .unwrap();
+
+        review_grade_at(&database, mature_story.id, Grade::Good, now).unwrap();
+        review_grade_at(&database, learning.id, Grade::Again, now).unwrap();
+        review_grade_at(&database, due.id, Grade::Good, now - 2 * DAY_SECONDS).unwrap();
+
+        let overview = review_overview(&database, now).unwrap();
+        assert_eq!(overview.saved_words, 6);
+        assert_eq!(overview.new_words, 3);
+        assert_eq!(overview.due_reviews, 1);
+        assert_eq!(overview.due, 4);
+        assert_eq!(overview.decks.len(), 4);
+        let deck = |key: &str| {
+            overview
+                .decks
+                .iter()
+                .find(|deck| deck.key == key)
+                .unwrap_or_else(|| panic!("missing deck {key}"))
+        };
+        let story = deck("이야기");
+        assert_eq!(story.name, "Document · 이야기");
+        assert_eq!(
+            (
+                story.total_words,
+                story.new_words,
+                story.learning_words,
+                story.due_reviews
+            ),
+            (2, 1, 0, 0)
+        );
+        let conversation = deck("일상 대화");
+        assert_eq!(conversation.name, "Document · 일상 대화");
+        assert_eq!(
+            (
+                conversation.total_words,
+                conversation.new_words,
+                conversation.learning_words,
+                conversation.due_reviews
+            ),
+            (2, 0, 1, 1)
+        );
+        assert_eq!(deck("10CM - 볼눈").name, "YouTube · 10CM - 볼눈");
+        assert_eq!(deck("").name, "General Vocabulary");
+        assert_eq!(deck("").new_words, 1);
+
+        assert_eq!(
+            review_session(&database, now, Some("이야기"))
+                .unwrap()
+                .iter()
+                .map(|entry| entry.id)
+                .collect::<Vec<_>>(),
+            vec![new_story.id]
+        );
+        assert_eq!(
+            review_session(&database, now, Some("일상 대화"))
+                .unwrap()
+                .iter()
+                .map(|entry| entry.id)
+                .collect::<Vec<_>>(),
+            vec![due.id]
+        );
+        assert!(review_session(&database, now, Some("missing"))
+            .unwrap()
+            .is_empty());
+        let all = review_session(&database, now, None).unwrap();
+        assert_eq!(all[0].id, due.id);
+        assert_eq!(
+            all.iter().map(|entry| entry.id).collect::<Vec<_>>(),
+            vec![due.id, new_story.id, youtube.id, unsourced.id]
+        );
     }
 
     #[test]

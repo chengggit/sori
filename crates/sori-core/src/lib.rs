@@ -333,9 +333,18 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let connection = library()?.connection()?;
             vocabulary::review_summary(&connection, vocabulary::now_unix())
         })()),
-        "review:session" => bridge::reply((|| {
+        "review:overview" => bridge::reply((|| {
             let connection = library()?.connection()?;
-            vocabulary::review_session(&connection, vocabulary::now_unix())
+            vocabulary::review_overview(&connection, vocabulary::now_unix())
+        })()),
+        "review:session" => bridge::reply((|| {
+            let deck = match payload.get("deck") {
+                None => None,
+                Some(Value::String(deck)) => Some(deck.as_str()),
+                Some(_) => return Err("Provide deck as a string.".into()),
+            };
+            let connection = library()?.connection()?;
+            vocabulary::review_session(&connection, vocabulary::now_unix(), deck)
         })()),
         "review:grade" => bridge::reply((|| {
             let id = number(payload, "id")?;
