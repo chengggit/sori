@@ -154,13 +154,13 @@
     padding: 4px;
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 10px;
     box-shadow: 0 6px 25px #0002;
   }
   :global(.transcript-options button) {
     text-align: left;
     padding: 8px 12px;
-    border-radius: 4px;
+    border-radius: 10px;
     font-size: 12px;
   }
   :global(.transcript-options button:hover) {

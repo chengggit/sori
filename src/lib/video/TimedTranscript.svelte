@@ -157,7 +157,7 @@
   .cue {
     display: flex;
     gap: 8px;
-    border-radius: 8px;
+    border-radius: 10px;
     min-height: 48px;
     margin: 4px 0;
     position: relative;
@@ -176,7 +176,7 @@
     top: 10px;
     bottom: 10px;
     width: 3px;
-    border-radius: 2px;
+    border-radius: 10px;
     background: var(--accent);
   }
   .timestamp {
@@ -190,7 +190,7 @@
     font-size: 12px;
     font-variant-numeric: tabular-nums;
     color: var(--muted-foreground);
-    border-radius: 6px;
+    border-radius: 10px;
   }
   .cue-text {
     min-width: 0;

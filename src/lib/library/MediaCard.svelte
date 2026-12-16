@@ -133,7 +133,7 @@
               openingDialog = false;
             }
           }}
-          class="z-50 min-w-36 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+          class="z-50 min-w-36 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
         >
           {#if onRename}<DropdownMenu.Item
               disabled={busy}
@@ -143,7 +143,7 @@
               }}
               class="menu-item"
             >
-              <PenLine size={15} />Rename
+              <PenLine size={16} />Rename
             </DropdownMenu.Item>{/if}
           {#if onEdit}<DropdownMenu.Item
               disabled={busy}
@@ -153,21 +153,21 @@
               }}
               class="menu-item"
             >
-              <Pencil size={15} />Edit
+              <Pencil size={16} />Edit
             </DropdownMenu.Item>{/if}
           {#if onSetThumbnail}<DropdownMenu.Item
               disabled={busy}
               onSelect={() => onSetThumbnail?.()}
               class="menu-item"
             >
-              <ImagePlus size={15} />{item.thumbnailUrl ? "Change thumbnail" : "Add thumbnail"}
+              <ImagePlus size={16} />{item.thumbnailUrl ? "Change thumbnail" : "Add thumbnail"}
             </DropdownMenu.Item>{/if}
           {#if onRemoveThumbnail && item.thumbnailUrl?.includes("custom-")}<DropdownMenu.Item
               disabled={busy}
               onSelect={() => onRemoveThumbnail?.()}
               class="menu-item"
             >
-              <ImageOff size={15} />Remove thumbnail
+              <ImageOff size={16} />Remove thumbnail
             </DropdownMenu.Item>{/if}
           <DropdownMenu.Item
             disabled={busy}
@@ -177,7 +177,7 @@
             }}
             class="menu-item text-destructive"
           >
-            <Trash2 size={15} />{video ? "Remove" : "Delete"}
+            <Trash2 size={16} />{video ? "Remove" : "Delete"}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -207,7 +207,7 @@
   }
   .watermark {
     position: absolute;
-    right: 18px;
+    right: 16px;
     top: 50%;
     transform: translateY(-50%);
     font-size: 180px;
@@ -220,7 +220,7 @@
     position: absolute;
     top: 12px;
     left: 12px;
-    padding: 2px 7px;
+    padding: 2px 8px;
     border-radius: 20px;
     background: var(--card);
     color: var(--dashboard-accent);
@@ -283,8 +283,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 7px 9px;
-    border-radius: 5px;
+    padding: 8px;
+    border-radius: 10px;
     font-size: 12px;
     cursor: pointer;
     outline: none;

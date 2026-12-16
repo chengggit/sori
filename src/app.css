@@ -36,6 +36,9 @@
   --color-accent-soft: var(--accent-soft);
   --color-destructive: var(--destructive);
   --radius-md: 10px;
+  --radius-2xl: 20px;
+  --text-micro: 10px;
+  --text-micro--line-height: 16px;
   --font-sans: var(--font-ui);
 }
 

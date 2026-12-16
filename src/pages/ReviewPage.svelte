@@ -210,11 +210,11 @@
   .card {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: 12px;
     padding: 28px;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 16px;
     overflow-wrap: anywhere;
   }
   .prompt {
@@ -222,9 +222,9 @@
   }
   .word-prompt {
     font-family: var(--font-korean);
-    font-size: 34px;
+    font-size: 32px;
     font-weight: 600;
-    line-height: 1.35;
+    line-height: 40px;
   }
   .cloze {
     font-family: var(--font-korean);
@@ -257,11 +257,11 @@
   }
   .answer-word {
     font-family: var(--font-korean);
-    font-size: 34px;
+    font-size: 32px;
     font-weight: 600;
-    line-height: 1.35;
+    line-height: 40px;
     text-align: center;
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
   .answer section {
     border-top: 1px solid var(--border);
@@ -315,6 +315,7 @@
     .word-prompt,
     .answer-word {
       font-size: 28px;
+      line-height: 36px;
     }
     .cloze,
     .meaning-prompt {

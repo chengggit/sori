@@ -92,7 +92,7 @@
     max-width: 100%;
     background: #000d;
     padding: 4px 12px;
-    border-radius: 6px;
+    border-radius: 10px;
   }
   .caption {
     color: white;
@@ -104,7 +104,7 @@
   }
   .primary {
     font-family: var(--font-korean);
-    font-size: 21px;
+    font-size: 20px;
   }
   .caption :global([role="button"]:hover),
   .caption :global([role="button"][aria-pressed="true"]) {

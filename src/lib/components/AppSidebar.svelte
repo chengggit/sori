@@ -75,7 +75,7 @@
                     <span class="group-data-[collapsible=icon]:hidden">{label}</span>
                     {#if label === "Review" && due > 0}<span
                         data-testid="nav-review-due"
-                        class="ml-auto rounded-full bg-primary px-1.5 py-px text-[10px] leading-4 font-semibold text-primary-foreground group-data-[collapsible=icon]:hidden"
+                        class="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-micro font-semibold text-primary-foreground group-data-[collapsible=icon]:hidden"
                       >
                         {due > 99 ? "99+" : due}
                       </span>{/if}

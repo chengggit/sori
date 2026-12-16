@@ -219,7 +219,7 @@
             disabled={model.busy || moving}
             onclick={() => changeStep(2)}
           >
-            Next<ArrowRight size={15} />
+            Next<ArrowRight size={16} />
           </Button>
         {:else}<Button
             disabled={model.busy || moving}

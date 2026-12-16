@@ -54,8 +54,8 @@
     align-items: start;
     gap: 12px;
     width: 100%;
-    border-radius: 6px;
-    padding: 3px 5px;
+    border-radius: 10px;
+    padding: 3px 4px;
     text-align: left;
     font-size: 16px;
     line-height: 1.3;

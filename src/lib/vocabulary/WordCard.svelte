@@ -67,7 +67,7 @@
               handingOff = false;
             }
           }}
-          class="z-50 min-w-36 rounded-lg bg-card p-1 text-foreground shadow-md outline-none"
+          class="z-50 min-w-36 rounded-md bg-card p-1 text-foreground shadow-md outline-none"
         >
           <DropdownMenu.Item
             class="vocabulary-menu-item"
@@ -76,7 +76,7 @@
               onEdit(trigger);
             }}
           >
-            <Pencil size={15} />Edit
+            <Pencil size={16} />Edit
           </DropdownMenu.Item>
           <DropdownMenu.Item
             class="vocabulary-menu-item text-destructive"
@@ -85,7 +85,7 @@
               onRemove(trigger);
             }}
           >
-            <Trash2 size={15} />Remove
+            <Trash2 size={16} />Remove
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -141,7 +141,7 @@
   .type {
     font-size: 12px;
     border-radius: 999px;
-    padding: 2px 7px;
+    padding: 2px 8px;
     background: var(--neutral-hover);
     color: var(--muted-foreground);
     flex-shrink: 0;
@@ -176,7 +176,7 @@
     align-items: center;
     gap: 8px;
     padding: 6px 10px;
-    border-radius: 6px;
+    border-radius: 10px;
     font-size: 14px;
     cursor: pointer;
   }

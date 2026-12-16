@@ -182,7 +182,7 @@
         title="Drag or use the Up and Down arrow keys to reorder"
         onkeydown={(event) => handleKeydown(event, id, index)}
       >
-        <GripVertical size={15} />
+        <GripVertical size={16} />
       </span>
     </li>
   {/each}
@@ -212,7 +212,7 @@
   .reorderable-list li.is-dragging {
     cursor: grabbing;
     z-index: 2;
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--card);
     box-shadow:
       0 0 0 1px var(--border),
@@ -225,7 +225,7 @@
     right: 0;
     top: 0;
     z-index: 0;
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--neutral-hover);
     box-shadow: inset 0 0 0 1px var(--border);
     pointer-events: none;

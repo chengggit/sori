@@ -73,7 +73,7 @@
   .media-channel {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     min-width: 0;
   }
   .avatar-only {

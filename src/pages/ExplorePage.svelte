@@ -78,7 +78,7 @@
     </form>
     {#if !showEmptySubscriptions}<div class="actions">
         <Button variant="outline" onclick={() => (subscriptionsOpen = true)}>
-          <Users size={15} />Subscriptions{#if discovery.channels.length}<span
+          <Users size={16} />Subscriptions{#if discovery.channels.length}<span
               class="text-muted-foreground"
             >
               {discovery.channels.length}
@@ -105,7 +105,7 @@
     >
       {#snippet icon()}<Users size={32} aria-hidden="true" />{/snippet}
       <Button variant="outline" size="sm" onclick={() => (subscriptionsOpen = true)}>
-        <Users size={15} />Subscriptions
+        <Users size={16} />Subscriptions
       </Button>
     </EmptyState>
   {:else if !model.selection}
@@ -177,7 +177,7 @@
     z-index: 1;
   }
   .search-field :global(input) {
-    padding-left: 36px;
+    padding-left: 32px;
     border-radius: 12px;
     height: 38px;
   }

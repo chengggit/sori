@@ -32,7 +32,7 @@
       disabled={saving}
       onclick={onClose}
     >
-      <X size={15} />
+      <X size={16} />
     </Button>
   </header>
   <WordForm {initial} {saved} {saving} {error} {onSave} {onRemove} {onClose} />

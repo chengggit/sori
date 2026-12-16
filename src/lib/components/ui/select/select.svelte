@@ -49,7 +49,7 @@
     <span class="sori-select-label">
       {options.find((option) => option.value === value)?.label ?? placeholder}
     </span>
-    <ChevronDown size={15} class="sori-select-chevron" />
+    <ChevronDown size={16} class="sori-select-chevron" />
   </SelectPrimitive.Trigger>
   <SelectPrimitive.Portal
     to={document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : undefined}
@@ -78,7 +78,7 @@
     height: 38px;
     padding: 0 12px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--card);
     font-size: 12px;
     text-align: left;
@@ -124,7 +124,7 @@
   }
   :global(.sori-select-item) {
     padding: 8px 10px;
-    border-radius: 6px;
+    border-radius: 10px;
     font-size: 12px;
     cursor: pointer;
     outline: none;

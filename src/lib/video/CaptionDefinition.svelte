@@ -36,14 +36,14 @@
       disabled={model.saving}
       onclick={bookmark}
     >
-      <Bookmark size={17} fill={model.saved ? "currentColor" : "none"} />
+      <Bookmark size={16} fill={model.saved ? "currentColor" : "none"} />
     </Button><Button
       variant="ghost"
       size="icon-sm"
       aria-label="Close subtitle definition"
       onclick={onClose}
     >
-      <X size={15} />
+      <X size={16} />
     </Button>
   </header>
   <div class="definition-body">

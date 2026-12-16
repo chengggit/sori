@@ -443,7 +443,7 @@
     width: 100%;
     aspect-ratio: 16/9;
     background: black;
-    border-radius: 14px;
+    border-radius: 12px;
     overflow: hidden;
   }
   .stage.controls-visible {

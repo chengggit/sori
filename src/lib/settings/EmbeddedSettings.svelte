@@ -111,7 +111,7 @@
       aria-label="Add tab"
       disabled={!name.trim() || !customUrl.trim()}
     >
-      <Plus size={15} />
+      <Plus size={16} />
     </Button>
   </form>
   {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}

@@ -83,7 +83,7 @@
       </p>
     </div>
     <a class="review-due-link" href="#/review" data-testid="home-review-link">
-      Review now<ArrowRight size={15} aria-hidden="true" />
+      Review now<ArrowRight size={16} aria-hidden="true" />
     </a>
   </section>
 {/if}
@@ -185,7 +185,7 @@
           linkOpen = true;
         }}
       >
-        <Link size={15} />Paste YouTube link
+        <Link size={16} />Paste YouTube link
       </Button>
       <Button
         variant="outline"
@@ -193,7 +193,7 @@
         disabled={discovery.loading || discovery.loadingMore}
         onclick={() => discovery.refresh()}
       >
-        <RefreshCw size={15} />Refresh
+        <RefreshCw size={16} />Refresh
       </Button>
     </div>
   </div>
@@ -230,7 +230,7 @@
       >
         {#snippet icon()}<Users size={32} aria-hidden="true" />{/snippet}
         <Button onclick={() => (subscriptionsOpen = true)} variant="outline" size="sm">
-          <Users size={15} />Subscriptions
+          <Users size={16} />Subscriptions
         </Button>
       </EmptyState>
     {:else}
@@ -267,7 +267,7 @@
     padding: 16px 20px;
     margin-bottom: 16px;
     border: 1px solid var(--chip);
-    border-radius: 16px;
+    border-radius: 20px;
     background: var(--hero);
   }
   .review-due-link {
@@ -275,7 +275,7 @@
     align-items: center;
     gap: 6px;
     padding: 8px 14px;
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--primary);
     color: var(--primary-foreground);
     font-size: 13px;
@@ -346,7 +346,7 @@
     flex: 1;
     min-width: 0;
     height: 8px;
-    border-radius: 8px;
+    border-radius: 999px;
     overflow: hidden;
     background: var(--chip);
   }
@@ -355,7 +355,7 @@
   }
   .resume-progress::-webkit-progress-value {
     background: var(--dashboard-progress);
-    border-radius: 8px;
+    border-radius: 999px;
   }
   @media (max-width: 600px) {
     .resume-hero {
