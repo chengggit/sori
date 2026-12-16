@@ -43,6 +43,8 @@ documentation index and source of truth; inspect other files when needed.
 - Never silently reset a library; tests use temporary databases only.
 - Never present placeholders as finished functionality.
 - Run relevant checks and report changes, validation and known limitations.
+- When a lint rule cannot be satisfied, stop and ask; never add a lint-disable
+  comment.
 - Update documentation when behavior changes, except DESIGN.md. Describe
   current behavior, requirements and interfaces; omit project history,
   migration narratives and comparisons with previous implementations.
