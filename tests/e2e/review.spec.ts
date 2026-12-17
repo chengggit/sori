@@ -511,6 +511,22 @@ test("Review Decks starts study sessions and grades keyboard-first across modes"
   await page.getByTestId("review-study-now").click();
   expect(await page.evaluate(() => location.hash)).toBe("#/review/session");
   await expect(page.getByTestId("review-deck-name")).toHaveText("All Saved Words");
+  await expect(page.getByTestId("review-tab-decks")).toHaveCount(0);
+  await expect(page.getByRole("progressbar", { name: "Session progress" })).toBeVisible();
+  const headerBounds = await page.evaluate(() => {
+    const bounds = (selector: string) =>
+      document.querySelector(selector)?.getBoundingClientRect().toJSON();
+    const stage = bounds('[data-testid="review-page"]')!;
+    const back = bounds('[data-testid="review-back"] svg')!;
+    const deck = bounds('[data-testid="review-deck-name"]')!;
+    const meta = bounds(".progress-copy")!;
+    return {
+      backOffset: Math.abs(back.left - stage.left),
+      deckRightOffset: Math.abs(deck.right - meta.right),
+    };
+  });
+  expect(headerBounds.backOffset).toBeLessThan(1);
+  expect(headerBounds.deckRightOffset).toBeLessThan(1);
 
   const prompt = page.getByTestId("review-prompt");
   await expect(prompt).toHaveText("개발하다");
@@ -561,6 +577,7 @@ test("Review Decks starts study sessions and grades keyboard-first across modes"
 
   await page.getByTestId("review-back").click();
   await expect(page.getByTestId("review-decks-view")).toBeVisible();
+  await expect(page.getByTestId("review-tab-decks")).toBeVisible();
   await expect(page.getByTestId("review-queue-new")).toHaveText("0");
   await expect(page.getByTestId("review-queue-due")).toHaveText("0");
   await expect(page.getByTestId("review-study-now")).toBeDisabled();

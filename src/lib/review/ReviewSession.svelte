@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ArrowLeft } from "@lucide/svelte";
+  import { ArrowLeft, BookOpen, Check, Eye } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { ReviewModel } from "./state.svelte";
   import { normalizeDisplayText } from "$lib/text";
@@ -22,6 +22,17 @@
     void model.loadSession(deckKey);
     return () => model.dispose();
   });
+
+  const modeLabels = {
+    "word-meaning": "Word → meaning",
+    "meaning-word": "Meaning → word",
+    cloze: "Fill in the blank",
+  } as const;
+
+  const progress = $derived(
+    model.cards.length ? (Math.min(model.index + 1, model.cards.length) / model.cards.length) * 100 : 0,
+  );
+
   function onKeydown(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing) return;
     const target = event.target;
@@ -44,155 +55,219 @@
 
 <svelte:window onkeydown={onKeydown} />
 <div class="review-page" data-testid="review-page">
-  <div class="session-bar">
-    <Button variant="ghost" size="sm" data-testid="review-back" onclick={onBack}>
-      <ArrowLeft size={16} aria-hidden="true" />Decks
-    </Button>
-    <span class="deck-name" data-testid="review-deck-name">{deckName}</span>
-  </div>
-  {#if model.loading}
-    <p class="status" role="status" data-testid="review-loading">Loading review cards…</p>
-  {:else if model.error}
-    <div class="load-error" role="alert">
-      <p>{model.error}</p>
-      <Button
-        variant="outline"
-        size="sm"
-        data-testid="review-retry"
-        onclick={() => void model.loadSession(deckKey)}
-      >
-        Retry
+  <header class="session-bar">
+    <div class="session-start">
+      <Button variant="ghost" size="sm" class="border-0" data-testid="review-back" onclick={onBack}>
+        <ArrowLeft size={16} aria-hidden="true" />Decks
       </Button>
+    </div>
+    <div class="session-end">
+      {#if model.canUndo}<Button
+          variant="ghost"
+          size="sm"
+          data-testid="review-undo"
+          onclick={() => void model.undo()}
+        >
+          Undo<kbd>U</kbd>
+        </Button>{/if}
+      <span class="deck-name" data-testid="review-deck-name">{deckName}</span>
+    </div>
+  </header>
+
+  {#if model.loading}
+    <div class="state-stage">
+      <p class="status" role="status" data-testid="review-loading">Loading review cards…</p>
+    </div>
+  {:else if model.error}
+    <div class="state-stage">
+      <div class="state-card" role="alert">
+        <h2>Couldn’t load cards</h2>
+        <p>{model.error}</p>
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="review-retry"
+          onclick={() => void model.loadSession(deckKey)}
+        >
+          Retry
+        </Button>
+      </div>
     </div>
   {:else if model.cards.length === 0}
-    <div class="empty" data-testid="review-empty">
-      <h2>Nothing due</h2>
-      <p>
-        No saved words are due for review right now. New words join review gradually as you save them.
-      </p>
-      <Button variant="outline" data-testid="review-empty-vocabulary" onclick={onBrowse}>
-        Browse vocabulary
-      </Button>
+    <div class="state-stage">
+      <div class="state-card" data-testid="review-empty">
+        <span class="state-icon"><BookOpen size={24} aria-hidden="true" /></span>
+        <h2>Nothing due</h2>
+        <p>
+          No saved words are due for review right now. New words join review gradually as you save them.
+        </p>
+        <Button variant="outline" data-testid="review-empty-vocabulary" onclick={onBrowse}>
+          Browse vocabulary
+        </Button>
+      </div>
     </div>
   {:else if model.done}
-    <div class="complete" data-testid="review-complete">
-      <h2>Session complete</h2>
-      <p>{model.gradedCount} reviewed this session.</p>
-      {#if deckKey === null && model.summary}<p class="muted">
-          {model.summary.due} due remaining
-        </p>{/if}
-      {#if model.gradeError}<p class="grade-error" role="alert">{model.gradeError}</p>{/if}
-      <div class="actions">
-        <Button data-testid="review-again-session" onclick={() => void model.loadSession(deckKey)}>
-          Review again
-        </Button>
-        <Button variant="outline" onclick={onBrowse}>Browse vocabulary</Button>
-      </div>
-      {#if model.canUndo}<div class="undo-row">
-          <Button variant="ghost" size="sm" data-testid="review-undo" onclick={() => void model.undo()}>
-            Undo last grade (U)
+    <div class="state-stage">
+      <div class="state-card" data-testid="review-complete">
+        <span class="state-icon"><Check size={24} aria-hidden="true" /></span>
+        <h2>Session complete</h2>
+        <p>{model.gradedCount} reviewed this session.</p>
+        {#if deckKey === null && model.summary}<p class="muted">
+            {model.summary.due} due remaining
+          </p>{/if}
+        {#if model.gradeError}<p class="grade-error" role="alert">{model.gradeError}</p>{/if}
+        <div class="state-actions">
+          <Button data-testid="review-again-session" onclick={() => void model.loadSession(deckKey)}>
+            Review again
           </Button>
-        </div>{/if}
+          <Button variant="outline" onclick={onBrowse}>Browse vocabulary</Button>
+        </div>
+      </div>
     </div>
   {:else if model.current}
     {@const current = model.current}
-    <p class="progress" data-testid="review-progress">
-      Card {Math.min(model.index + 1, model.cards.length)} of {model.cards
-        .length}{#if deckKey === null && model.summary}
-        · {model.summary.dueReviews} due · {Math.min(model.summary.newWords, 10)} new{/if}
-    </p>
-    <div class="card" data-testid="review-card">
-      {#if current.mode === "cloze"}
-        <p data-testid="review-prompt" class="prompt cloze" lang="ko">
-          {normalizeDisplayText(current.prompt)}
-        </p>
-      {:else if current.mode === "meaning-word"}
-        <p data-testid="review-prompt" class="prompt meaning-prompt">
-          {normalizeDisplayText(current.prompt)}
-        </p>
-      {:else}
-        <p data-testid="review-prompt" class="prompt word-prompt" lang="ko">
-          {normalizeDisplayText(current.prompt)}
-        </p>
-      {/if}
-      {#if current.promptDetail}<p class="prompt-detail" data-testid="review-prompt-detail">
-          {current.promptDetail}
-        </p>{/if}
+    <div class="progress-header">
+      <p class="progress-copy" data-testid="review-progress">
+        <span>Card {Math.min(model.index + 1, model.cards.length)} of {model.cards.length}</span>
+        {#if deckKey === null && model.summary}<span class="progress-meta">
+            {model.summary.dueReviews} due · {Math.min(model.summary.newWords, 10)} new
+          </span>{/if}
+      </p>
+      <div
+        class="progress-track"
+        role="progressbar"
+        aria-label="Session progress"
+        aria-valuemin={0}
+        aria-valuemax={model.cards.length}
+        aria-valuenow={Math.min(model.index + 1, model.cards.length)}
+      >
+        <span class="progress-fill" style:width={`${progress}%`}></span>
+      </div>
+    </div>
+
+    <div class="study-stage">
+      <article class="flashcard" data-testid="review-card">
+        <p class="mode-label">{modeLabels[current.mode]}</p>
+        {#if !model.revealed}
+          <div class="prompt-stage">
+            {#if current.mode === "cloze"}
+              <p data-testid="review-prompt" class="prompt cloze" lang="ko">
+                {normalizeDisplayText(current.prompt)}
+              </p>
+            {:else if current.mode === "meaning-word"}
+              <p data-testid="review-prompt" class="prompt meaning-prompt">
+                {normalizeDisplayText(current.prompt)}
+              </p>
+            {:else}
+              <p data-testid="review-prompt" class="prompt word-prompt" lang="ko">
+                {normalizeDisplayText(current.prompt)}
+              </p>
+            {/if}
+            {#if current.promptDetail}<p class="prompt-detail" data-testid="review-prompt-detail">
+                {current.promptDetail}
+              </p>{/if}
+          </div>
+        {:else}
+          <div class="answer" data-testid="review-answer">
+            {#if current.mode !== "word-meaning"}<p class="answer-word" lang="ko">
+                {normalizeDisplayText(current.word)}
+              </p>{/if}
+            {#if current.meaning}<section class="answer-section meaning-section">
+                <h3>Meaning</h3>
+                <p class="answer-meaning">{normalizeDisplayText(current.meaning)}</p>
+              </section>{/if}
+            {#if current.entry.context}<section class="answer-section context-section">
+                <h3>Context</h3>
+                <p class="context" lang="ko">{normalizeDisplayText(current.entry.context)}</p>
+              </section>{/if}
+            {#if current.entry.sourceTitle || current.entry.definition?.note}
+              <div class="answer-details">
+                {#if current.entry.sourceTitle}<div class="detail-row">
+                    <h3>Source</h3>
+                    <p class="source">{normalizeDisplayText(current.entry.sourceTitle)}</p>
+                  </div>{/if}
+                {#if current.entry.definition?.note}<div class="detail-row">
+                    <h3>Note</h3>
+                    <p class="note">{normalizeDisplayText(current.entry.definition.note)}</p>
+                  </div>{/if}
+              </div>
+            {/if}
+          </div>
+        {/if}
+      </article>
+
       {#if !model.revealed}
         <div class="reveal-row">
-          <Button data-testid="review-reveal" onclick={() => model.reveal()}>Show answer</Button>
-          <p class="hint">Space to reveal · 1/2/3 to grade</p>
+          <Button size="lg" data-testid="review-reveal" onclick={() => model.reveal()}>
+            <Eye size={16} aria-hidden="true" />Show answer
+          </Button>
+          <p class="hint"><kbd>Space</kbd><span>to reveal</span></p>
         </div>
       {:else}
-        <div class="answer" data-testid="review-answer">
-          {#if current.mode !== "word-meaning"}<p class="answer-word" lang="ko">
-              {normalizeDisplayText(current.word)}
-            </p>{/if}
-          {#if current.meaning}<section>
-              <h3>Meaning</h3>
-              <p>{normalizeDisplayText(current.meaning)}</p>
-            </section>{/if}
-          {#if current.entry.context}<section>
-              <h3>Context</h3>
-              <p class="context" lang="ko">{normalizeDisplayText(current.entry.context)}</p>
-            </section>{/if}
-          {#if current.entry.sourceTitle}<section>
-              <h3>Source</h3>
-              <p class="source">{normalizeDisplayText(current.entry.sourceTitle)}</p>
-            </section>{/if}
-          {#if current.entry.definition?.note}<section>
-              <h3>Note</h3>
-              <p class="note">{normalizeDisplayText(current.entry.definition.note)}</p>
-            </section>{/if}
-        </div>
         <div class="grade-row">
           <Button
             variant="outline"
+            size="lg"
+            class="w-full justify-between"
             data-testid="review-again"
             disabled={model.grading}
             onclick={() => void model.grade("again")}
           >
-            Again · 1
+            <span>Again</span><kbd>1</kbd>
           </Button>
           <Button
+            size="lg"
+            class="w-full justify-between"
             data-testid="review-good"
             disabled={model.grading}
             onclick={() => void model.grade("good")}
           >
-            Good · 2
+            <span>Good</span><kbd>2</kbd>
           </Button>
           <Button
             variant="outline"
+            size="lg"
+            class="w-full justify-between"
             data-testid="review-easy"
             disabled={model.grading}
             onclick={() => void model.grade("easy")}
           >
-            Easy · 3
+            <span>Easy</span><kbd>3</kbd>
           </Button>
         </div>
+        {#if model.gradeError}<p class="grade-error" role="alert">{model.gradeError}</p>{/if}
       {/if}
-      {#if model.gradeError}<p class="grade-error" role="alert">{model.gradeError}</p>{/if}
     </div>
-    {#if model.canUndo}<div class="undo-row">
-        <Button variant="ghost" size="sm" data-testid="review-undo" onclick={() => void model.undo()}>
-          Undo last grade (U)
-        </Button>
-      </div>{/if}
   {/if}
 </div>
 
 <style>
   .review-page {
     width: 100%;
-    max-width: 640px;
+    max-width: 720px;
+    min-height: calc(var(--app-height) - 3.5rem - 3rem);
+    margin-inline: auto;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 24px;
   }
   .session-bar {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 12px;
+    min-width: 0;
+  }
+  .session-start {
+    display: flex;
+    flex-shrink: 0;
+    margin-left: -12px;
+  }
+  .session-end {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
     min-width: 0;
   }
   .deck-name {
@@ -203,65 +278,79 @@
     font-size: 12px;
     line-height: 16px;
     color: var(--muted-foreground);
+    text-align: right;
   }
-  .status {
-    font-size: 14px;
-    color: var(--muted-foreground);
-  }
-  .load-error {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    flex-wrap: wrap;
-    font-size: 14px;
-    color: var(--destructive);
-  }
-  .empty,
-  .complete {
+  .progress-header {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    gap: 12px;
-    min-height: 288px;
-    padding: 24px;
-    color: var(--muted-foreground);
+    gap: 8px;
   }
-  .empty h2,
-  .complete h2 {
-    font-weight: 600;
+  .progress-copy {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
     color: var(--foreground);
   }
-  .empty p,
-  .complete p {
-    font-size: 14px;
-  }
-  .muted {
+  .progress-meta {
     color: var(--muted-foreground);
+    font-weight: 400;
   }
-  .actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    justify-content: center;
+  .progress-track {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--chip);
+    overflow: hidden;
   }
-  .progress {
-    font-size: 12px;
-    color: var(--muted-foreground);
+  .progress-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--dashboard-progress);
+    transition: width 180ms ease;
   }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 28px;
+  .study-stage {
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+  .flashcard {
+    width: 100%;
+    min-height: 320px;
+    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--card);
+    box-shadow: 0 8px 24px color-mix(in oklch, var(--foreground) 5%, transparent);
+  }
+  .mode-label {
+    align-self: center;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+  .prompt-stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding-block: 24px;
+    text-align: center;
     overflow-wrap: anywhere;
   }
   .prompt {
-    text-align: center;
+    max-width: 100%;
   }
   .word-prompt {
     font-family: var(--font-korean);
@@ -269,34 +358,28 @@
     font-weight: 600;
     line-height: 40px;
   }
+  .meaning-prompt {
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 32px;
+  }
   .cloze {
     font-family: var(--font-korean);
-    font-size: 20px;
-    line-height: 1.6;
-  }
-  .meaning-prompt {
-    font-size: 20px;
-    line-height: 1.5;
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 32px;
   }
   .prompt-detail {
     font-size: 12px;
-    color: var(--muted-foreground);
-    text-align: center;
-    margin-top: -10px;
-  }
-  .reveal-row {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-  }
-  .hint {
-    font-size: 12px;
+    line-height: 16px;
     color: var(--muted-foreground);
   }
   .answer {
     display: flex;
     flex-direction: column;
+    gap: 16px;
+    flex: 1;
+    overflow-wrap: anywhere;
   }
   .answer-word {
     font-family: var(--font-korean);
@@ -304,56 +387,175 @@
     font-weight: 600;
     line-height: 40px;
     text-align: center;
-    margin-bottom: 16px;
   }
-  .answer section {
-    border-top: 1px solid var(--border);
-    padding-top: 16px;
-    margin-top: 16px;
+  .answer-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
-  .answer-word + section {
-    margin-top: 0;
-  }
-  .answer h3 {
+  .answer-section h3,
+  .detail-row h3 {
     font-size: 12px;
+    line-height: 16px;
     font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
     color: var(--muted-foreground);
-    margin-bottom: 8px;
   }
-  .answer section p {
-    font-size: 14px;
-    line-height: 1.55;
+  .meaning-section {
+    align-items: center;
+    text-align: center;
+  }
+  .answer-meaning {
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 500;
+  }
+  .context-section {
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--secondary);
   }
   .context {
     font-family: var(--font-korean);
-    font-size: 14px;
-    line-height: 1.65;
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .answer-details {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 4px;
+  }
+  .detail-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
   .source,
   .note {
+    font-size: 14px;
+    line-height: 20px;
     color: var(--muted-foreground);
   }
   .note {
     white-space: pre-wrap;
   }
-  .grade-row {
+  .reveal-row {
     display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .hint {
+    display: flex;
+    align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--muted-foreground);
+  }
+  kbd {
+    display: inline-flex;
+    align-items: center;
     justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding-inline: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--secondary);
+    color: var(--muted-foreground);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+  }
+  .grade-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
   }
   .grade-error {
     font-size: 12px;
+    line-height: 16px;
     color: var(--destructive);
     text-align: center;
   }
-  .undo-row {
+  .state-stage {
+    flex: 1;
     display: flex;
+    align-items: center;
     justify-content: center;
+    min-height: 320px;
   }
-  @media (max-width: 560px) {
-    .card {
-      padding: 20px;
+  .status {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--muted-foreground);
+  }
+  .state-card {
+    width: 100%;
+    min-height: 320px;
+    padding: 48px 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    text-align: center;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--card);
+    box-shadow: 0 8px 24px color-mix(in oklch, var(--foreground) 5%, transparent);
+  }
+  .state-card h2 {
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 600;
+  }
+  .state-card p {
+    max-width: 420px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--muted-foreground);
+  }
+  .state-card .muted {
+    margin-top: -8px;
+  }
+  .state-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 4px;
+    border: 1px solid var(--chip);
+    border-radius: 999px;
+    background: var(--hero);
+    color: var(--foreground);
+  }
+  .state-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  @media (max-width: 640px) {
+    .review-page {
+      min-height: calc(var(--app-height) - 3.5rem - 3rem);
+      gap: 16px;
+    }
+    .flashcard {
+      min-height: 280px;
+      padding: 24px;
+      gap: 16px;
+    }
+    .prompt-stage {
+      padding-block: 16px;
     }
     .word-prompt,
     .answer-word {
@@ -362,7 +564,17 @@
     }
     .cloze,
     .meaning-prompt {
-      font-size: 18px;
+      font-size: 20px;
+      line-height: 28px;
+    }
+    .state-card {
+      min-height: 280px;
+      padding: 32px 24px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .progress-fill {
+      transition: none;
     }
   }
 </style>
