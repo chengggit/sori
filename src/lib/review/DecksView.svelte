@@ -1,5 +1,14 @@
 <script lang="ts">
-  import { Bookmark, ChevronDown, ChevronRight, CreditCard, Folder, Plus } from "@lucide/svelte";
+  import {
+    Bookmark,
+    ChevronDown,
+    CreditCard,
+    EllipsisVertical,
+    Folder,
+    Pencil,
+    Plus,
+    Trash2,
+  } from "@lucide/svelte";
   import { DropdownMenu } from "bits-ui";
   import { Button } from "$lib/components/ui/button";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -8,6 +17,7 @@
   import { describeFilter } from "./filter";
   import type { ReviewOverviewModel } from "./overview.svelte";
   import ReviewCreateDialogs from "./ReviewCreateDialogs.svelte";
+  import ReviewDeleteDeckDialog from "./ReviewDeleteDeckDialog.svelte";
 
   let {
     model,
@@ -40,6 +50,20 @@
   let openingDialog = false;
   let cardOpen = $state(false);
   let deckOpen = $state(false);
+  let editingDeck = $state<ReviewDeck | null>(null);
+  let actionDeckKey = $state<string | null>(null);
+  let deletingDeck = $state<ReviewDeck | null>(null);
+  let deleteOpen = $state(false);
+
+  function editDeck(deck: ReviewDeck) {
+    editingDeck = deck;
+    deckOpen = true;
+  }
+
+  function requestDelete(deck: ReviewDeck) {
+    deletingDeck = deck;
+    deleteOpen = true;
+  }
 </script>
 
 <div class="decks-view" data-testid="review-decks-view">
@@ -133,6 +157,7 @@
                 class="new-menu-item"
                 onSelect={() => {
                   openingDialog = true;
+                  editingDeck = null;
                   deckOpen = true;
                 }}
               >
@@ -162,36 +187,89 @@
           <ul class="deck-list">
             {#each [allDeck, ...overview.decks] as deck, index (index === 0 ? "all" : deck.key)}
               <li>
-                <button
-                  type="button"
+                <div
                   class="deck-row"
                   data-testid={deck === allDeck ? "deck-all" : "deck-row"}
                   data-deck-key={deck.key}
-                  onclick={() =>
-                    onStudy(deck === allDeck ? null : deck.key, normalizeDisplayText(deck.name))}
                 >
-                  <span class="deck-info">
-                    <span class="deck-name">{normalizeDisplayText(deck.name)}</span>
-                    <span class="deck-meta">
-                      {#if deck === allDeck}Default{:else}
-                        {normalizeDisplayText(
-                          `${deck.totalWords} ${deck.totalWords === 1 ? "word" : "words"} · ${describeFilter(deck.filter)}`,
-                        )}
-                      {/if}
+                  <button
+                    type="button"
+                    class="deck-open"
+                    aria-label={`Study ${normalizeDisplayText(deck.name)}`}
+                    onclick={() =>
+                      onStudy(deck === allDeck ? null : deck.key, normalizeDisplayText(deck.name))}
+                  >
+                    <span class="deck-info">
+                      <span class="deck-name">{normalizeDisplayText(deck.name)}</span>
+                      <span class="deck-meta">
+                        {#if deck === allDeck}Default{:else}
+                          {normalizeDisplayText(
+                            `${deck.totalWords} ${deck.totalWords === 1 ? "word" : "words"} · ${describeFilter(deck.filter)}`,
+                          )}
+                        {/if}
+                      </span>
                     </span>
-                  </span>
-                  <span class="count" data-testid="deck-new">{deckCount(deck.newWords)}</span>
-                  <span class="count" data-testid="deck-learn">{deckCount(deck.learningWords)}</span>
-                  <span class="count" data-testid="deck-due">{deckCount(deck.dueReviews)}</span>
-                  <span class="chevron"><ChevronRight size={16} aria-hidden="true" /></span>
-                </button>
+                    <span class="count" data-testid="deck-new">{deckCount(deck.newWords)}</span>
+                    <span class="count" data-testid="deck-learn">{deckCount(deck.learningWords)}</span>
+                    <span class="count" data-testid="deck-due">{deckCount(deck.dueReviews)}</span>
+                  </button>
+                  {#if deck !== allDeck}
+                    <DropdownMenu.Root
+                      bind:open={
+                        () => actionDeckKey === deck.key,
+                        (open) => {
+                          actionDeckKey = open ? deck.key : null;
+                        }
+                      }
+                    >
+                      <DropdownMenu.Trigger>
+                        {#snippet child({ props })}<Button
+                            {...props}
+                            variant="ghost"
+                            size="icon-sm"
+                            class="text-foreground"
+                            data-testid="deck-actions"
+                            aria-label={`Deck actions for ${normalizeDisplayText(deck.name)}`}
+                          >
+                            <EllipsisVertical size={16} />
+                          </Button>{/snippet}
+                      </DropdownMenu.Trigger>
+                      <DropdownMenu.Portal>
+                        <DropdownMenu.Content
+                          align="end"
+                          sideOffset={8}
+                          class="z-50 min-w-40 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+                        >
+                          <DropdownMenu.Item
+                            data-testid="edit-deck-item"
+                            class="new-menu-item"
+                            onSelect={() => editDeck(deck)}
+                          >
+                            <Pencil size={16} aria-hidden="true" />Edit deck
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            data-testid="delete-deck-item"
+                            class="new-menu-item"
+                            data-destructive="true"
+                            onSelect={() => requestDelete(deck)}
+                          >
+                            <Trash2 size={16} aria-hidden="true" />Delete deck
+                          </DropdownMenu.Item>
+                        </DropdownMenu.Content>
+                      </DropdownMenu.Portal>
+                    </DropdownMenu.Root>
+                  {:else}
+                    <span class="deck-action-placeholder" aria-hidden="true"></span>
+                  {/if}
+                </div>
               </li>
             {/each}
           </ul>
         </div>
       {/if}
     </section>
-    <ReviewCreateDialogs bind:cardOpen bind:deckOpen onChanged={onRefresh} />
+    <ReviewCreateDialogs bind:cardOpen bind:deckOpen bind:editingDeck onChanged={onRefresh} />
+    <ReviewDeleteDeckDialog bind:open={deleteOpen} deck={deletingDeck} onDeleted={onRefresh} />
   {/if}
 </div>
 
@@ -290,21 +368,21 @@
   :global(.new-menu-item[data-highlighted]) {
     background: var(--neutral-hover);
   }
+  :global(.new-menu-item[data-destructive]) {
+    color: var(--destructive);
+  }
   .deck-table {
     border: 1px solid var(--border);
     border-radius: 12px;
     background: var(--card);
     overflow: hidden;
   }
-  .deck-head,
-  .deck-row {
+  .deck-head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 64px 64px 64px 24px;
+    grid-template-columns: minmax(0, 1fr) 64px 64px 64px 32px;
     align-items: center;
     gap: 8px;
     padding-inline: 16px;
-  }
-  .deck-head {
     padding-block: 8px;
     border-bottom: 1px solid var(--border);
     background: var(--secondary);
@@ -325,7 +403,24 @@
     border-top: 1px solid var(--border);
   }
   .deck-row {
-    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 32px;
+    align-items: center;
+    gap: 8px;
+    min-height: 64px;
+    padding-inline: 16px;
+    background: transparent;
+    transition: background 120ms;
+  }
+  .deck-row:hover {
+    background: var(--neutral-hover);
+  }
+  .deck-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 64px 64px 64px;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
     min-height: 64px;
     padding-block: 12px;
     border: 0;
@@ -334,11 +429,12 @@
     text-align: left;
     cursor: pointer;
   }
-  .deck-row:hover {
-    background: var(--neutral-hover);
-  }
-  .deck-row:focus-visible {
+  .deck-open:focus-visible {
     outline-offset: -2px;
+  }
+  .deck-action-placeholder {
+    width: 32px;
+    height: 32px;
   }
   .deck-info {
     display: flex;
@@ -369,22 +465,30 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-  .chevron {
-    display: inline-flex;
-    justify-self: end;
-    color: var(--muted-foreground);
-  }
   @media (max-width: 640px) {
     .queue-card {
       align-items: stretch;
       flex-direction: column;
       padding: 16px;
     }
-    .deck-head,
-    .deck-row {
-      grid-template-columns: minmax(0, 1fr) 40px 40px 40px 16px;
+    .deck-head {
+      grid-template-columns: minmax(0, 1fr) 40px 40px 40px 32px;
       gap: 4px;
       padding-inline: 12px;
+    }
+    .deck-row {
+      grid-template-columns: minmax(0, 1fr) 32px;
+      gap: 4px;
+      padding-inline: 12px;
+    }
+    .deck-open {
+      grid-template-columns: minmax(0, 1fr) 40px 40px 40px;
+      gap: 4px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .deck-row {
+      transition: none;
     }
   }
 </style>

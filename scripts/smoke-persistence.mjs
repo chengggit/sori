@@ -45,6 +45,48 @@ try {
     throw new Error("Removal left data behind.");
   }
 
+  const card = await call("vocabulary:create", {
+    word: "소금",
+    partOfSpeech: "noun",
+    definition: "salt",
+    exampleSentence: null,
+    tags: ["reading"],
+    status: "new",
+  });
+  if (card.word !== "소금" || card.context !== "") throw new Error("Card was not created.");
+  const filter = {
+    match: "all",
+    conditions: [{ field: "type", operator: "is", value: "noun" }],
+  };
+  const deck = await call("review:createDeck", { name: "Nouns", filter });
+  if (!deck.key.startsWith("deck:") || deck.totalWords !== 1) {
+    throw new Error("Filter deck was not created.");
+  }
+  const overview = await call("review:overview");
+  if (overview.decks.length !== 1 || overview.decks[0].totalWords !== 1) {
+    throw new Error("Filter deck overview mismatch.");
+  }
+  const session = await call("review:session", { deck: deck.key });
+  if (session.length !== 1 || session[0].id !== card.id) {
+    throw new Error("Filter deck session did not select the card.");
+  }
+  const updated = await call("review:updateDeck", {
+    key: deck.key,
+    name: "Salt",
+    filter: {
+      match: "all",
+      conditions: [{ field: "tag", operator: "has", value: "reading" }],
+    },
+  });
+  if (updated.name !== "Salt" || updated.totalWords !== 1) {
+    throw new Error("Filter deck was not updated.");
+  }
+  await call("review:deleteDeck", { key: deck.key });
+  state = await call("library:state");
+  if (state.vocabulary.length !== 1 || state.vocabulary[0].id !== card.id) {
+    throw new Error("Deleting a deck removed its cards.");
+  }
+
   console.log("Persistence smoke: OK");
 } finally {
   rmSync(directory, { recursive: true, force: true });

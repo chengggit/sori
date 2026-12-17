@@ -48,6 +48,8 @@ export type Command =
   | "review:summary"
   | "review:overview"
   | "review:createDeck"
+  | "review:updateDeck"
+  | "review:deleteDeck"
   | "review:session"
   | "review:grade"
   | "review:undo"

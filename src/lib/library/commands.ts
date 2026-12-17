@@ -210,6 +210,10 @@ export type CreateDeckInput = {
   filter: FilterGroup;
 };
 
+export type UpdateDeckInput = CreateDeckInput & {
+  key: string;
+};
+
 export type ReviewOverview = ReviewSummary & {
   savedWords: number;
   decks: ReviewDeck[];
@@ -241,4 +245,12 @@ export function createCard(input: CreateCardInput) {
 
 export function createDeck(input: CreateDeckInput) {
   return platform.invoke<ReviewDeck>("review:createDeck", input);
+}
+
+export function updateDeck(input: UpdateDeckInput) {
+  return platform.invoke<ReviewDeck>("review:updateDeck", input);
+}
+
+export function deleteDeck(key: string) {
+  return platform.invoke<null>("review:deleteDeck", { key });
 }

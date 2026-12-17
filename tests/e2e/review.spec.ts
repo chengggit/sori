@@ -358,6 +358,36 @@ async function seed(page: Page, mode: SeedMode = "normal") {
               error: "",
             };
           }
+          if (name === "review:updateDeck") {
+            const deck = host.reviewDecks.find((candidate: any) => candidate.key === input.key);
+            if (!deck) return { ok: false, data: null, error: "Saved deck not found." };
+            const deckName = String(input.name ?? "").trim();
+            if (!deckName)
+              return { ok: false, data: null, error: "Enter a deck name up to 100 characters." };
+            if (
+              host.reviewDecks.some(
+                (candidate: any) =>
+                  candidate.key !== deck.key &&
+                  candidate.name.trim().toLowerCase() === deckName.toLowerCase(),
+              )
+            )
+              return { ok: false, data: null, error: "A deck with that name already exists." };
+            deck.name = deckName;
+            deck.filter = structuredClone(input.filter);
+            host.emitLibraryChange();
+            return {
+              ok: true,
+              data: deckRows().find((row: any) => row.key === deck.key),
+              error: "",
+            };
+          }
+          if (name === "review:deleteDeck") {
+            const index = host.reviewDecks.findIndex((candidate: any) => candidate.key === input.key);
+            if (index < 0) return { ok: false, data: null, error: "Saved deck not found." };
+            host.reviewDecks.splice(index, 1);
+            host.emitLibraryChange();
+            return { ok: true, data: null, error: "" };
+          }
           if (name === "review:session") {
             if (host.reviewFail)
               return { ok: false, data: null, error: "Could not load review cards." };
@@ -755,6 +785,68 @@ test("Review creates filter decks and cards and updates matching decks live", as
     tags: ["reading", "kitchen"],
     status: "new",
   });
+});
+
+test("Review edits and deletes filter decks from row menus without removing cards", async ({
+  page,
+}) => {
+  await seed(page, "mixed");
+  const nouns = page.locator('[data-testid=deck-row][data-deck-key="deck:2"]');
+  await expect(nouns.getByTestId("deck-actions")).toBeVisible();
+  await expect(nouns.getByTestId("deck-actions").locator("svg")).toBeVisible();
+  await nouns.getByTestId("deck-actions").click();
+  await expect(page.getByTestId("edit-deck-item")).toContainText("Edit deck");
+  await expect(page.getByTestId("delete-deck-item")).toContainText("Delete deck");
+  await page.getByTestId("edit-deck-item").click();
+
+  const dialog = page.getByTestId("new-deck-dialog");
+  await expect(dialog).toContainText("Edit deck");
+  await expect(page.getByTestId("new-deck-name")).toHaveValue("Nouns");
+  await expect(page.getByTestId("filter-type-value")).toContainText("noun");
+  await page.getByTestId("new-deck-name").fill("Due");
+  await page.getByTestId("new-deck-save").click();
+  await expect(page.getByTestId("new-deck-error")).toHaveText("A deck with that name already exists.");
+  await page.getByTestId("new-deck-name").fill("Verbs");
+  await page.getByTestId("filter-type-value").click();
+  await page.getByRole("option", { name: "verb", exact: true }).click();
+  await page.getByTestId("new-deck-save").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(nouns.locator(".deck-name")).toHaveText("Verbs");
+  await expect(nouns).toContainText("type is verb");
+  await expect(nouns.getByTestId("deck-due")).toHaveText("1");
+  const updateCall = await page.evaluate(() =>
+    (window as any).reviewCalls.filter((call: any) => call.name === "review:updateDeck").at(-1),
+  );
+  expect(updateCall.input).toEqual({
+    key: "deck:2",
+    name: "Verbs",
+    filter: {
+      match: "all",
+      conditions: [{ field: "type", operator: "is", value: "verb" }],
+    },
+  });
+
+  await nouns.getByTestId("deck-actions").click();
+  await page.getByTestId("delete-deck-item").click();
+  const deleteDialog = page.getByTestId("delete-deck-dialog");
+  await expect(deleteDialog).toContainText("Delete deck?");
+  await expect(deleteDialog).toContainText("Verbs");
+  await expect(deleteDialog).toContainText("Cards stay saved");
+  await page.getByTestId("delete-deck-cancel").click();
+  await expect(deleteDialog).toHaveCount(0);
+  await expect(nouns).toBeVisible();
+
+  await nouns.getByTestId("deck-actions").click();
+  await page.getByTestId("delete-deck-item").click();
+  await page.getByTestId("delete-deck-confirm").click();
+  await expect(deleteDialog).toHaveCount(0);
+  await expect(page.locator('[data-testid=deck-row][data-deck-key="deck:2"]')).toHaveCount(0);
+  await expect(page.getByTestId("review-queue-saved")).toHaveText("3");
+  await expect(page.getByTestId("deck-all")).toContainText("All Saved Words");
+  const deleteCall = await page.evaluate(() =>
+    (window as any).reviewCalls.filter((call: any) => call.name === "review:deleteDeck").at(-1),
+  );
+  expect(deleteCall.input).toEqual({ key: "deck:2" });
 });
 
 test("Review empty states send users to Browse", async ({ page }) => {

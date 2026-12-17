@@ -506,6 +506,14 @@ pub struct CreateDeck {
     pub filter: FilterGroup,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateDeck {
+    pub key: String,
+    pub name: String,
+    pub filter: FilterGroup,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct LastGrade {
@@ -804,20 +812,91 @@ pub fn review_session(
     Ok(due)
 }
 
+fn validated_deck_name(name: &str) -> Result<String, String> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
+        return Err("Enter a deck name up to 100 characters.".into());
+    }
+    Ok(name.to_string())
+}
+
+fn deck_name_exists(
+    database: &Connection,
+    exclude_key: Option<&str>,
+    name: &str,
+) -> Result<bool, String> {
+    let mut statement = database
+        .prepare("SELECT key, name FROM review_decks")
+        .map_err(|error| error.to_string())?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(|error| error.to_string())?;
+    for row in rows {
+        let (key, existing) = row.map_err(|error| error.to_string())?;
+        if exclude_key == Some(key.as_str()) {
+            continue;
+        }
+        if existing.trim().to_lowercase() == name.to_lowercase() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn deck_snapshot(
+    database: &Connection,
+    key: String,
+    name: String,
+    filter: FilterGroup,
+    now: i64,
+) -> Result<ReviewDeck, String> {
+    let entries = list(database)?;
+    let reviews = all_reviews(database)?;
+    let matched: Vec<&VocabularyEntry> = entries
+        .iter()
+        .filter(|entry| matches_filter(&filter, entry, reviews.get(&entry.id), now))
+        .collect();
+    let new_words = matched
+        .iter()
+        .filter(|entry| !reviews.contains_key(&entry.id))
+        .count() as i64;
+    let due_reviews = matched
+        .iter()
+        .filter(|entry| {
+            reviews
+                .get(&entry.id)
+                .is_some_and(|state| state.due_at.is_some_and(|due_at| due_at <= now))
+        })
+        .count() as i64;
+    let learning_words = matched
+        .iter()
+        .filter(|entry| {
+            reviews.get(&entry.id).is_some_and(|state| {
+                state.repetitions == 0 && !state.due_at.is_some_and(|due_at| due_at <= now)
+            })
+        })
+        .count() as i64;
+    Ok(ReviewDeck {
+        key,
+        name,
+        filter,
+        total_words: matched.len() as i64,
+        new_words,
+        learning_words,
+        due_reviews,
+    })
+}
+
 pub fn create_deck(
     database: &Connection,
     input: CreateDeck,
     now: i64,
 ) -> Result<ReviewDeck, String> {
-    let name = input.name.trim();
-    if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
-        return Err("Enter a deck name up to 100 characters.".into());
-    }
+    let name = validated_deck_name(&input.name)?;
     validate_filter(&input.filter)?;
-    let duplicate = stored_decks(database)?
-        .into_iter()
-        .any(|(_, existing, _)| existing.trim().to_lowercase() == name.to_lowercase());
-    if duplicate {
+    if deck_name_exists(database, None, &name)? {
         return Err("A deck with that name already exists.".into());
     }
     let filter_json = serde_json::to_string(&input.filter).map_err(|error| error.to_string())?;
@@ -840,15 +919,47 @@ pub fn create_deck(
         )
         .map_err(|error| error.to_string())?;
     transaction.commit().map_err(|error| error.to_string())?;
-    Ok(ReviewDeck {
-        key,
-        name: name.to_string(),
-        filter: input.filter,
-        total_words: 0,
-        new_words: 0,
-        learning_words: 0,
-        due_reviews: 0,
-    })
+    deck_snapshot(database, key, name, input.filter, now)
+}
+
+pub fn update_deck(
+    database: &Connection,
+    input: UpdateDeck,
+    now: i64,
+) -> Result<ReviewDeck, String> {
+    let name = validated_deck_name(&input.name)?;
+    validate_filter(&input.filter)?;
+    if deck_name_exists(database, Some(&input.key), &name)? {
+        return Err("A deck with that name already exists.".into());
+    }
+    let filter_json = serde_json::to_string(&input.filter).map_err(|error| error.to_string())?;
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let updated = transaction
+        .execute(
+            "UPDATE review_decks SET name = ?1, filter_json = ?2 WHERE key = ?3",
+            params![name, filter_json, input.key],
+        )
+        .map_err(|error| error.to_string())?;
+    if updated == 0 {
+        return Err("Saved deck not found.".into());
+    }
+    transaction.commit().map_err(|error| error.to_string())?;
+    deck_snapshot(database, input.key, name, input.filter, now)
+}
+
+pub fn delete_deck(database: &Connection, key: &str) -> Result<(), String> {
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let deleted = transaction
+        .execute("DELETE FROM review_decks WHERE key = ?1", [key])
+        .map_err(|error| error.to_string())?;
+    if deleted == 0 {
+        return Err("Saved deck not found.".into());
+    }
+    transaction.commit().map_err(|error| error.to_string())
 }
 
 pub fn create_card(
@@ -1479,7 +1590,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(nouns.key, "deck:1");
-        assert_eq!((nouns.total_words, nouns.new_words), (0, 0));
+        assert_eq!(nouns.name, "Nouns");
         let reading_nouns = create_deck(
             &database,
             CreateDeck {
@@ -1839,6 +1950,121 @@ mod tests {
         let mut too_deep = valid();
         too_deep.filter = group(FilterMatch::All, vec![deep]);
         assert!(create_deck(&database, too_deep, now).is_err());
+    }
+
+    #[test]
+    fn updates_and_deletes_filter_decks_without_touching_cards() {
+        let database = database();
+        let now = 1_700_000_000;
+        let card = create_card(
+            &database,
+            CreateCard {
+                word: "학교".into(),
+                part_of_speech: "noun".into(),
+                definition: "school".into(),
+                example_sentence: None,
+                tags: vec!["reading".into()],
+                status: CardStatus::New,
+            },
+            now,
+        )
+        .unwrap();
+        let nouns = create_deck(
+            &database,
+            CreateDeck {
+                name: "Nouns".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Type,
+                        FilterOperator::Is,
+                        Some("noun"),
+                    )],
+                ),
+            },
+            now,
+        )
+        .unwrap();
+        let reading = create_deck(
+            &database,
+            CreateDeck {
+                name: "Reading".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Tag,
+                        FilterOperator::Has,
+                        Some("reading"),
+                    )],
+                ),
+            },
+            now + 1,
+        )
+        .unwrap();
+
+        let updated = update_deck(
+            &database,
+            UpdateDeck {
+                key: nouns.key.clone(),
+                name: "Verbs".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Type,
+                        FilterOperator::Is,
+                        Some("verb"),
+                    )],
+                ),
+            },
+            now + 2,
+        )
+        .unwrap();
+        assert_eq!(updated.name, "Verbs");
+        assert_eq!(updated.total_words, 0);
+        assert!(update_deck(
+            &database,
+            UpdateDeck {
+                key: reading.key.clone(),
+                name: " verbs ".into(),
+                filter: reading.filter.clone(),
+            },
+            now + 3,
+        )
+        .is_err());
+        assert!(update_deck(
+            &database,
+            UpdateDeck {
+                key: "missing".into(),
+                name: "Missing".into(),
+                filter: reading.filter.clone(),
+            },
+            now + 4,
+        )
+        .is_err());
+        assert!(delete_deck(&database, "missing").is_err());
+
+        let overview = review_overview(&database, now).unwrap();
+        assert_eq!(overview.saved_words, 1);
+        assert_eq!(overview.decks.len(), 2);
+        assert_eq!(
+            overview
+                .decks
+                .iter()
+                .find(|deck| deck.key == nouns.key)
+                .unwrap()
+                .name,
+            "Verbs"
+        );
+
+        delete_deck(&database, &nouns.key).unwrap();
+        assert_eq!(list(&database).unwrap().len(), 1);
+        assert_eq!(list(&database).unwrap()[0].id, card.id);
+        let overview = review_overview(&database, now).unwrap();
+        assert_eq!(overview.saved_words, 1);
+        assert_eq!(overview.decks.len(), 1);
+        assert_eq!(overview.decks[0].key, reading.key);
+        assert_eq!(overview.decks[0].total_words, 1);
+        assert_eq!(overview.decks[0].new_words, 1);
     }
 
     #[test]

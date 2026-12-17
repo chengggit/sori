@@ -326,10 +326,7 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let input = input(payload)?;
             library()?.edit_word(id, input)
         })()),
-        "vocabulary:create" => bridge::reply((|| {
-            let input = input(payload)?;
-            library()?.create_card(input)
-        })()),
+        "vocabulary:create" => bridge::reply((|| library()?.create_card(payload.clone()))()),
         "vocabulary:remove" => bridge::reply((|| {
             let id = number(payload, "id")?;
             library()?.remove_word(id)
@@ -343,10 +340,21 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             vocabulary::review_overview(&connection, vocabulary::now_unix())
         })()),
         "review:createDeck" => bridge::reply((|| {
-            let input: vocabulary::CreateDeck = serde_json::from_value(input(payload)?)
+            let input: vocabulary::CreateDeck = serde_json::from_value(payload.clone())
                 .map_err(|_| "Provide a deck name and valid filter.".to_string())?;
             let connection = library()?.connection()?;
             vocabulary::create_deck(&connection, input, vocabulary::now_unix())
+        })()),
+        "review:updateDeck" => bridge::reply((|| {
+            let input: vocabulary::UpdateDeck = serde_json::from_value(payload.clone())
+                .map_err(|_| "Provide a deck key, name and valid filter.".to_string())?;
+            let connection = library()?.connection()?;
+            vocabulary::update_deck(&connection, input, vocabulary::now_unix())
+        })()),
+        "review:deleteDeck" => bridge::reply((|| {
+            let key = text(payload, "key")?;
+            let connection = library()?.connection()?;
+            vocabulary::delete_deck(&connection, &key)
         })()),
         "review:session" => bridge::reply((|| {
             let deck = match payload.get("deck") {

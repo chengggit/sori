@@ -74,7 +74,9 @@ combine conditions by word, type, tag, source, definition, example, or SRS
 status, with `All` / `Any` groups nested as needed. Cards can match multiple
 decks, and editing or adding a card updates matching decks automatically.
 Decks show live **New**, **Learn**, and **Due** counts, and stay available even
-when no cards match.
+when no cards match. Use a deck row’s three-dot menu to edit its name or
+filters, or delete the deck; deleting removes only the filter, so cards stay
+saved and can still match other decks.
 
 Use **+ New → New card** to add a saved word directly with its type, definition,
 optional example sentence, tags, and starting SRS status. Example sentences are

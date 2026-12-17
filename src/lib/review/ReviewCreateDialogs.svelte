@@ -4,7 +4,8 @@
   import { Input } from "$lib/components/ui/input";
   import { Select } from "$lib/components/ui/select";
   import * as Sheet from "$lib/components/ui/sheet";
-  import { createCard, createDeck } from "$lib/library/commands";
+  import { createCard, createDeck, updateDeck, type ReviewDeck } from "$lib/library/commands";
+  import { normalizeDisplayText } from "$lib/text";
   import {
     CARD_STATUS_OPTIONS,
     TYPE_OPTIONS,
@@ -18,10 +19,12 @@
   let {
     cardOpen = $bindable(false),
     deckOpen = $bindable(false),
+    editingDeck = $bindable<ReviewDeck | null>(null),
     onChanged,
   }: {
     cardOpen?: boolean;
     deckOpen?: boolean;
+    editingDeck?: ReviewDeck | null;
     onChanged?: () => void;
   } = $props();
 
@@ -38,6 +41,18 @@
   let deckFilter = $state<FilterGroup>(createFilterGroup());
   let deckSaving = $state(false);
   let deckError = $state("");
+  let deckWasOpen = false;
+
+  $effect(() => {
+    if (deckOpen && !deckWasOpen) {
+      deckName = editingDeck ? normalizeDisplayText(editingDeck.name) : "";
+      deckFilter = editingDeck
+        ? structuredClone($state.snapshot(editingDeck.filter))
+        : createFilterGroup();
+      deckError = "";
+    }
+    deckWasOpen = deckOpen;
+  });
 
   let active = true;
   onDestroy(() => {
@@ -107,6 +122,7 @@
     deckName = "";
     deckFilter = createFilterGroup();
     deckError = "";
+    editingDeck = null;
   }
 
   function closeDeck() {
@@ -128,15 +144,14 @@
       deckError = filterError;
       return;
     }
+    const key = editingDeck?.key ?? null;
     deckSaving = true;
-    const reply = await createDeck({
-      name,
-      filter: $state.snapshot(deckFilter),
-    });
+    const filter = $state.snapshot(deckFilter);
+    const reply = key ? await updateDeck({ key, name, filter }) : await createDeck({ name, filter });
     if (!active) return;
     deckSaving = false;
     if (!reply.ok) {
-      deckError = reply.error || "Could not create deck.";
+      deckError = reply.error || (key ? "Could not save deck." : "Could not create deck.");
       return;
     }
     resetDeck();
@@ -273,9 +288,9 @@
     class="max-w-lg gap-0 rounded-2xl border-transparent pb-0"
   >
     <Sheet.Header>
-      <Sheet.Title class="text-lg">New deck</Sheet.Title>
+      <Sheet.Title class="text-lg">{editingDeck ? "Edit deck" : "New deck"}</Sheet.Title>
       <Sheet.Description class="sr-only">
-        Create a filter deck to study matching cards.
+        {editingDeck ? "Update this filter deck." : "Create a filter deck to study matching cards."}
       </Sheet.Description>
     </Sheet.Header>
     <form class="create-form" onsubmit={saveDeck}>
@@ -307,7 +322,13 @@
           Cancel
         </Button>
         <Button type="submit" data-testid="new-deck-save" disabled={deckSaving || !deckValid}>
-          {deckSaving ? "Creating…" : "Create deck"}
+          {deckSaving
+            ? editingDeck
+              ? "Saving…"
+              : "Creating…"
+            : editingDeck
+              ? "Save deck"
+              : "Create deck"}
         </Button>
       </div>
     </form>
