@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { Bookmark, ChevronRight } from "@lucide/svelte";
+  import { Bookmark, ChevronDown, ChevronRight, CreditCard, Folder, Plus } from "@lucide/svelte";
+  import { DropdownMenu } from "bits-ui";
   import { Button } from "$lib/components/ui/button";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import type { ReviewDeck } from "$lib/library/commands";
   import type { ReviewOverviewModel } from "./overview.svelte";
+  import ReviewCreateDialogs from "./ReviewCreateDialogs.svelte";
 
   let {
     model,
@@ -29,6 +31,10 @@
       : null,
   );
   const deckCount = (count: number) => (count > 99 ? "99+" : String(count));
+  let menuOpen = $state(false);
+  let openingDialog = false;
+  let cardOpen = $state(false);
+  let deckOpen = $state(false);
 </script>
 
 <div class="decks-view" data-testid="review-decks-view">
@@ -85,6 +91,51 @@
     <section class="deck-section" aria-labelledby="decks-heading">
       <div class="deck-toolbar">
         <h2 id="decks-heading">Decks</h2>
+        <DropdownMenu.Root bind:open={menuOpen}>
+          <DropdownMenu.Trigger>
+            {#snippet child({ props })}<Button
+                {...props}
+                variant="outline"
+                data-testid="review-new-menu"
+              >
+                <Plus size={16} aria-hidden="true" />New<ChevronDown size={16} aria-hidden="true" />
+              </Button>{/snippet}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              align="end"
+              sideOffset={8}
+              onCloseAutoFocus={(event) => {
+                if (openingDialog) {
+                  event.preventDefault();
+                  openingDialog = false;
+                }
+              }}
+              class="z-50 min-w-44 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+            >
+              <DropdownMenu.Item
+                data-testid="new-card-item"
+                class="new-menu-item"
+                onSelect={() => {
+                  openingDialog = true;
+                  cardOpen = true;
+                }}
+              >
+                <CreditCard size={16} aria-hidden="true" />New card
+              </DropdownMenu.Item>
+              <DropdownMenu.Item
+                data-testid="new-deck-item"
+                class="new-menu-item"
+                onSelect={() => {
+                  openingDialog = true;
+                  deckOpen = true;
+                }}
+              >
+                <Folder size={16} aria-hidden="true" />New deck
+              </DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
       </div>
       {#if overview.savedWords === 0}
         <EmptyState
@@ -132,6 +183,7 @@
         </div>
       {/if}
     </section>
+    <ReviewCreateDialogs bind:cardOpen bind:deckOpen />
   {/if}
 </div>
 
@@ -215,6 +267,20 @@
     font-size: 18px;
     line-height: 24px;
     font-weight: 600;
+  }
+  :global(.new-menu-item) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 20px;
+    cursor: pointer;
+    outline: none;
+  }
+  :global(.new-menu-item[data-highlighted]) {
+    background: var(--neutral-hover);
   }
   .deck-table {
     border: 1px solid var(--border);

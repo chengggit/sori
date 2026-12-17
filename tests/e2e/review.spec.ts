@@ -400,6 +400,34 @@ test("Review tabs switch to Browse and keep legacy vocabulary links working", as
   await expect(page.getByTestId("review-tab-browse")).toBeFocused();
 });
 
+test("Review + New menu opens card and deck dialogs", async ({ page }) => {
+  await seed(page);
+  await page.getByTestId("review-new-menu").click();
+  const cardItem = page.getByTestId("new-card-item");
+  const deckItem = page.getByTestId("new-deck-item");
+  await expect(cardItem).toHaveText("New card");
+  await expect(deckItem).toHaveText("New deck");
+  await expect(page.getByText("C", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("D", { exact: true })).toHaveCount(0);
+
+  await cardItem.click();
+  await expect(page.getByTestId("new-card-dialog")).toBeVisible();
+  await expect(page.getByLabel("Word")).toBeVisible();
+  await expect(page.getByLabel("Meaning")).toBeVisible();
+  await expect(page.getByLabel("Note")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create card" })).toBeDisabled();
+  await page.getByTestId("new-card-cancel").click();
+  await expect(page.getByTestId("new-card-dialog")).toHaveCount(0);
+
+  await page.getByTestId("review-new-menu").click();
+  await page.getByTestId("new-deck-item").click();
+  await expect(page.getByTestId("new-deck-dialog")).toBeVisible();
+  await expect(page.getByLabel("Name")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create deck" })).toBeDisabled();
+  await page.getByTestId("new-deck-cancel").click();
+  await expect(page.getByTestId("new-deck-dialog")).toHaveCount(0);
+});
+
 test("Review empty states send users to Browse", async ({ page }) => {
   await seed(page, "empty");
   await expect(page.getByTestId("review-queue-saved")).toHaveText("0");
