@@ -1,4 +1,5 @@
 import type { DictionaryDefinition } from "../dictionary/lookup";
+import type { CardStatus, FilterGroup } from "../review/filter";
 import type { VocabularyEntry } from "../vocabulary/types";
 import type { Response } from "../../envelope";
 import { platform } from "../../platform";
@@ -188,10 +189,25 @@ export type ReviewState = {
 export type ReviewDeck = {
   key: string;
   name: string;
+  filter: FilterGroup;
   totalWords: number;
   newWords: number;
   learningWords: number;
   dueReviews: number;
+};
+
+export type CreateCardInput = {
+  word: string;
+  partOfSpeech: string;
+  definition: string;
+  exampleSentence?: string | null;
+  tags: string[];
+  status: CardStatus;
+};
+
+export type CreateDeckInput = {
+  name: string;
+  filter: FilterGroup;
 };
 
 export type ReviewOverview = ReviewSummary & {
@@ -217,4 +233,12 @@ export function reviewGrade(id: number, grade: ReviewGrade) {
 
 export function reviewUndo() {
   return platform.invoke<number | null>("review:undo");
+}
+
+export function createCard(input: CreateCardInput) {
+  return platform.invoke<VocabularyEntry>("vocabulary:create", input);
+}
+
+export function createDeck(input: CreateDeckInput) {
+  return platform.invoke<ReviewDeck>("review:createDeck", input);
 }

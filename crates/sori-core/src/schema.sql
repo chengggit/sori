@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS vocabulary (
     normalized_form TEXT CHECK (normalized_form IS NULL OR length(trim(normalized_form)) > 0),
     document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
     source_title TEXT NOT NULL,
-    context TEXT NOT NULL CHECK (length(trim(context)) > 0),
+    context TEXT NOT NULL,
     created_at INTEGER NOT NULL DEFAULT (unixepoch()),
     UNIQUE (document_id, word, context)
 );
@@ -46,6 +46,15 @@ CREATE TABLE IF NOT EXISTS vocabulary_review (
 );
 
 CREATE INDEX IF NOT EXISTS vocabulary_review_due_at ON vocabulary_review(due_at);
+
+-- User-created review decks store a JSON filter tree evaluated against saved words.
+CREATE TABLE IF NOT EXISTS review_decks (
+    id INTEGER PRIMARY KEY,
+    key TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    filter_json TEXT NOT NULL,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
+);
 
 CREATE TABLE IF NOT EXISTS vocabulary_tags (
     vocabulary_id INTEGER NOT NULL REFERENCES vocabulary(id) ON DELETE CASCADE,

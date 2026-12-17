@@ -14,6 +14,7 @@ mod nlp;
 mod process;
 mod progress;
 mod providers;
+mod review_filter;
 mod subtitles;
 mod video_library;
 mod video_transcript;
@@ -325,6 +326,10 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let input = input(payload)?;
             library()?.edit_word(id, input)
         })()),
+        "vocabulary:create" => bridge::reply((|| {
+            let input = input(payload)?;
+            library()?.create_card(input)
+        })()),
         "vocabulary:remove" => bridge::reply((|| {
             let id = number(payload, "id")?;
             library()?.remove_word(id)
@@ -336,6 +341,12 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
         "review:overview" => bridge::reply((|| {
             let connection = library()?.connection()?;
             vocabulary::review_overview(&connection, vocabulary::now_unix())
+        })()),
+        "review:createDeck" => bridge::reply((|| {
+            let input: vocabulary::CreateDeck = serde_json::from_value(input(payload)?)
+                .map_err(|_| "Provide a deck name and valid filter.".to_string())?;
+            let connection = library()?.connection()?;
+            vocabulary::create_deck(&connection, input, vocabulary::now_unix())
         })()),
         "review:session" => bridge::reply((|| {
             let deck = match payload.get("deck") {

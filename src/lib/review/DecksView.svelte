@@ -5,6 +5,7 @@
   import EmptyState from "$lib/components/EmptyState.svelte";
   import type { ReviewDeck } from "$lib/library/commands";
   import { normalizeDisplayText } from "$lib/text";
+  import { describeFilter } from "./filter";
   import type { ReviewOverviewModel } from "./overview.svelte";
   import ReviewCreateDialogs from "./ReviewCreateDialogs.svelte";
 
@@ -12,10 +13,12 @@
     model,
     onStudy,
     onBrowse,
+    onRefresh,
   }: {
     model: ReviewOverviewModel;
     onStudy: (deckKey: string | null, deckName: string) => void;
     onBrowse: () => void;
+    onRefresh: () => void;
   } = $props();
 
   const overview = $derived(model.overview);
@@ -24,6 +27,7 @@
       ? {
           key: "",
           name: "All Saved Words",
+          filter: { match: "all", conditions: [] },
           totalWords: overview.savedWords,
           newWords: overview.newWords,
           learningWords: overview.decks.reduce((sum, deck) => sum + deck.learningWords, 0),
@@ -32,12 +36,6 @@
       : null,
   );
   const deckCount = (count: number) => (count > 99 ? "99+" : String(count));
-  const dialogDecks = $derived([
-    { value: "", label: "General Vocabulary" },
-    ...(overview?.decks ?? [])
-      .filter((deck) => deck.key !== "")
-      .map((deck) => ({ value: deck.key, label: normalizeDisplayText(deck.name) })),
-  ]);
   let menuOpen = $state(false);
   let openingDialog = false;
   let cardOpen = $state(false);
@@ -144,7 +142,7 @@
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </div>
-      {#if overview.savedWords === 0}
+      {#if overview.savedWords === 0 && overview.decks.length === 0}
         <EmptyState
           title="No saved words yet"
           description="Save a word from Reader or a video to start building decks."
@@ -162,7 +160,7 @@
             <span></span>
           </div>
           <ul class="deck-list">
-            {#each [allDeck, ...overview.decks] as deck, index (index === 0 ? "all" : `source:${deck.key}`)}
+            {#each [allDeck, ...overview.decks] as deck, index (index === 0 ? "all" : deck.key)}
               <li>
                 <button
                   type="button"
@@ -175,9 +173,11 @@
                   <span class="deck-info">
                     <span class="deck-name">{normalizeDisplayText(deck.name)}</span>
                     <span class="deck-meta">
-                      {deck === allDeck
-                        ? "Default"
-                        : `${deck.totalWords} saved ${deck.totalWords === 1 ? "word" : "words"}`}
+                      {#if deck === allDeck}Default{:else}
+                        {normalizeDisplayText(
+                          `${deck.totalWords} ${deck.totalWords === 1 ? "word" : "words"} · ${describeFilter(deck.filter)}`,
+                        )}
+                      {/if}
                     </span>
                   </span>
                   <span class="count" data-testid="deck-new">{deckCount(deck.newWords)}</span>
@@ -191,7 +191,7 @@
         </div>
       {/if}
     </section>
-    <ReviewCreateDialogs bind:cardOpen bind:deckOpen deckOptions={dialogDecks} />
+    <ReviewCreateDialogs bind:cardOpen bind:deckOpen onChanged={onRefresh} />
   {/if}
 </div>
 

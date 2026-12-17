@@ -68,15 +68,21 @@ list. The sidebar badge and Home show how many cards are ready.
 ### Decks
 
 Today's queue shows how many reviews are due today, how many new words are
-waiting, and how many words are saved. **All Saved Words** reviews everything;
-each other deck groups saved words by their saved source snapshot, with **New**,
-**Learn**, and **Due** counts. Decks stay available even if the original
-document or video is deleted; words without a source title appear under
-**General Vocabulary**.
+waiting, and how many words are saved. **All Saved Words** reviews everything.
+Create decks from **+ New → New deck** as live filters over your saved words:
+combine conditions by word, type, tag, source, definition, example, or SRS
+status, with `All` / `Any` groups nested as needed. Cards can match multiple
+decks, and editing or adding a card updates matching decks automatically.
+Decks show live **New**, **Learn**, and **Due** counts, and stay available even
+when no cards match.
+
+Use **+ New → New card** to add a saved word directly with its type, definition,
+optional example sentence, tags, and starting SRS status. Example sentences are
+optional for manually added cards.
 
 Select **Study Now** to review all due words first, then up to 10 new words, or
-select a deck to review only that source. Press Space to reveal the answer,
-then grade with 1 (**Again** — the card returns later this session), 2
+select a filter deck to review only matching cards. Press Space to reveal the
+answer, then grade with 1 (**Again** — the card returns later this session), 2
 (**Good**), or 3 (**Easy**); U undoes the last grade. Cards rotate between
 word → meaning, meaning → word, and a cloze exercise using the saved sentence.
 Scheduling is fully offline and stored per word.

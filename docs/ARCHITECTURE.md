@@ -66,7 +66,8 @@ application and a Cargo workspace.
 | `db.rs`, `schema.sql`                                 | SQLite initialization and schema updates                             |
 | `library_service.rs`                                  | library state and domain operations; no UI dependency                |
 | `documents.rs`, `document_import.rs`                  | TXT/PDF import validation and storage                                |
-| `vocabulary.rs`                                       | saved words, meanings, tags, source snapshots, review decks          |
+| `vocabulary.rs`                                       | saved words, meanings, tags, source snapshots, review scheduling     |
+| `review_filter.rs`                                    | saved review-deck filter trees, validation and card matching         |
 | `nlp.rs`                                              | dedicated Kiwi thread with UTF-16 token offsets                      |
 | `progress.rs`                                         | reading positions                                                    |
 | `video_library.rs`                                    | canonical video paths, FFmpeg/FFprobe helpers, checkpoints           |
@@ -85,7 +86,7 @@ Rust keeps only bounded subprocess output.
 - **Location** — `library.sqlite3` in the platform-specific
   [library directory](../DEVELOPING.md#library-data); `SORI_DATA_DIR` overrides it.
 - **Connections** — one per operation, foreign keys on, five-second busy timeout.
-- **Schema** — media, progress, vocabulary/meanings/tags/review scheduling, transcripts, YouTube
+- **Schema** — media, progress, vocabulary/meanings/tags/review scheduling/filter decks, transcripts, YouTube
   subscriptions/history and settings. Versioned via `PRAGMA user_version`:
   initialization creates the baseline shape and applies stepwise migrations
   in one transaction, copying `library.sqlite3` to a pre-migration backup

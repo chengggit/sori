@@ -58,7 +58,7 @@
   {:else if sessionActive}
     {#key deckKey}<ReviewSession {deckKey} {deckName} {onBack} {onBrowse} />{/key}
   {:else}
-    <DecksView model={overview} {onStudy} {onBrowse} />
+    <DecksView model={overview} {onStudy} {onBrowse} onRefresh={() => void load()} />
   {/if}
 </div>
 

@@ -1,4 +1,7 @@
+use std::collections::HashMap;
+
 use crate::dictionary::Definition;
+use crate::review_filter::{matches_filter, validate_filter, FilterGroup};
 use rusqlite::{params, Connection, OptionalExtension, Row, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 
@@ -41,7 +44,7 @@ pub struct EditVocabulary {
     pub tags: Vec<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VocabularyEntry {
     pub id: i64,
@@ -452,12 +455,13 @@ pub struct ReviewSummary {
     pub new_words: i64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewDeck {
-    /// Stable filter for the deck: the saved source title (empty for unsourced words).
+    /// Opaque route and session filter key.
     pub key: String,
     pub name: String,
+    pub filter: FilterGroup,
     pub total_words: i64,
     pub new_words: i64,
     pub learning_words: i64,
@@ -472,6 +476,34 @@ pub struct ReviewOverview {
     pub new_words: i64,
     pub saved_words: i64,
     pub decks: Vec<ReviewDeck>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum CardStatus {
+    New,
+    Learning,
+    Due,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateCard {
+    pub word: String,
+    pub part_of_speech: String,
+    pub definition: String,
+    #[serde(default)]
+    pub example_sentence: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    pub status: CardStatus,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateDeck {
+    pub name: String,
+    pub filter: FilterGroup,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -595,10 +627,6 @@ fn write_review(database: &Connection, state: &ReviewState) -> Result<(), String
     Ok(())
 }
 
-const ENTRY_SELECT: &str = "SELECT v.id, word, normalized_form, document_id, source_title, context, created_at, definition_json,
-         (SELECT json_group_array(tag) FROM vocabulary_tags WHERE vocabulary_id = v.id)
-         FROM vocabulary v LEFT JOIN vocabulary_meanings m ON m.vocabulary_id = v.id";
-
 pub fn review_summary(database: &Connection, now: i64) -> Result<ReviewSummary, String> {
     let due_reviews: i64 = database
         .query_row(
@@ -623,125 +651,312 @@ pub fn review_summary(database: &Connection, now: i64) -> Result<ReviewSummary, 
     })
 }
 
-/// Deck overview for the Review hub: the overall queue summary plus one
-/// grouping per saved source title. Decks are derived from the saved source
-/// snapshot, so they survive source deletion; words without a source title
-/// share the General Vocabulary deck. "Learn" counts lapsed words still in
-/// the short relearn step, while mature scheduled words appear in no column.
-pub fn review_overview(database: &Connection, now: i64) -> Result<ReviewOverview, String> {
-    let summary = review_summary(database, now)?;
+fn all_reviews(database: &Connection) -> Result<HashMap<i64, ReviewState>, String> {
     let mut statement = database
         .prepare(
-            "SELECT v.source_title,
-                    MAX(CASE WHEN v.document_id IS NOT NULL THEN 1 ELSE 0 END),
-                    MAX(CASE WHEN EXISTS (
-                        SELECT 1 FROM video_vocabulary link
-                        WHERE link.vocabulary_id = v.id AND link.youtube_id IS NOT NULL
-                    ) THEN 1 ELSE 0 END),
-                    MAX(CASE WHEN EXISTS (
-                        SELECT 1 FROM video_vocabulary link
-                        WHERE link.vocabulary_id = v.id AND link.video_id IS NOT NULL
-                    ) THEN 1 ELSE 0 END),
-                    count(*),
-                    sum(CASE WHEN r.vocabulary_id IS NULL THEN 1 ELSE 0 END),
-                    sum(CASE WHEN r.vocabulary_id IS NOT NULL AND r.repetitions = 0 THEN 1 ELSE 0 END),
-                    sum(CASE WHEN r.repetitions > 0 AND r.due_at IS NOT NULL AND r.due_at <= ?1 THEN 1 ELSE 0 END)
-             FROM vocabulary v
-             LEFT JOIN vocabulary_review r ON r.vocabulary_id = v.id
-             GROUP BY v.source_title
-             ORDER BY MAX(v.created_at) DESC, v.source_title ASC",
+            "SELECT vocabulary_id, ease, interval_seconds, repetitions, lapses, due_at,
+                    last_reviewed_at, review_count FROM vocabulary_review",
         )
         .map_err(|error| error.to_string())?;
     let rows = statement
-        .query_map([now], |row| {
-            let key: String = row.get(0)?;
-            let has_document: i64 = row.get(1)?;
-            let has_youtube: i64 = row.get(2)?;
-            let has_video: i64 = row.get(3)?;
-            let title = key.trim();
-            let name = if title.is_empty() {
-                "General Vocabulary".to_string()
-            } else {
-                let kind = if has_youtube > 0 {
-                    "YouTube"
-                } else if has_document > 0 {
-                    "Document"
-                } else if has_video > 0 {
-                    "Video"
-                } else {
-                    ""
-                };
-                if kind.is_empty() {
-                    title.to_string()
-                } else {
-                    format!("{kind} · {title}")
-                }
-            };
-            Ok(ReviewDeck {
-                key,
-                name,
-                total_words: row.get(4)?,
-                new_words: row.get(5)?,
-                learning_words: row.get(6)?,
-                due_reviews: row.get(7)?,
+        .query_map([], |row| {
+            Ok(ReviewState {
+                vocabulary_id: row.get(0)?,
+                ease: row.get(1)?,
+                interval_seconds: row.get(2)?,
+                repetitions: row.get(3)?,
+                lapses: row.get(4)?,
+                due_at: row.get(5)?,
+                last_reviewed_at: row.get(6)?,
+                review_count: row.get(7)?,
             })
         })
         .map_err(|error| error.to_string())?;
-    let decks = rows
-        .collect::<Result<Vec<_>, _>>()
+    let mut reviews = HashMap::new();
+    for row in rows {
+        let state = row.map_err(|error| error.to_string())?;
+        reviews.insert(state.vocabulary_id, state);
+    }
+    Ok(reviews)
+}
+
+fn stored_decks(database: &Connection) -> Result<Vec<(String, String, FilterGroup)>, String> {
+    let mut statement = database
+        .prepare(
+            "SELECT key, name, filter_json FROM review_decks
+             ORDER BY created_at DESC, id DESC",
+        )
         .map_err(|error| error.to_string())?;
-    let saved_words = decks.iter().map(|deck| deck.total_words).sum();
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })
+        .map_err(|error| error.to_string())?;
+    let mut decks = Vec::new();
+    for row in rows {
+        let (key, name, filter_json) = row.map_err(|error| error.to_string())?;
+        let filter: FilterGroup = serde_json::from_str(&filter_json)
+            .map_err(|_| "Stored deck filter is invalid.".to_string())?;
+        validate_filter(&filter)?;
+        decks.push((key, name, filter));
+    }
+    Ok(decks)
+}
+
+/// Deck overview for the Review hub: the overall queue summary plus one live
+/// summary per saved filter deck. Cards can match multiple decks, and new,
+/// learning, and due counts follow the same due-first classification as sessions.
+pub fn review_overview(database: &Connection, now: i64) -> Result<ReviewOverview, String> {
+    let summary = review_summary(database, now)?;
+    let entries = list(database)?;
+    let reviews = all_reviews(database)?;
+    let mut decks = Vec::new();
+    for (key, name, filter) in stored_decks(database)? {
+        let matched: Vec<&VocabularyEntry> = entries
+            .iter()
+            .filter(|entry| matches_filter(&filter, entry, reviews.get(&entry.id), now))
+            .collect();
+        let new_words = matched
+            .iter()
+            .filter(|entry| !reviews.contains_key(&entry.id))
+            .count() as i64;
+        let due_reviews = matched
+            .iter()
+            .filter(|entry| {
+                reviews
+                    .get(&entry.id)
+                    .is_some_and(|state| state.due_at.is_some_and(|due_at| due_at <= now))
+            })
+            .count() as i64;
+        let learning_words = matched
+            .iter()
+            .filter(|entry| {
+                reviews.get(&entry.id).is_some_and(|state| {
+                    state.repetitions == 0 && !state.due_at.is_some_and(|due_at| due_at <= now)
+                })
+            })
+            .count() as i64;
+        decks.push(ReviewDeck {
+            key,
+            name,
+            filter,
+            total_words: matched.len() as i64,
+            new_words,
+            learning_words,
+            due_reviews,
+        });
+    }
     Ok(ReviewOverview {
         due: summary.due,
         due_reviews: summary.due_reviews,
         new_words: summary.new_words,
-        saved_words,
+        saved_words: entries.len() as i64,
         decks,
     })
 }
 
 /// Cards for one session: everything due (oldest first), then up to
 /// `NEW_WORDS_PER_SESSION` never-reviewed words (oldest saved first). An optional
-/// deck key filters both queues by the saved source title.
+/// deck key applies the saved deck filter to both queues.
 pub fn review_session(
     database: &Connection,
     now: i64,
     deck: Option<&str>,
 ) -> Result<Vec<VocabularyEntry>, String> {
-    let mut entries = Vec::new();
-    let mut statement = database
-        .prepare(&format!(
-            "{ENTRY_SELECT}
-             JOIN vocabulary_review r ON r.vocabulary_id = v.id
-             WHERE r.due_at IS NOT NULL AND r.due_at <= ?1
-               AND (?2 IS NULL OR v.source_title = ?2)
-             ORDER BY r.due_at ASC, v.id ASC"
-        ))
-        .map_err(|error| error.to_string())?;
-    let due = statement
-        .query_map(params![now, deck], entry)
-        .map_err(|error| error.to_string())?;
-    for row in due {
-        entries.push(row.map_err(|error| error.to_string())?);
+    let entries = list(database)?;
+    let reviews = all_reviews(database)?;
+    let candidates: Vec<VocabularyEntry> = match deck {
+        None => entries,
+        Some(key) => {
+            let Some((_, _, filter)) = stored_decks(database)?
+                .into_iter()
+                .find(|(stored_key, _, _)| stored_key == key)
+            else {
+                return Ok(Vec::new());
+            };
+            entries
+                .into_iter()
+                .filter(|entry| matches_filter(&filter, entry, reviews.get(&entry.id), now))
+                .collect()
+        }
+    };
+    let mut due: Vec<VocabularyEntry> = candidates
+        .iter()
+        .filter(|entry| {
+            reviews
+                .get(&entry.id)
+                .is_some_and(|state| state.due_at.is_some_and(|due_at| due_at <= now))
+        })
+        .cloned()
+        .collect();
+    due.sort_by_key(|entry| (reviews[&entry.id].due_at.unwrap_or(i64::MAX), entry.id));
+    let mut fresh: Vec<VocabularyEntry> = candidates
+        .into_iter()
+        .filter(|entry| !reviews.contains_key(&entry.id))
+        .collect();
+    fresh.sort_by_key(|entry| (entry.created_at, entry.id));
+    fresh.truncate(NEW_WORDS_PER_SESSION as usize);
+    due.extend(fresh);
+    Ok(due)
+}
+
+pub fn create_deck(
+    database: &Connection,
+    input: CreateDeck,
+    now: i64,
+) -> Result<ReviewDeck, String> {
+    let name = input.name.trim();
+    if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
+        return Err("Enter a deck name up to 100 characters.".into());
     }
-    drop(statement);
-    let mut statement = database
-        .prepare(&format!(
-            "{ENTRY_SELECT}
-             LEFT JOIN vocabulary_review r ON r.vocabulary_id = v.id
-             WHERE r.vocabulary_id IS NULL
-               AND (?1 IS NULL OR v.source_title = ?1)
-             ORDER BY v.created_at ASC, v.id ASC
-             LIMIT ?2"
-        ))
-        .map_err(|error| error.to_string())?;
-    let fresh = statement
-        .query_map(params![deck, NEW_WORDS_PER_SESSION], entry)
-        .map_err(|error| error.to_string())?;
-    for row in fresh {
-        entries.push(row.map_err(|error| error.to_string())?);
+    validate_filter(&input.filter)?;
+    let duplicate = stored_decks(database)?
+        .into_iter()
+        .any(|(_, existing, _)| existing.trim().to_lowercase() == name.to_lowercase());
+    if duplicate {
+        return Err("A deck with that name already exists.".into());
     }
-    Ok(entries)
+    let filter_json = serde_json::to_string(&input.filter).map_err(|error| error.to_string())?;
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let id: i64 = transaction
+        .query_row(
+            "INSERT INTO review_decks (key, name, filter_json, created_at)
+             VALUES (lower(hex(randomblob(8))), ?1, ?2, ?3) RETURNING id",
+            params![name, filter_json, now],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())?;
+    let key = format!("deck:{id}");
+    transaction
+        .execute(
+            "UPDATE review_decks SET key = ?1 WHERE id = ?2",
+            params![key, id],
+        )
+        .map_err(|error| error.to_string())?;
+    transaction.commit().map_err(|error| error.to_string())?;
+    Ok(ReviewDeck {
+        key,
+        name: name.to_string(),
+        filter: input.filter,
+        total_words: 0,
+        new_words: 0,
+        learning_words: 0,
+        due_reviews: 0,
+    })
+}
+
+pub fn create_card(
+    database: &Connection,
+    input: CreateCard,
+    now: i64,
+) -> Result<VocabularyEntry, String> {
+    let word = input.word.trim();
+    if word.is_empty() || word.chars().count() > 100 {
+        return Err("Enter a Korean word or phrase up to 100 characters.".into());
+    }
+    let definition_text = input.definition.trim();
+    if definition_text.is_empty() {
+        return Err("Enter a definition for this card.".into());
+    }
+    let part_of_speech = input.part_of_speech.trim().to_lowercase();
+    const CARD_TYPES: [&str; 11] = [
+        "noun",
+        "verb",
+        "adjective",
+        "adverb",
+        "pronoun",
+        "determiner",
+        "particle",
+        "conjunction",
+        "interjection",
+        "numeral",
+        "phrase",
+    ];
+    if !CARD_TYPES.contains(&part_of_speech.as_str()) {
+        return Err("Choose a valid word type.".into());
+    }
+    let example = input.example_sentence.as_deref().unwrap_or("").trim();
+    if example.len() > 16_384 {
+        return Err("Keep the example sentence under 16 KiB.".into());
+    }
+    let raw_tags: Vec<String> = input
+        .tags
+        .iter()
+        .map(|tag| tag.trim().to_string())
+        .collect();
+    validate_tags(&raw_tags)?;
+    let mut tags = Vec::new();
+    for tag in raw_tags {
+        if !tags.contains(&tag) {
+            tags.push(tag);
+        }
+    }
+    let definition = Definition {
+        term: word.to_string(),
+        part_of_speech: part_of_speech.clone(),
+        text: definition_text.to_string(),
+        source_url: String::new(),
+        hanja: None,
+        custom: true,
+        note: None,
+    };
+    validate_definition(Some(&definition))?;
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let id: i64 = transaction
+        .query_row(
+            "INSERT INTO vocabulary (word, normalized_form, document_id, source_title, context, created_at)
+             VALUES (?1, NULL, NULL, '', ?2, ?3) RETURNING id",
+            params![word, example, now],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())?;
+    transaction
+        .execute(
+            "INSERT INTO vocabulary_meanings (vocabulary_id, definition_json) VALUES (?1, ?2)",
+            params![
+                id,
+                serde_json::to_string(&definition).map_err(|error| error.to_string())?
+            ],
+        )
+        .map_err(|error| error.to_string())?;
+    insert_tags(&transaction, id, &tags)?;
+    let review = match input.status {
+        CardStatus::New => None,
+        CardStatus::Learning => Some(ReviewState {
+            vocabulary_id: id,
+            ease: 2.5,
+            interval_seconds: RELEARN_SECONDS,
+            repetitions: 0,
+            lapses: 0,
+            due_at: Some(now + RELEARN_SECONDS),
+            last_reviewed_at: None,
+            review_count: 0,
+        }),
+        CardStatus::Due => Some(ReviewState {
+            vocabulary_id: id,
+            ease: 2.5,
+            interval_seconds: DAY_SECONDS,
+            repetitions: 1,
+            lapses: 0,
+            due_at: Some(now),
+            last_reviewed_at: None,
+            review_count: 0,
+        }),
+    };
+    if let Some(state) = review {
+        write_review(&transaction, &state)?;
+    }
+    let saved = read_entry(&transaction, id)?;
+    transaction.commit().map_err(|error| error.to_string())?;
+    Ok(saved)
 }
 
 pub fn review_grade(
@@ -825,6 +1040,24 @@ pub fn review_undo(database: &Connection) -> Result<Option<i64>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::review_filter::{
+        FilterCondition, FilterField, FilterMatch, FilterNode, FilterOperator,
+    };
+
+    fn condition(field: FilterField, operator: FilterOperator, value: Option<&str>) -> FilterNode {
+        FilterNode::Condition(FilterCondition {
+            field,
+            operator,
+            value: value.map(str::to_string),
+        })
+    }
+
+    fn group(match_mode: FilterMatch, conditions: Vec<FilterNode>) -> FilterGroup {
+        FilterGroup {
+            match_mode,
+            conditions,
+        }
+    }
 
     fn database() -> Connection {
         let database = Connection::open_in_memory().unwrap();
@@ -1151,7 +1384,7 @@ mod tests {
     }
 
     #[test]
-    fn review_overview_groups_decks_and_scopes_sessions() {
+    fn review_overview_filters_decks_and_scopes_sessions() {
         let database = database();
         database
             .execute(
@@ -1160,18 +1393,28 @@ mod tests {
             )
             .unwrap();
         let now = 1_700_000_000;
-
-        let word = |document_id: i64, word: &str, context: &str| {
+        let save_word = |document_id: i64, word: &str, context: &str, pos: &str, tags: &[&str]| {
             let mut input = selection();
             input.document_id = document_id;
             input.word = word.into();
+            input.normalized_form = None;
             input.context = context.into();
+            input.tags = tags.iter().map(|tag| tag.to_string()).collect();
+            input.definition = Some(Definition {
+                term: word.into(),
+                part_of_speech: pos.into(),
+                text: format!("meaning of {word}"),
+                source_url: String::new(),
+                hanja: None,
+                custom: true,
+                note: None,
+            });
             save(&database, input).unwrap()
         };
-        let new_story = word(1, "학교", "학교에 갔어요.");
-        let mature_story = word(1, "커요", "학교가 커요.");
-        let learning = word(2, "인사", "인사했어요.");
-        let due = word(2, "대화", "일상 대화를 나눠요.");
+        let school = save_word(1, "학교", "학교에 갔어요.", "noun", &["reading", "topik"]);
+        let go = save_word(1, "가다", "학교에 가요.", "verb", &["verbs"]);
+        let hello = save_word(2, "인사", "인사했어요.", "noun", &["reading"]);
+        let talk = save_word(2, "대화", "일상 대화를 나눠요.", "noun", &[]);
         let youtube = save_video(
             &database,
             SaveVideoVocabulary {
@@ -1187,90 +1430,415 @@ mod tests {
             },
         )
         .unwrap();
-        let unsourced = save_video(
+        let manual = create_card(
             &database,
-            SaveVideoVocabulary {
-                source: VideoSource::Youtube {
-                    id: "aBcDeFgHiJ0".into(),
-                    title: String::new(),
-                },
-                word: "예뻐요".into(),
-                normalized_form: None,
-                context: "볼눈이 예뻐요.".into(),
-                definition: None,
-                tags: vec![],
+            CreateCard {
+                word: "소금".into(),
+                part_of_speech: "noun".into(),
+                definition: "salt".into(),
+                example_sentence: None,
+                tags: vec!["reading".into(), "kitchen".into()],
+                status: CardStatus::New,
             },
+            now,
+        )
+        .unwrap();
+        assert_eq!(manual.context, "");
+        let manual_due = create_card(
+            &database,
+            CreateCard {
+                word: "시험".into(),
+                part_of_speech: "phrase".into(),
+                definition: "exam".into(),
+                example_sentence: Some("시험을 봐요.".into()),
+                tags: vec!["topik".into()],
+                status: CardStatus::Due,
+            },
+            now,
         )
         .unwrap();
 
-        review_grade_at(&database, mature_story.id, Grade::Good, now).unwrap();
-        review_grade_at(&database, learning.id, Grade::Again, now).unwrap();
-        review_grade_at(&database, due.id, Grade::Good, now - 2 * DAY_SECONDS).unwrap();
+        review_grade_at(&database, go.id, Grade::Good, now).unwrap();
+        review_grade_at(&database, hello.id, Grade::Again, now).unwrap();
+        review_grade_at(&database, talk.id, Grade::Good, now - 2 * DAY_SECONDS).unwrap();
+
+        let nouns = create_deck(
+            &database,
+            CreateDeck {
+                name: "Nouns".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Type,
+                        FilterOperator::Is,
+                        Some("noun"),
+                    )],
+                ),
+            },
+            now + 1,
+        )
+        .unwrap();
+        assert_eq!(nouns.key, "deck:1");
+        assert_eq!((nouns.total_words, nouns.new_words), (0, 0));
+        let reading_nouns = create_deck(
+            &database,
+            CreateDeck {
+                name: "Reading nouns".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![
+                        condition(FilterField::Type, FilterOperator::Is, Some("noun")),
+                        condition(FilterField::Tag, FilterOperator::Has, Some("READING")),
+                    ],
+                ),
+            },
+            now + 2,
+        )
+        .unwrap();
+        let source = create_deck(
+            &database,
+            CreateDeck {
+                name: "10CM".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Source,
+                        FilterOperator::Contains,
+                        Some("10cm"),
+                    )],
+                ),
+            },
+            now + 3,
+        )
+        .unwrap();
+        let status_due = create_deck(
+            &database,
+            CreateDeck {
+                name: "Due".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Status,
+                        FilterOperator::Is,
+                        Some("due"),
+                    )],
+                ),
+            },
+            now + 4,
+        )
+        .unwrap();
+        let nested = create_deck(
+            &database,
+            CreateDeck {
+                name: "Kitchen nouns".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![
+                        condition(FilterField::Type, FilterOperator::Is, Some("noun")),
+                        FilterNode::Group(group(
+                            FilterMatch::Any,
+                            vec![
+                                condition(FilterField::Tag, FilterOperator::Has, Some("kitchen")),
+                                condition(FilterField::Tag, FilterOperator::Has, Some("verbs")),
+                            ],
+                        )),
+                    ],
+                ),
+            },
+            now + 5,
+        )
+        .unwrap();
 
         let overview = review_overview(&database, now).unwrap();
-        assert_eq!(overview.saved_words, 6);
+        assert_eq!(overview.saved_words, 7);
         assert_eq!(overview.new_words, 3);
-        assert_eq!(overview.due_reviews, 1);
-        assert_eq!(overview.due, 4);
-        assert_eq!(overview.decks.len(), 4);
-        let deck = |key: &str| {
+        assert_eq!(overview.due_reviews, 2);
+        assert_eq!(overview.due, 5);
+        assert_eq!(overview.decks.len(), 5);
+        let deck = |name: &str| {
             overview
                 .decks
                 .iter()
-                .find(|deck| deck.key == key)
-                .unwrap_or_else(|| panic!("missing deck {key}"))
+                .find(|deck| deck.name == name)
+                .unwrap_or_else(|| panic!("missing deck {name}"))
         };
-        let story = deck("이야기");
-        assert_eq!(story.name, "Document · 이야기");
+        let noun_deck = deck("Nouns");
         assert_eq!(
             (
-                story.total_words,
-                story.new_words,
-                story.learning_words,
-                story.due_reviews
+                noun_deck.total_words,
+                noun_deck.new_words,
+                noun_deck.learning_words,
+                noun_deck.due_reviews
             ),
-            (2, 1, 0, 0)
+            (4, 2, 1, 1)
         );
-        let conversation = deck("일상 대화");
-        assert_eq!(conversation.name, "Document · 일상 대화");
+        let reading_deck = deck("Reading nouns");
         assert_eq!(
             (
-                conversation.total_words,
-                conversation.new_words,
-                conversation.learning_words,
-                conversation.due_reviews
+                reading_deck.total_words,
+                reading_deck.new_words,
+                reading_deck.learning_words,
+                reading_deck.due_reviews
             ),
-            (2, 0, 1, 1)
+            (3, 2, 1, 0)
         );
-        assert_eq!(deck("10CM - 볼눈").name, "YouTube · 10CM - 볼눈");
-        assert_eq!(deck("").name, "General Vocabulary");
-        assert_eq!(deck("").new_words, 1);
+        let source_deck = deck("10CM");
+        assert_eq!(
+            (
+                source_deck.total_words,
+                source_deck.new_words,
+                source_deck.learning_words,
+                source_deck.due_reviews
+            ),
+            (1, 1, 0, 0)
+        );
+        let due_deck = deck("Due");
+        assert_eq!(
+            (
+                due_deck.total_words,
+                due_deck.new_words,
+                due_deck.learning_words,
+                due_deck.due_reviews
+            ),
+            (2, 0, 0, 2)
+        );
+        let nested_deck = deck("Kitchen nouns");
+        assert_eq!(
+            (
+                nested_deck.total_words,
+                nested_deck.new_words,
+                nested_deck.learning_words,
+                nested_deck.due_reviews
+            ),
+            (1, 1, 0, 0)
+        );
 
+        let noun_session = review_session(&database, now, Some(&nouns.key)).unwrap();
         assert_eq!(
-            review_session(&database, now, Some("이야기"))
+            noun_session[0].id, talk.id,
+            "due cards lead filtered sessions"
+        );
+        assert_eq!(noun_session.len(), 3);
+        assert!(noun_session.iter().any(|entry| entry.id == school.id));
+        assert!(noun_session.iter().any(|entry| entry.id == manual.id));
+        assert!(!noun_session.iter().any(|entry| entry.id == hello.id));
+        assert_eq!(
+            review_session(&database, now, Some(&reading_nouns.key))
                 .unwrap()
                 .iter()
                 .map(|entry| entry.id)
                 .collect::<Vec<_>>(),
-            vec![new_story.id]
+            vec![manual.id, school.id]
         );
         assert_eq!(
-            review_session(&database, now, Some("일상 대화"))
+            review_session(&database, now, Some(&status_due.key))
                 .unwrap()
                 .iter()
                 .map(|entry| entry.id)
                 .collect::<Vec<_>>(),
-            vec![due.id]
+            vec![talk.id, manual_due.id]
+        );
+        assert_eq!(
+            review_session(&database, now, Some(&source.key))
+                .unwrap()
+                .iter()
+                .map(|entry| entry.id)
+                .collect::<Vec<_>>(),
+            vec![youtube.id]
+        );
+        assert_eq!(
+            review_session(&database, now, Some(&nested.key))
+                .unwrap()
+                .iter()
+                .map(|entry| entry.id)
+                .collect::<Vec<_>>(),
+            vec![manual.id]
         );
         assert!(review_session(&database, now, Some("missing"))
             .unwrap()
             .is_empty());
-        let all = review_session(&database, now, None).unwrap();
-        assert_eq!(all[0].id, due.id);
+
+        let later = now + RELEARN_SECONDS;
+        let later_overview = review_overview(&database, later).unwrap();
+        let later_nouns = later_overview
+            .decks
+            .iter()
+            .find(|deck| deck.name == "Nouns")
+            .unwrap();
         assert_eq!(
-            all.iter().map(|entry| entry.id).collect::<Vec<_>>(),
-            vec![due.id, new_story.id, youtube.id, unsourced.id]
+            (
+                later_nouns.new_words,
+                later_nouns.learning_words,
+                later_nouns.due_reviews
+            ),
+            (2, 0, 2),
+            "overdue relearn cards move from Learn to Due"
         );
+        assert_eq!(later_overview.due_reviews, 3);
+        assert_eq!(later_overview.new_words, 3);
+        assert_eq!(later_overview.due, 6);
+    }
+
+    #[test]
+    fn create_card_validates_fields_and_initializes_srs_states() {
+        let database = database();
+        let now = 1_700_000_000;
+        let valid = || CreateCard {
+            word: " 소금 ".into(),
+            part_of_speech: "Noun".into(),
+            definition: " salt ".into(),
+            example_sentence: None,
+            tags: vec![" reading ".into(), "reading".into(), "verbs".into()],
+            status: CardStatus::New,
+        };
+
+        let mut invalid = valid();
+        invalid.word = " ".into();
+        assert!(create_card(&database, invalid, now).is_err());
+        let mut invalid = valid();
+        invalid.word = "가".repeat(101);
+        assert!(create_card(&database, invalid, now).is_err());
+        let mut invalid = valid();
+        invalid.definition = " ".into();
+        assert!(create_card(&database, invalid, now).is_err());
+        let mut invalid = valid();
+        invalid.part_of_speech = "other".into();
+        assert!(create_card(&database, invalid, now).is_err());
+        let mut invalid = valid();
+        invalid.tags = vec![" ".into()];
+        assert!(create_card(&database, invalid, now).is_err());
+        assert!(list(&database).unwrap().is_empty());
+
+        let new_card = create_card(&database, valid(), now).unwrap();
+        assert_eq!(new_card.word, "소금");
+        assert_eq!(new_card.context, "");
+        assert_eq!(new_card.source_title, "");
+        assert_eq!(new_card.document_id, None);
+        assert_eq!(new_card.created_at, now);
+        let definition = new_card.definition.unwrap();
+        assert_eq!(definition.term, "소금");
+        assert_eq!(definition.part_of_speech, "noun");
+        assert_eq!(definition.text, "salt");
+        assert_eq!(definition.source_url, "");
+        assert!(definition.custom);
+        let mut tags = new_card.tags.clone();
+        tags.sort();
+        assert_eq!(tags, vec!["reading", "verbs"]);
+        assert!(read_review(&database, new_card.id).unwrap().is_none());
+
+        let mut learning_input = valid();
+        learning_input.word = "인사".into();
+        learning_input.status = CardStatus::Learning;
+        let learning = create_card(&database, learning_input, now).unwrap();
+        let learning_state = read_review(&database, learning.id).unwrap().unwrap();
+        assert_eq!(learning_state.repetitions, 0);
+        assert_eq!(learning_state.interval_seconds, RELEARN_SECONDS);
+        assert_eq!(learning_state.due_at, Some(now + RELEARN_SECONDS));
+        assert_eq!(learning_state.review_count, 0);
+
+        let mut due_input = valid();
+        due_input.word = "시험".into();
+        due_input.example_sentence = Some(" 시험을 봐요. ".into());
+        due_input.status = CardStatus::Due;
+        let due = create_card(&database, due_input, now).unwrap();
+        assert_eq!(due.context, "시험을 봐요.");
+        let due_state = read_review(&database, due.id).unwrap().unwrap();
+        assert_eq!(due_state.repetitions, 1);
+        assert_eq!(due_state.interval_seconds, DAY_SECONDS);
+        assert_eq!(due_state.due_at, Some(now));
+        assert_eq!(due_state.review_count, 0);
+
+        let overview = review_overview(&database, now).unwrap();
+        assert_eq!(overview.saved_words, 3);
+        assert_eq!(overview.new_words, 1);
+        assert_eq!(overview.due_reviews, 1);
+        assert_eq!(overview.due, 2);
+    }
+
+    #[test]
+    fn create_deck_validates_names_and_filters() {
+        let database = database();
+        let now = 1_700_000_000;
+        let valid = || CreateDeck {
+            name: "Nouns".into(),
+            filter: group(
+                FilterMatch::All,
+                vec![condition(
+                    FilterField::Type,
+                    FilterOperator::Is,
+                    Some("noun"),
+                )],
+            ),
+        };
+        let created = create_deck(&database, valid(), now).unwrap();
+        assert_eq!(created.key, "deck:1");
+        assert_eq!(created.name, "Nouns");
+        assert_eq!(created.filter, valid().filter);
+        assert_eq!(
+            create_deck(
+                &database,
+                CreateDeck {
+                    name: " nouns ".into(),
+                    filter: valid().filter,
+                },
+                now + 1,
+            )
+            .unwrap_err(),
+            "A deck with that name already exists."
+        );
+        let mut empty_name = valid();
+        empty_name.name = " ".into();
+        assert!(create_deck(&database, empty_name, now).is_err());
+        let mut empty_filter = valid();
+        empty_filter.filter = group(FilterMatch::All, vec![]);
+        assert!(create_deck(&database, empty_filter, now).is_err());
+        let mut bad_operator = valid();
+        bad_operator.filter = group(
+            FilterMatch::All,
+            vec![condition(
+                FilterField::Type,
+                FilterOperator::Contains,
+                Some("noun"),
+            )],
+        );
+        assert!(create_deck(&database, bad_operator, now).is_err());
+        let mut missing_value = valid();
+        missing_value.filter = group(
+            FilterMatch::All,
+            vec![condition(FilterField::Tag, FilterOperator::Has, None)],
+        );
+        assert!(create_deck(&database, missing_value, now).is_err());
+        let mut bad_status = valid();
+        bad_status.filter = group(
+            FilterMatch::All,
+            vec![condition(
+                FilterField::Status,
+                FilterOperator::Is,
+                Some("paused"),
+            )],
+        );
+        assert!(create_deck(&database, bad_status, now).is_err());
+        let mut nested_empty = valid();
+        nested_empty.filter = group(
+            FilterMatch::All,
+            vec![FilterNode::Group(group(FilterMatch::Any, vec![]))],
+        );
+        assert!(create_deck(&database, nested_empty, now).is_err());
+        let mut too_many = valid();
+        too_many.filter = group(
+            FilterMatch::All,
+            (0..65)
+                .map(|_| condition(FilterField::Type, FilterOperator::Is, Some("noun")))
+                .collect(),
+        );
+        assert!(create_deck(&database, too_many, now).is_err());
+        let mut deep = condition(FilterField::Type, FilterOperator::Is, Some("noun"));
+        for _ in 0..9 {
+            deep = FilterNode::Group(group(FilterMatch::All, vec![deep]));
+        }
+        let mut too_deep = valid();
+        too_deep.filter = group(FilterMatch::All, vec![deep]);
+        assert!(create_deck(&database, too_deep, now).is_err());
     }
 
     #[test]
