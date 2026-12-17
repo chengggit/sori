@@ -1,5 +1,6 @@
 import type { DictionaryDefinition } from "../dictionary/lookup";
 import type { CardStatus, FilterGroup } from "../review/filter";
+import type { ReviewIntervals } from "../review/intervals";
 import type { VocabularyEntry } from "../vocabulary/types";
 import type { Response } from "../../envelope";
 import { platform } from "../../platform";
@@ -167,7 +168,11 @@ export function exportVocabulary(format: "json" | "csv", content: string) {
   return platform.invoke<string | null>("vocabulary:export", { format, content });
 }
 
-export type ReviewGrade = "again" | "good" | "easy";
+export type ReviewGrade = "again" | "hard" | "good" | "easy";
+
+export type ReviewSessionCard = VocabularyEntry & {
+  intervals?: ReviewIntervals;
+};
 
 export type ReviewSummary = {
   due: number;
@@ -228,7 +233,7 @@ export function reviewOverview() {
 }
 
 export function reviewSession(deck: string | null = null) {
-  return platform.invoke<VocabularyEntry[]>("review:session", deck === null ? {} : { deck });
+  return platform.invoke<ReviewSessionCard[]>("review:session", deck === null ? {} : { deck });
 }
 
 export function reviewGrade(id: number, grade: ReviewGrade) {

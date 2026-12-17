@@ -369,9 +369,10 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let id = number(payload, "id")?;
             let grade = match payload.get("grade").and_then(Value::as_str) {
                 Some("again") => vocabulary::Grade::Again,
+                Some("hard") => vocabulary::Grade::Hard,
                 Some("good") => vocabulary::Grade::Good,
                 Some("easy") => vocabulary::Grade::Easy,
-                _ => return Err("Choose Again, Good, or Easy.".into()),
+                _ => return Err("Choose Again, Hard, Good, or Easy.".into()),
             };
             let connection = library()?.connection()?;
             vocabulary::review_grade(&connection, id, grade)

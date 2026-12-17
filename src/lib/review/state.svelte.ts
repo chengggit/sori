@@ -7,10 +7,12 @@ import {
   type ReviewSummary,
 } from "$lib/library/commands";
 import { buildCards, type ReviewCard } from "./cards";
+import type { ReviewIntervals } from "./intervals";
 
 export class ReviewModel {
   summary = $state<ReviewSummary | null>(null);
   cards = $state<ReviewCard[]>([]);
+  intervals = $state<Record<number, ReviewIntervals>>({});
   index = $state(0);
   revealed = $state(false);
   loading = $state(true);
@@ -50,7 +52,13 @@ export class ReviewModel {
       this.error = reply.error || "Could not load review cards.";
       return;
     }
-    this.cards = buildCards(reply.data ?? []);
+    const entries = reply.data ?? [];
+    this.cards = buildCards(entries);
+    const intervals: Record<number, ReviewIntervals> = {};
+    for (const entry of entries) {
+      if (entry.intervals) intervals[entry.id] = entry.intervals;
+    }
+    this.intervals = intervals;
     this.index = 0;
     this.revealed = false;
     this.lastGrade = null;

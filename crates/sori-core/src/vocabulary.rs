@@ -422,6 +422,7 @@ pub fn remove(database: &Connection, id: i64) -> Result<(), String> {
 pub const NEW_WORDS_PER_SESSION: i64 = 10;
 
 const DAY_SECONDS: i64 = 86_400;
+const HARD_SECONDS: i64 = 12 * 3_600;
 const RELEARN_SECONDS: i64 = 600;
 const LAST_GRADE_SETTING: &str = "review_last_grade";
 
@@ -429,8 +430,26 @@ const LAST_GRADE_SETTING: &str = "review_last_grade";
 #[serde(rename_all = "lowercase")]
 pub enum Grade {
     Again,
+    Hard,
     Good,
     Easy,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewIntervals {
+    pub again: i64,
+    pub hard: i64,
+    pub good: i64,
+    pub easy: i64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSessionCard {
+    #[serde(flatten)]
+    pub entry: VocabularyEntry,
+    pub intervals: ReviewIntervals,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -549,6 +568,15 @@ fn schedule(
             ease = (ease - 0.2).max(1.3);
             RELEARN_SECONDS
         }
+        Grade::Hard => {
+            repetitions += 1;
+            ease = (ease - 0.15).max(1.3);
+            if previous_interval < DAY_SECONDS {
+                HARD_SECONDS
+            } else {
+                ((previous_interval as f64 * ease * 0.8).round() as i64).max(HARD_SECONDS)
+            }
+        }
         Grade::Good => {
             repetitions += 1;
             if previous_interval < DAY_SECONDS {
@@ -576,6 +604,16 @@ fn schedule(
         due_at: Some(now + interval_seconds),
         last_reviewed_at: Some(now),
         review_count: review_count + 1,
+    }
+}
+
+fn preview_intervals(previous: Option<&ReviewState>, now: i64) -> ReviewIntervals {
+    let interval = |grade| schedule(0, previous, grade, now).interval_seconds;
+    ReviewIntervals {
+        again: interval(Grade::Again),
+        hard: interval(Grade::Hard),
+        good: interval(Grade::Good),
+        easy: interval(Grade::Easy),
     }
 }
 
@@ -774,7 +812,7 @@ pub fn review_session(
     database: &Connection,
     now: i64,
     deck: Option<&str>,
-) -> Result<Vec<VocabularyEntry>, String> {
+) -> Result<Vec<ReviewSessionCard>, String> {
     let entries = list(database)?;
     let reviews = all_reviews(database)?;
     let candidates: Vec<VocabularyEntry> = match deck {
@@ -809,7 +847,13 @@ pub fn review_session(
     fresh.sort_by_key(|entry| (entry.created_at, entry.id));
     fresh.truncate(NEW_WORDS_PER_SESSION as usize);
     due.extend(fresh);
-    Ok(due)
+    Ok(due
+        .into_iter()
+        .map(|entry| ReviewSessionCard {
+            intervals: preview_intervals(reviews.get(&entry.id), now),
+            entry,
+        })
+        .collect())
 }
 
 fn validated_deck_name(name: &str) -> Result<String, String> {
@@ -1411,6 +1455,17 @@ mod tests {
         assert_eq!(new_easy.interval_seconds, 4 * DAY_SECONDS);
         assert!((new_easy.ease - 2.65).abs() < f64::EPSILON);
 
+        let new_hard = schedule(1, None, Grade::Hard, now);
+        assert_eq!(new_hard.interval_seconds, HARD_SECONDS);
+        assert_eq!(new_hard.repetitions, 1);
+        assert!((new_hard.ease - 2.35).abs() < f64::EPSILON);
+        assert_eq!(new_hard.due_at, Some(now + HARD_SECONDS));
+        let hard_after_day = schedule(1, Some(&new_good), Grade::Hard, now);
+        assert_eq!(
+            hard_after_day.interval_seconds,
+            (DAY_SECONDS as f64 * 2.35 * 0.8).round() as i64
+        );
+
         let second_good = schedule(1, Some(&new_good), Grade::Good, now);
         assert_eq!(
             second_good.interval_seconds,
@@ -1463,9 +1518,13 @@ mod tests {
         assert_eq!(summary.due, 2);
         let session = review_session(&database, now, None).unwrap();
         assert_eq!(
-            session.iter().map(|entry| entry.id).collect::<Vec<_>>(),
+            session.iter().map(|card| card.entry.id).collect::<Vec<_>>(),
             vec![first.id, second.id]
         );
+        assert_eq!(session[0].intervals.again, RELEARN_SECONDS);
+        assert_eq!(session[0].intervals.hard, HARD_SECONDS);
+        assert_eq!(session[0].intervals.good, DAY_SECONDS);
+        assert_eq!(session[0].intervals.easy, 4 * DAY_SECONDS);
 
         // Grade the second word Good in the past: it is due before new words.
         let graded =
@@ -1477,7 +1536,7 @@ mod tests {
         assert_eq!(summary.due, 2);
         let session = review_session(&database, now, None).unwrap();
         assert_eq!(
-            session.iter().map(|entry| entry.id).collect::<Vec<_>>(),
+            session.iter().map(|card| card.entry.id).collect::<Vec<_>>(),
             vec![second.id, first.id]
         );
 
@@ -1726,18 +1785,18 @@ mod tests {
 
         let noun_session = review_session(&database, now, Some(&nouns.key)).unwrap();
         assert_eq!(
-            noun_session[0].id, talk.id,
+            noun_session[0].entry.id, talk.id,
             "due cards lead filtered sessions"
         );
         assert_eq!(noun_session.len(), 3);
-        assert!(noun_session.iter().any(|entry| entry.id == school.id));
-        assert!(noun_session.iter().any(|entry| entry.id == manual.id));
-        assert!(!noun_session.iter().any(|entry| entry.id == hello.id));
+        assert!(noun_session.iter().any(|card| card.entry.id == school.id));
+        assert!(noun_session.iter().any(|card| card.entry.id == manual.id));
+        assert!(!noun_session.iter().any(|card| card.entry.id == hello.id));
         assert_eq!(
             review_session(&database, now, Some(&reading_nouns.key))
                 .unwrap()
                 .iter()
-                .map(|entry| entry.id)
+                .map(|card| card.entry.id)
                 .collect::<Vec<_>>(),
             vec![manual.id, school.id]
         );
@@ -1745,7 +1804,7 @@ mod tests {
             review_session(&database, now, Some(&status_due.key))
                 .unwrap()
                 .iter()
-                .map(|entry| entry.id)
+                .map(|card| card.entry.id)
                 .collect::<Vec<_>>(),
             vec![talk.id, manual_due.id]
         );
@@ -1753,7 +1812,7 @@ mod tests {
             review_session(&database, now, Some(&source.key))
                 .unwrap()
                 .iter()
-                .map(|entry| entry.id)
+                .map(|card| card.entry.id)
                 .collect::<Vec<_>>(),
             vec![youtube.id]
         );
@@ -1761,7 +1820,7 @@ mod tests {
             review_session(&database, now, Some(&nested.key))
                 .unwrap()
                 .iter()
-                .map(|entry| entry.id)
+                .map(|card| card.entry.id)
                 .collect::<Vec<_>>(),
             vec![manual.id]
         );

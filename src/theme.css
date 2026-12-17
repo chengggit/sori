@@ -40,6 +40,10 @@
   --dashboard-accent: oklch(0.469 0.114 131);
   --dashboard-progress: oklch(0.62 0.108 130);
   --destructive: oklch(0.577 0.245 27.325);
+  --review-grade-again: oklch(0.577 0.245 27.325);
+  --review-grade-hard: oklch(0.65 0.16 62);
+  --review-grade-good: oklch(0.55 0.14 145);
+  --review-grade-easy: oklch(0.55 0.16 255);
   --radius-sm: 8px;
   --radius: 12px;
   --radius-md: 10px;
@@ -76,4 +80,8 @@
   --dashboard-accent: oklch(0.772 0.108 130);
   --dashboard-progress: oklch(0.772 0.108 130);
   --destructive: oklch(0.704 0.191 22.216);
+  --review-grade-again: oklch(0.704 0.191 22.216);
+  --review-grade-hard: oklch(0.78 0.15 75);
+  --review-grade-good: oklch(0.76 0.13 145);
+  --review-grade-easy: oklch(0.72 0.13 250);
 }

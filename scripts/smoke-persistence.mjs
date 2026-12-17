@@ -67,8 +67,12 @@ try {
     throw new Error("Filter deck overview mismatch.");
   }
   const session = await call("review:session", { deck: deck.key });
-  if (session.length !== 1 || session[0].id !== card.id) {
-    throw new Error("Filter deck session did not select the card.");
+  if (session.length !== 1 || session[0].id !== card.id || session[0].intervals?.hard !== 43200) {
+    throw new Error("Filter deck session did not select the card with interval previews.");
+  }
+  const graded = await call("review:grade", { id: card.id, grade: "hard" });
+  if (graded.intervalSeconds !== 43200 || graded.repetitions !== 1) {
+    throw new Error("Hard grade did not persist.");
   }
   const updated = await call("review:updateDeck", {
     key: deck.key,

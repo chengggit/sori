@@ -4,6 +4,8 @@
   import { Button } from "$lib/components/ui/button";
   import { ReviewModel } from "./state.svelte";
   import { normalizeDisplayText } from "$lib/text";
+  import { partOfSpeech } from "$lib/vocabulary/entries";
+  import { formatInterval } from "./intervals";
 
   let {
     deckKey,
@@ -23,14 +25,11 @@
     return () => model.dispose();
   });
 
-  const modeLabels = {
-    "word-meaning": "Word → meaning",
-    "meaning-word": "Meaning → word",
-    cloze: "Fill in the blank",
-  } as const;
-
   const progress = $derived(
     model.cards.length ? (Math.min(model.index + 1, model.cards.length) / model.cards.length) * 100 : 0,
+  );
+  const currentIntervals = $derived(
+    model.current ? (model.intervals[model.current.entry.id] ?? null) : null,
   );
 
   function onKeydown(event: KeyboardEvent) {
@@ -46,8 +45,9 @@
     }
     if (model.revealed && model.current && !model.grading) {
       if (event.code === "Digit1") void model.grade("again");
-      else if (event.code === "Digit2") void model.grade("good");
-      else if (event.code === "Digit3") void model.grade("easy");
+      else if (event.code === "Digit2") void model.grade("hard");
+      else if (event.code === "Digit3") void model.grade("good");
+      else if (event.code === "Digit4") void model.grade("easy");
     }
     if (event.code === "KeyU" && model.canUndo) void model.undo();
   }
@@ -73,6 +73,13 @@
       <span class="deck-name" data-testid="review-deck-name">{deckName}</span>
     </div>
   </header>
+
+  {#if !model.current || model.loading || model.error || model.done || model.cards.length === 0}
+    <div class="progress-header placeholder" aria-hidden="true">
+      <p class="progress-copy">&nbsp;</p>
+      <div class="progress-track"></div>
+    </div>
+  {/if}
 
   {#if model.loading}
     <div class="state-stage">
@@ -126,6 +133,7 @@
     </div>
   {:else if model.current}
     {@const current = model.current}
+    {@const type = partOfSpeech(current.entry)}
     <div class="progress-header">
       <p class="progress-copy" data-testid="review-progress">
         <span>Card {Math.min(model.index + 1, model.cards.length)} of {model.cards.length}</span>
@@ -147,7 +155,9 @@
 
     <div class="study-stage">
       <article class="flashcard" data-testid="review-card">
-        <p class="mode-label">{modeLabels[current.mode]}</p>
+        <div class="card-top">
+          {#if type}<span class="type-chip">{type}</span>{/if}
+        </div>
         {#if !model.revealed}
           <div class="prompt-stage">
             {#if current.mode === "cloze"}
@@ -169,29 +179,28 @@
           </div>
         {:else}
           <div class="answer" data-testid="review-answer">
-            {#if current.mode !== "word-meaning"}<p class="answer-word" lang="ko">
-                {normalizeDisplayText(current.word)}
-              </p>{/if}
-            {#if current.meaning}<section class="answer-section meaning-section">
-                <h3>Meaning</h3>
-                <p class="answer-meaning">{normalizeDisplayText(current.meaning)}</p>
-              </section>{/if}
-            {#if current.entry.context}<section class="answer-section context-section">
-                <h3>Context</h3>
-                <p class="context" lang="ko">{normalizeDisplayText(current.entry.context)}</p>
-              </section>{/if}
-            {#if current.entry.sourceTitle || current.entry.definition?.note}
-              <div class="answer-details">
-                {#if current.entry.sourceTitle}<div class="detail-row">
-                    <h3>Source</h3>
-                    <p class="source">{normalizeDisplayText(current.entry.sourceTitle)}</p>
-                  </div>{/if}
-                {#if current.entry.definition?.note}<div class="detail-row">
-                    <h3>Note</h3>
-                    <p class="note">{normalizeDisplayText(current.entry.definition.note)}</p>
-                  </div>{/if}
-              </div>
+            <p class="answer-word" lang="ko">{normalizeDisplayText(current.word)}</p>
+            <div class="answer-divider" aria-hidden="true"></div>
+            {#if current.meaning || current.entry.definition?.note}
+              <section class="answer-section definition-section">
+                <h3>Definition</h3>
+                {#if current.meaning}<p class="answer-meaning">
+                    {normalizeDisplayText(current.meaning)}
+                  </p>{/if}
+                {#if current.entry.definition?.note}<p class="answer-note">
+                    {normalizeDisplayText(current.entry.definition.note)}
+                  </p>{/if}
+              </section>
             {/if}
+            {#if current.entry.context}
+              <section class="answer-section context-section">
+                <h3>Example in context</h3>
+                <p class="context" lang="ko">{normalizeDisplayText(current.entry.context)}</p>
+              </section>
+            {/if}
+            {#if current.entry.sourceTitle}<div class="card-meta">
+                <span class="source">Source: {normalizeDisplayText(current.entry.sourceTitle)}</span>
+              </div>{/if}
           </div>
         {/if}
       </article>
@@ -205,35 +214,54 @@
         </div>
       {:else}
         <div class="grade-row">
-          <Button
-            variant="outline"
-            size="lg"
-            class="w-full justify-between"
+          <button
+            type="button"
+            class="grade-button again"
             data-testid="review-again"
             disabled={model.grading}
             onclick={() => void model.grade("again")}
           >
-            <span>Again</span><kbd>1</kbd>
-          </Button>
-          <Button
-            size="lg"
-            class="w-full justify-between"
+            {#if currentIntervals}<span class="grade-interval">
+                {formatInterval(currentIntervals.again)}
+              </span>{/if}
+            <span class="grade-label">Again</span><kbd>1</kbd>
+          </button>
+          <button
+            type="button"
+            class="grade-button hard"
+            data-testid="review-hard"
+            disabled={model.grading}
+            onclick={() => void model.grade("hard")}
+          >
+            {#if currentIntervals}<span class="grade-interval">
+                {formatInterval(currentIntervals.hard)}
+              </span>{/if}
+            <span class="grade-label">Hard</span><kbd>2</kbd>
+          </button>
+          <button
+            type="button"
+            class="grade-button good"
             data-testid="review-good"
             disabled={model.grading}
             onclick={() => void model.grade("good")}
           >
-            <span>Good</span><kbd>2</kbd>
-          </Button>
-          <Button
-            variant="outline"
-            size="lg"
-            class="w-full justify-between"
+            {#if currentIntervals}<span class="grade-interval">
+                {formatInterval(currentIntervals.good)}
+              </span>{/if}
+            <span class="grade-label">Good</span><kbd>3</kbd>
+          </button>
+          <button
+            type="button"
+            class="grade-button easy"
             data-testid="review-easy"
             disabled={model.grading}
             onclick={() => void model.grade("easy")}
           >
-            <span>Easy</span><kbd>3</kbd>
-          </Button>
+            {#if currentIntervals}<span class="grade-interval">
+                {formatInterval(currentIntervals.easy)}
+              </span>{/if}
+            <span class="grade-label">Easy</span><kbd>4</kbd>
+          </button>
         </div>
         {#if model.gradeError}<p class="grade-error" role="alert">{model.gradeError}</p>{/if}
       {/if}
@@ -285,6 +313,9 @@
     flex-direction: column;
     gap: 8px;
   }
+  .progress-header.placeholder {
+    visibility: hidden;
+  }
   .progress-copy {
     display: flex;
     align-items: center;
@@ -329,14 +360,22 @@
     background: var(--card);
     box-shadow: 0 8px 24px color-mix(in oklch, var(--foreground) 5%, transparent);
   }
-  .mode-label {
-    align-self: center;
+  .card-top {
+    display: flex;
+    align-items: center;
+    min-height: 24px;
+  }
+  .type-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding-inline: 8px;
+    border-radius: 999px;
+    background: var(--secondary);
+    color: var(--foreground);
     font-size: 12px;
     line-height: 16px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--muted-foreground);
+    font-weight: 500;
   }
   .prompt-stage {
     flex: 1;
@@ -354,9 +393,9 @@
   }
   .word-prompt {
     font-family: var(--font-korean);
-    font-size: 32px;
+    font-size: 40px;
     font-weight: 600;
-    line-height: 40px;
+    line-height: 48px;
   }
   .meaning-prompt {
     font-size: 24px;
@@ -383,18 +422,21 @@
   }
   .answer-word {
     font-family: var(--font-korean);
-    font-size: 32px;
+    font-size: 40px;
     font-weight: 600;
-    line-height: 40px;
+    line-height: 48px;
     text-align: center;
+  }
+  .answer-divider {
+    margin-block: 8px;
+    border-top: 1px solid var(--border);
   }
   .answer-section {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-  .answer-section h3,
-  .detail-row h3 {
+  .answer-section h3 {
     font-size: 12px;
     line-height: 16px;
     font-weight: 600;
@@ -402,14 +444,16 @@
     text-transform: uppercase;
     color: var(--muted-foreground);
   }
-  .meaning-section {
-    align-items: center;
-    text-align: center;
-  }
   .answer-meaning {
-    font-size: 20px;
-    line-height: 28px;
-    font-weight: 500;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 400;
+  }
+  .answer-note {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--muted-foreground);
+    white-space: pre-wrap;
   }
   .context-section {
     padding: 16px;
@@ -420,27 +464,20 @@
   .context {
     font-family: var(--font-korean);
     font-size: 16px;
+    font-weight: 500;
     line-height: 24px;
   }
-  .answer-details {
+  .card-meta {
     display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding-top: 4px;
-  }
-  .detail-row {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .source,
-  .note {
-    font-size: 14px;
-    line-height: 20px;
+    align-items: center;
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 16px;
     color: var(--muted-foreground);
   }
-  .note {
-    white-space: pre-wrap;
+  .source {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .reveal-row {
     display: flex;
@@ -474,9 +511,53 @@
   }
   .grade-row {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
     width: 100%;
+  }
+  .grade-button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 80px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--foreground);
+    cursor: pointer;
+    transition: background 150ms ease;
+  }
+  .grade-button:hover:not(:disabled) {
+    background: var(--neutral-hover);
+  }
+  .grade-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .grade-interval {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+  }
+  .grade-button.again .grade-interval {
+    color: var(--review-grade-again);
+  }
+  .grade-button.hard .grade-interval {
+    color: var(--review-grade-hard);
+  }
+  .grade-button.good .grade-interval {
+    color: var(--review-grade-good);
+  }
+  .grade-button.easy .grade-interval {
+    color: var(--review-grade-easy);
+  }
+  .grade-label {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
   }
   .grade-error {
     font-size: 12px;
@@ -485,11 +566,8 @@
     text-align: center;
   }
   .state-stage {
-    flex: 1;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 320px;
+    flex-direction: column;
   }
   .status {
     font-size: 14px;
@@ -559,8 +637,8 @@
     }
     .word-prompt,
     .answer-word {
-      font-size: 28px;
-      line-height: 36px;
+      font-size: 32px;
+      line-height: 40px;
     }
     .cloze,
     .meaning-prompt {
@@ -573,7 +651,8 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .progress-fill {
+    .progress-fill,
+    .grade-button {
       transition: none;
     }
   }
