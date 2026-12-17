@@ -100,7 +100,7 @@
         disabled={overview.due === 0}
         onclick={() => onStudy(null, "All Saved Words")}
       >
-        Study Now
+        Review Now
       </Button>
     </section>
 
