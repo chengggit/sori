@@ -2,7 +2,7 @@ import { expect, test, type Page } from "./fixtures";
 
 const NOW = 1800000000;
 
-type SeedMode = "normal" | "empty" | "mixed" | "error";
+type SeedMode = "normal" | "empty" | "mixed" | "error" | "decomposed";
 
 async function seed(page: Page, mode: SeedMode = "normal") {
   await page.addInitScript(
@@ -66,6 +66,9 @@ async function seed(page: Page, mode: SeedMode = "normal") {
                 tags: ["nouns"],
               },
             ];
+      if (mode === "decomposed") {
+        host.reviewEntries[2].sourceTitle = "한국 생활".normalize("NFD");
+      }
       if (mode === "mixed") {
         host.reviewStates = new Map([
           [
@@ -400,6 +403,25 @@ test("Review tabs switch to Browse and keep legacy vocabulary links working", as
   await expect(page.getByTestId("review-tab-browse")).toBeFocused();
 });
 
+test("Deck names compose decomposed Hangul for display", async ({ page }) => {
+  await seed(page, "decomposed");
+  const key = "한국 생활".normalize("NFD");
+  const deck = page.locator(`[data-testid=deck-row][data-deck-key="${key}"]`);
+  await expect(deck.locator(".deck-name")).toHaveText("Document · 한국 생활");
+  await page.getByTestId("review-new-menu").click();
+  await page.getByTestId("new-card-item").click();
+  await page.getByRole("combobox", { name: "Deck", exact: true }).click();
+  await expect(page.getByRole("option", { name: "Document · 한국 생활", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("new-card-cancel").click();
+  await deck.click();
+  await expect(page.getByTestId("review-deck-name")).toHaveText("Document · 한국 생활");
+  const session = await page.evaluate(() =>
+    (window as any).reviewCalls.filter((call: any) => call.name === "review:session").at(-1),
+  );
+  expect(session.input).toEqual({ deck: key });
+});
+
 test("Review + New menu opens card and deck dialogs", async ({ page }) => {
   await seed(page);
   await page.getByTestId("review-new-menu").click();
@@ -412,10 +434,28 @@ test("Review + New menu opens card and deck dialogs", async ({ page }) => {
 
   await cardItem.click();
   await expect(page.getByTestId("new-card-dialog")).toBeVisible();
-  await expect(page.getByLabel("Word")).toBeVisible();
-  await expect(page.getByLabel("Meaning")).toBeVisible();
-  await expect(page.getByLabel("Note")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Create card" })).toBeDisabled();
+  await expect(page.getByLabel("Korean Word / Phrase")).toBeVisible();
+  await expect(page.getByLabel("Definition (Back)")).toBeVisible();
+  await expect(page.getByLabel("Example Sentence (Korean)")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Type", exact: true })).toContainText("noun");
+  await expect(page.getByRole("combobox", { name: "Deck", exact: true })).toContainText(
+    "General Vocabulary",
+  );
+  await expect(page.getByRole("combobox", { name: "SRS Status", exact: true })).toContainText("New");
+  await page.getByRole("combobox", { name: "Type", exact: true }).click();
+  await page.getByRole("option", { name: "verb", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Type", exact: true })).toContainText("verb");
+  await page.getByRole("combobox", { name: "Deck", exact: true }).click();
+  await page.getByRole("option", { name: "Document · KAIST", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Deck", exact: true })).toContainText(
+    "Document · KAIST",
+  );
+  await page.getByRole("combobox", { name: "SRS Status", exact: true }).click();
+  await page.getByRole("option", { name: "Learning", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "SRS Status", exact: true })).toContainText(
+    "Learning",
+  );
+  await expect(page.getByRole("button", { name: "Save card" })).toBeDisabled();
   await page.getByTestId("new-card-cancel").click();
   await expect(page.getByTestId("new-card-dialog")).toHaveCount(0);
 

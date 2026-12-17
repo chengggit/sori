@@ -5,6 +5,7 @@
   import DecksView from "$lib/review/DecksView.svelte";
   import ReviewSession from "$lib/review/ReviewSession.svelte";
   import { ReviewOverviewModel } from "$lib/review/overview.svelte";
+  import { normalizeDisplayText } from "$lib/text";
 
   let {
     tab,
@@ -45,7 +46,9 @@
   const deckName = $derived(
     deckKey === null
       ? "All Saved Words"
-      : (overview.overview?.decks.find((deck) => deck.key === deckKey)?.name ?? "Review session"),
+      : normalizeDisplayText(
+          overview.overview?.decks.find((deck) => deck.key === deckKey)?.name ?? "Review session",
+        ),
   );
 </script>
 

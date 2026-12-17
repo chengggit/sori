@@ -4,6 +4,7 @@
   import { Button } from "$lib/components/ui/button";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import type { ReviewDeck } from "$lib/library/commands";
+  import { normalizeDisplayText } from "$lib/text";
   import type { ReviewOverviewModel } from "./overview.svelte";
   import ReviewCreateDialogs from "./ReviewCreateDialogs.svelte";
 
@@ -31,6 +32,12 @@
       : null,
   );
   const deckCount = (count: number) => (count > 99 ? "99+" : String(count));
+  const dialogDecks = $derived([
+    { value: "", label: "General Vocabulary" },
+    ...(overview?.decks ?? [])
+      .filter((deck) => deck.key !== "")
+      .map((deck) => ({ value: deck.key, label: normalizeDisplayText(deck.name) })),
+  ]);
   let menuOpen = $state(false);
   let openingDialog = false;
   let cardOpen = $state(false);
@@ -162,10 +169,11 @@
                   class="deck-row"
                   data-testid={deck === allDeck ? "deck-all" : "deck-row"}
                   data-deck-key={deck.key}
-                  onclick={() => onStudy(deck === allDeck ? null : deck.key, deck.name)}
+                  onclick={() =>
+                    onStudy(deck === allDeck ? null : deck.key, normalizeDisplayText(deck.name))}
                 >
                   <span class="deck-info">
-                    <span class="deck-name">{deck.name}</span>
+                    <span class="deck-name">{normalizeDisplayText(deck.name)}</span>
                     <span class="deck-meta">
                       {deck === allDeck
                         ? "Default"
@@ -183,7 +191,7 @@
         </div>
       {/if}
     </section>
-    <ReviewCreateDialogs bind:cardOpen bind:deckOpen />
+    <ReviewCreateDialogs bind:cardOpen bind:deckOpen deckOptions={dialogDecks} />
   {/if}
 </div>
 
