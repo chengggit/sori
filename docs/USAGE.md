@@ -68,7 +68,7 @@ list. The sidebar badge and Home show how many cards are ready.
 ### Decks
 
 Today's queue shows how many reviews are due today, how many new words are
-waiting, and how many words are saved. **All Saved Words** reviews everything.
+waiting, and how many words are saved; **Study Now** reviews all saved words.
 Create decks from **+ New → New deck** as live filters over your saved words:
 combine conditions by word, type, tag, source, definition, example, or SRS
 status, with `All` / `Any` groups nested as needed. Cards can match multiple

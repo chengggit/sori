@@ -505,7 +505,7 @@ test("Review Decks starts study sessions and grades keyboard-first across modes"
   await expect(page.getByTestId("review-queue-saved")).toHaveText("3");
   await expect(page.getByTestId("nav-review-due")).toHaveText("3");
   await expect(page.getByTestId("nav-vocabulary")).toHaveCount(0);
-  await expect(page.getByTestId("deck-all")).toContainText("All Saved Words");
+  await expect(page.getByTestId("review-decks-view")).toContainText("No decks yet");
   await expect(page.getByTestId("deck-row")).toHaveCount(0);
 
   await page.getByTestId("review-study-now").click();
@@ -572,12 +572,6 @@ test("Decks show live filter counts and scope sessions to the chosen deck", asyn
   await expect(page.getByTestId("review-queue-new")).toHaveText("1");
   await expect(page.getByTestId("review-queue-saved")).toHaveText("3");
   await expect(page.getByTestId("nav-review-due")).toHaveText("2");
-
-  const all = page.getByTestId("deck-all");
-  await expect(all).toContainText("All Saved Words");
-  await expect(all.getByTestId("deck-new")).toHaveText("1");
-  await expect(all.getByTestId("deck-learn")).toHaveText("1");
-  await expect(all.getByTestId("deck-due")).toHaveText("1");
 
   const due = page.locator('[data-testid=deck-row][data-deck-key="deck:1"]');
   await expect(due).toContainText("Due");
@@ -842,7 +836,7 @@ test("Review edits and deletes filter decks from row menus without removing card
   await expect(deleteDialog).toHaveCount(0);
   await expect(page.locator('[data-testid=deck-row][data-deck-key="deck:2"]')).toHaveCount(0);
   await expect(page.getByTestId("review-queue-saved")).toHaveText("3");
-  await expect(page.getByTestId("deck-all")).toContainText("All Saved Words");
+  await expect(page.getByTestId("deck-row")).toHaveCount(2);
   const deleteCall = await page.evaluate(() =>
     (window as any).reviewCalls.filter((call: any) => call.name === "review:deleteDeck").at(-1),
   );

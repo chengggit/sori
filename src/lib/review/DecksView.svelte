@@ -32,19 +32,6 @@
   } = $props();
 
   const overview = $derived(model.overview);
-  const allDeck = $derived<ReviewDeck | null>(
-    overview
-      ? {
-          key: "",
-          name: "All Saved Words",
-          filter: { match: "all", conditions: [] },
-          totalWords: overview.savedWords,
-          newWords: overview.newWords,
-          learningWords: overview.decks.reduce((sum, deck) => sum + deck.learningWords, 0),
-          dueReviews: overview.dueReviews,
-        }
-      : null,
-  );
   const deckCount = (count: number) => (count > 99 ? "99+" : String(count));
   let menuOpen = $state(false);
   let openingDialog = false;
@@ -175,7 +162,14 @@
           {#snippet icon()}<Bookmark size={32} aria-hidden="true" />{/snippet}
           <Button data-testid="review-empty-browse" onclick={onBrowse}>Browse vocabulary</Button>
         </EmptyState>
-      {:else if allDeck}
+      {:else if overview.decks.length === 0}
+        <EmptyState
+          title="No decks yet"
+          description="Use + New → New deck to create a filter over your saved words."
+        >
+          {#snippet icon()}<Folder size={32} aria-hidden="true" />{/snippet}
+        </EmptyState>
+      {:else}
         <div class="deck-table">
           <div class="deck-head" aria-hidden="true">
             <span>Deck</span>
@@ -185,82 +179,71 @@
             <span></span>
           </div>
           <ul class="deck-list">
-            {#each [allDeck, ...overview.decks] as deck, index (index === 0 ? "all" : deck.key)}
+            {#each overview.decks as deck (deck.key)}
               <li>
-                <div
-                  class="deck-row"
-                  data-testid={deck === allDeck ? "deck-all" : "deck-row"}
-                  data-deck-key={deck.key}
-                >
+                <div class="deck-row" data-testid="deck-row" data-deck-key={deck.key}>
                   <button
                     type="button"
                     class="deck-open"
                     aria-label={`Study ${normalizeDisplayText(deck.name)}`}
-                    onclick={() =>
-                      onStudy(deck === allDeck ? null : deck.key, normalizeDisplayText(deck.name))}
+                    onclick={() => onStudy(deck.key, normalizeDisplayText(deck.name))}
                   >
                     <span class="deck-info">
                       <span class="deck-name">{normalizeDisplayText(deck.name)}</span>
                       <span class="deck-meta">
-                        {#if deck === allDeck}Default{:else}
-                          {normalizeDisplayText(
-                            `${deck.totalWords} ${deck.totalWords === 1 ? "word" : "words"} · ${describeFilter(deck.filter)}`,
-                          )}
-                        {/if}
+                        {normalizeDisplayText(
+                          `${deck.totalWords} ${deck.totalWords === 1 ? "word" : "words"} · ${describeFilter(deck.filter)}`,
+                        )}
                       </span>
                     </span>
                     <span class="count" data-testid="deck-new">{deckCount(deck.newWords)}</span>
                     <span class="count" data-testid="deck-learn">{deckCount(deck.learningWords)}</span>
                     <span class="count" data-testid="deck-due">{deckCount(deck.dueReviews)}</span>
                   </button>
-                  {#if deck !== allDeck}
-                    <DropdownMenu.Root
-                      bind:open={
-                        () => actionDeckKey === deck.key,
-                        (open) => {
-                          actionDeckKey = open ? deck.key : null;
-                        }
+                  <DropdownMenu.Root
+                    bind:open={
+                      () => actionDeckKey === deck.key,
+                      (open) => {
+                        actionDeckKey = open ? deck.key : null;
                       }
-                    >
-                      <DropdownMenu.Trigger>
-                        {#snippet child({ props })}<Button
-                            {...props}
-                            variant="ghost"
-                            size="icon-sm"
-                            class="text-foreground"
-                            data-testid="deck-actions"
-                            aria-label={`Deck actions for ${normalizeDisplayText(deck.name)}`}
-                          >
-                            <EllipsisVertical size={16} />
-                          </Button>{/snippet}
-                      </DropdownMenu.Trigger>
-                      <DropdownMenu.Portal>
-                        <DropdownMenu.Content
-                          align="end"
-                          sideOffset={8}
-                          class="z-50 min-w-40 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+                    }
+                  >
+                    <DropdownMenu.Trigger>
+                      {#snippet child({ props })}<Button
+                          {...props}
+                          variant="ghost"
+                          size="icon-sm"
+                          class="text-foreground"
+                          data-testid="deck-actions"
+                          aria-label={`Deck actions for ${normalizeDisplayText(deck.name)}`}
                         >
-                          <DropdownMenu.Item
-                            data-testid="edit-deck-item"
-                            class="new-menu-item"
-                            onSelect={() => editDeck(deck)}
-                          >
-                            <Pencil size={16} aria-hidden="true" />Edit deck
-                          </DropdownMenu.Item>
-                          <DropdownMenu.Item
-                            data-testid="delete-deck-item"
-                            class="new-menu-item"
-                            data-destructive="true"
-                            onSelect={() => requestDelete(deck)}
-                          >
-                            <Trash2 size={16} aria-hidden="true" />Delete deck
-                          </DropdownMenu.Item>
-                        </DropdownMenu.Content>
-                      </DropdownMenu.Portal>
-                    </DropdownMenu.Root>
-                  {:else}
-                    <span class="deck-action-placeholder" aria-hidden="true"></span>
-                  {/if}
+                          <EllipsisVertical size={16} />
+                        </Button>{/snippet}
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                      <DropdownMenu.Content
+                        align="end"
+                        sideOffset={8}
+                        class="z-50 min-w-40 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+                      >
+                        <DropdownMenu.Item
+                          data-testid="edit-deck-item"
+                          class="new-menu-item"
+                          onSelect={() => editDeck(deck)}
+                        >
+                          <Pencil size={16} aria-hidden="true" />Edit deck
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Item
+                          data-testid="delete-deck-item"
+                          class="new-menu-item"
+                          data-destructive="true"
+                          onSelect={() => requestDelete(deck)}
+                        >
+                          <Trash2 size={16} aria-hidden="true" />Delete deck
+                        </DropdownMenu.Item>
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                  </DropdownMenu.Root>
                 </div>
               </li>
             {/each}
@@ -431,10 +414,6 @@
   }
   .deck-open:focus-visible {
     outline-offset: -2px;
-  }
-  .deck-action-placeholder {
-    width: 32px;
-    height: 32px;
   }
   .deck-info {
     display: flex;
