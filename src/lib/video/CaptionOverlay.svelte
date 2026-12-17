@@ -5,6 +5,7 @@
   import type { Analysis } from "$lib/reader/analysis";
   import type { TokenBlock } from "$lib/reader/tokens";
   import type { SubtitleCue } from "./subtitles";
+  import { normalizeDisplayText } from "$lib/text";
 
   let {
     activePrimary,
@@ -59,7 +60,7 @@
           class="caption secondary"
           data-testid="secondary-caption"
         >
-          {cue.text}
+          {normalizeDisplayText(cue.text)}
         </div>{/each}
     </div>
   {/if}
@@ -88,11 +89,11 @@
   .caption-group {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 4px;
     max-width: 100%;
     background: #000d;
     padding: 4px 12px;
-    border-radius: 6px;
+    border-radius: 10px;
   }
   .caption {
     color: white;
@@ -104,7 +105,7 @@
   }
   .primary {
     font-family: var(--font-korean);
-    font-size: 21px;
+    font-size: 20px;
   }
   .caption :global([role="button"]:hover),
   .caption :global([role="button"][aria-pressed="true"]) {
@@ -113,7 +114,7 @@
     text-underline-offset: 4px;
   }
   .secondary {
-    font-size: 15px;
+    font-size: 14px;
   }
   :global(.stage:fullscreen) .caption {
     font-size: 28px;

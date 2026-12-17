@@ -11,7 +11,9 @@ All scale values use even pixels; odd values and in-between font weights are
 not part of the system. Exemptions from the even-number rule: 1px borders,
 hairlines, dividers and focus outlines. No other values are exempt. A missing
 value is added to the scale and token layer before use; arbitrary bracket
-utilities and ad-hoc CSS numbers are not introduced.
+utilities and ad-hoc CSS numbers are not introduced. When a value falls
+between two scale steps, spacing rounds up and font sizes use the step matching
+the element's role (caption, body, title).
 
 ### Spacing — padding, margin, gap, offsets
 
@@ -174,6 +176,8 @@ page body, so the content's left edge is identical on every standard page.
 | Sidebar   | 208px (`13rem`), `--sidebar` background, hairline right border; 48px collapsed rail; modal drawer on narrow windows          |
 | Rule      | Page-local max-widths, centered page wrappers and different gutters are not used; the shared container is the only page edge |
 
+Layout widths get a named token; scale values never use arbitrary brackets.
+
 ## Immersive screens
 
 Reader and Watch may use their own layouts for the reading column, video stage
@@ -217,6 +221,6 @@ layer in both themes; one-off values are not invented.
 - [ ] Narrow widths (including 390px and 640px): header toggle and sidebar drawer work; shelves reflow; no overlap or clipping.
 - [ ] App zoom (80%, 100%, 125% via Ctrl/Cmd+Shift+Plus/Minus/0): `--app-height` layouts hold; no clipped controls or drifted edges.
 - [ ] Shared container: header title/search/back link and page content align at the same left edge on every standard page.
-- [ ] Scales: controls, gaps, type, line heights, radii and weights match the tables; default controls measure 36px, compact 32px; no arbitrary bracket utilities.
+- [ ] Scales: controls, gaps, type, line heights, radii and weights match the tables; default controls measure 36px, compact 32px; lint enforces the scales (`npm run lint` rejects scale arbitrary values and the 1.5/2.5/3.5 spacing steps; `npm run lint:css` rejects odd and fractional scale px values).
 - [ ] States: hover, focus, active, disabled and selected work in both themes; reduced motion disables animation.
 - [ ] `npm run check` and `npm run build` pass.

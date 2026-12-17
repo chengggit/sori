@@ -198,7 +198,7 @@
   .tabs-row {
     display: flex;
     align-items: center;
-    gap: 3px;
+    gap: 4px;
     padding: 4px 8px 0;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
@@ -213,7 +213,7 @@
     cursor: default;
     flex: 1 0 auto;
     min-width: 90px;
-    padding: 10px 15px;
+    padding: 10px 16px;
     font-size: 12px;
     color: var(--muted-foreground);
     border: 1px solid transparent;
@@ -237,7 +237,7 @@
     z-index: 100;
     display: grid;
     place-items: center;
-    padding: 10px 15px;
+    padding: 10px 16px;
     font-size: 12px;
     color: var(--foreground);
     border-radius: 10px;

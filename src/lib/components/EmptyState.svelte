@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { normalizeDisplayText } from "$lib/text";
 
   let {
     title,
@@ -16,7 +17,7 @@
 
 <div class="empty-state" role="status">
   {@render icon()}
-  <h2>{title}</h2>
+  <h2>{normalizeDisplayText(title)}</h2>
   <p>{description}</p>
   {@render children?.()}
 </div>

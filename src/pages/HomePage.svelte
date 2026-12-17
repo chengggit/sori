@@ -23,7 +23,7 @@
   import { loadVideoThumbnail, managedThumbnailUrl } from "$lib/library/thumbnails";
   import type { Discovery } from "$lib/home/discovery.svelte";
   import { formatTime, recentVideo, watchLink, type ResumeEntry } from "$lib/home/resume";
-  import { displayTitle } from "$lib/text";
+  import { displayTitle, normalizeDisplayText } from "$lib/text";
   import { youtubeThumbnail } from "$lib/youtube/artwork";
 
   let { discovery }: { discovery: Discovery } = $props();
@@ -83,7 +83,7 @@
       </p>
     </div>
     <a class="review-due-link" href="#/review" data-testid="home-review-link">
-      Review now<ArrowRight size={15} aria-hidden="true" />
+      Review now<ArrowRight size={16} aria-hidden="true" />
     </a>
   </section>
 {/if}
@@ -118,7 +118,9 @@
             </span>
           </div>
           <div class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            <span>{recent.youtubeId ? recent.channel || "YouTube" : "Local video"}</span>
+            <span>
+              {recent.youtubeId ? normalizeDisplayText(recent.channel || "YouTube") : "Local video"}
+            </span>
           </div>
         </div>
         {#if recent.duration > 0}
@@ -164,7 +166,7 @@
             size="sm"
             type="button"
             data-testid="feed-order"
-            class="h-7 px-1.5 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+            class="h-7 px-2 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
             aria-label={`Feed order: ${feedOrderLabel}. Switch to ${nextFeedOrderLabel}.`}
             title={`Switch to ${nextFeedOrderLabel.toLowerCase()} order`}
             onclick={() =>
@@ -185,7 +187,7 @@
           linkOpen = true;
         }}
       >
-        <Link size={15} />Paste YouTube link
+        <Link size={16} />Paste YouTube link
       </Button>
       <Button
         variant="outline"
@@ -193,7 +195,7 @@
         disabled={discovery.loading || discovery.loadingMore}
         onclick={() => discovery.refresh()}
       >
-        <RefreshCw size={15} />Refresh
+        <RefreshCw size={16} />Refresh
       </Button>
     </div>
   </div>
@@ -230,7 +232,7 @@
       >
         {#snippet icon()}<Users size={32} aria-hidden="true" />{/snippet}
         <Button onclick={() => (subscriptionsOpen = true)} variant="outline" size="sm">
-          <Users size={15} />Subscriptions
+          <Users size={16} />Subscriptions
         </Button>
       </EmptyState>
     {:else}
@@ -267,7 +269,7 @@
     padding: 16px 20px;
     margin-bottom: 16px;
     border: 1px solid var(--chip);
-    border-radius: 16px;
+    border-radius: 20px;
     background: var(--hero);
   }
   .review-due-link {
@@ -275,10 +277,10 @@
     align-items: center;
     gap: 6px;
     padding: 8px 14px;
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--primary);
     color: var(--primary-foreground);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
   }
   .resume-hero {
@@ -346,7 +348,7 @@
     flex: 1;
     min-width: 0;
     height: 8px;
-    border-radius: 8px;
+    border-radius: 999px;
     overflow: hidden;
     background: var(--chip);
   }
@@ -355,7 +357,7 @@
   }
   .resume-progress::-webkit-progress-value {
     background: var(--dashboard-progress);
-    border-radius: 8px;
+    border-radius: 999px;
   }
   @media (max-width: 600px) {
     .resume-hero {

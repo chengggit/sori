@@ -150,7 +150,7 @@
       title={source ? "Save word" : "Open a document or video to save vocabulary"}
       onclick={() => (editing ? closeEditor() : openEditor())}
     >
-      <Bookmark size={19} fill={model.saved ? "currentColor" : "none"} />
+      <Bookmark size={16} fill={model.saved ? "currentColor" : "none"} />
     </Button>
   </header>
   <div class="body">
@@ -193,13 +193,13 @@
   .word-header {
     display: flex;
     align-items: center;
-    gap: 7px;
-    padding: 15px 20px 22px;
+    gap: 8px;
+    padding: 16px 20px 24px;
     flex-shrink: 0;
   }
   h2 {
     font-family: var(--font-korean);
-    font-size: 19px;
+    font-size: 18px;
     line-height: 1.4;
     overflow-wrap: anywhere;
   }

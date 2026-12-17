@@ -142,7 +142,7 @@
       />
     </div>
     <Button type="submit" disabled={model.changingSubscriptions || !model.channelInput.trim()}>
-      <Plus size={15} />{model.changingSubscriptions ? "Updating…" : "Add channel"}
+      <Plus size={16} />{model.changingSubscriptions ? "Updating…" : "Add channel"}
     </Button>
     {#if showSuggestions}
       <div class="suggestions" popover="manual" bind:this={popup}>
@@ -213,7 +213,7 @@
             disabled={model.changingSubscriptions}
             onclick={() => void model.removeChannel(channel)}
           >
-            <Trash2 size={15} />
+            <Trash2 size={16} />
           </Button>
         </li>{/each}
     </ul>
@@ -260,7 +260,7 @@
     gap: 10px;
     padding: 10px;
     width: 100%;
-    border-radius: 8px;
+    border-radius: 10px;
   }
   .suggestions button:hover,
   .suggestions button.highlighted {

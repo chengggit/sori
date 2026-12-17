@@ -53,7 +53,7 @@
   .youtube-caption-position {
     position: absolute;
     bottom: var(--watch-controls-offset);
-    right: 62px;
+    right: 64px;
   }
   .youtube-fullscreen-button {
     position: absolute;

@@ -443,7 +443,7 @@
     width: 100%;
     aspect-ratio: 16/9;
     background: black;
-    border-radius: 14px;
+    border-radius: 12px;
     overflow: hidden;
   }
   .stage.controls-visible {
@@ -498,7 +498,7 @@
       min-height: 550px;
     }
     .video-title {
-      font-size: 17px;
+      font-size: 16px;
     }
   }
 </style>

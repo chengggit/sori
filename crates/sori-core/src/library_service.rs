@@ -459,6 +459,15 @@ impl LibraryService {
         })
     }
 
+    pub fn create_card(&mut self, input: Value) -> Result<vocabulary::VocabularyEntry, String> {
+        let input: vocabulary::CreateCard =
+            serde_json::from_value(input).map_err(|_| "Provide valid card fields.".to_string())?;
+        let connection = self.connection()?;
+        let saved = vocabulary::create_card(&connection, input, vocabulary::now_unix())?;
+        self.refresh_vocabulary()?;
+        Ok(saved)
+    }
+
     pub fn remove_word(&mut self, id: i64) -> Result<(), String> {
         self.change_vocabulary(|connection| vocabulary::remove(connection, id))
     }

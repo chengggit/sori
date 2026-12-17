@@ -3,6 +3,7 @@
   import { onDestroy } from "svelte";
   import { AnalysisModel, type WordSource } from "$lib/analysis/state.svelte";
   import type { Analysis } from "$lib/reader/analysis";
+  import { normalizeDisplayText } from "$lib/text";
   import { Button } from "$lib/components/ui/button";
   let {
     analysis,
@@ -27,7 +28,7 @@
 
 <section class="definition" aria-label="Subtitle definition" data-testid="caption-definition">
   <header class="flex items-center gap-2">
-    <h3 class="mr-auto font-semibold" lang="ko">{analysis.word}</h3>
+    <h3 class="mr-auto font-semibold" lang="ko">{normalizeDisplayText(analysis.word)}</h3>
     <Button
       variant="ghost"
       size="icon-sm"
@@ -36,20 +37,20 @@
       disabled={model.saving}
       onclick={bookmark}
     >
-      <Bookmark size={17} fill={model.saved ? "currentColor" : "none"} />
+      <Bookmark size={16} fill={model.saved ? "currentColor" : "none"} />
     </Button><Button
       variant="ghost"
       size="icon-sm"
       aria-label="Close subtitle definition"
       onclick={onClose}
     >
-      <X size={15} />
+      <X size={16} />
     </Button>
   </header>
   <div class="definition-body">
     {#if model.loading}<p role="status">Looking up…</p>{/if}
     {#each model.definitions.slice(0, 3) as definition (definition.sourceUrl + definition.text)}<p>
-        {definition.text}
+        {normalizeDisplayText(definition.text)}
       </p>{/each}
     {#if !model.loading && !model.definitions.length}<p>
         {model.error || "No dictionary meanings found. You can still save this word."}

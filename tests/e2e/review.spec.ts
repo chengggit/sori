@@ -2,80 +2,302 @@ import { expect, test, type Page } from "./fixtures";
 
 const NOW = 1800000000;
 
-async function seed(page: Page, mode: "normal" | "empty" | "error" = "normal") {
+type SeedMode = "normal" | "empty" | "mixed" | "error" | "decomposed";
+
+async function seed(page: Page, mode: SeedMode = "normal") {
   await page.addInitScript(
     ({ mode, now }) => {
       const host = window as any;
-      host.reviewFail = mode === "error";
+      host.reviewOverviewFail = mode === "error";
+      host.reviewFail = false;
       host.reviewGradeFail = false;
+      host.createCardFail = false;
+      host.createDeckFail = false;
       host.reviewCalls = [];
+      host.reviewDeckCounter = 0;
+      host.reviewDecks = [];
       host.reviewStates = new Map();
       host.reviewSnapshot = null;
-      host.reviewEntries = [
-        {
-          id: 1,
-          word: "개발했다고",
-          normalizedForm: "개발하다",
-          documentId: null,
-          sourceTitle: "KAIST",
-          context: "새로운 기술을 개발했다고 밝혔다.",
-          createdAt: 1795800000,
-          definition: {
-            term: "개발하다",
-            partOfSpeech: "verb",
-            hanja: "開發하다",
-            text: "develop; exploit",
-            sourceUrl: "https://krdict.korean.go.kr/eng",
-            note: null,
+      host.reviewEntries =
+        mode === "empty"
+          ? []
+          : [
+              {
+                id: 1,
+                word: "개발했다고",
+                normalizedForm: "개발하다",
+                documentId: 1,
+                sourceTitle: "KAIST",
+                context: "새로운 기술을 개발했다고 밝혔다.",
+                createdAt: 1795800000,
+                definition: {
+                  term: "개발하다",
+                  partOfSpeech: "verb",
+                  hanja: "開發하다",
+                  text: "develop; exploit",
+                  sourceUrl: "https://krdict.korean.go.kr/eng",
+                  note: null,
+                },
+                tags: ["reading"],
+              },
+              {
+                id: 2,
+                word: "아름다운",
+                normalizedForm: "아름답다",
+                documentId: 2,
+                sourceTitle: "Korean conversation",
+                context: "아름다운 세상이네요.",
+                createdAt: 1795800010,
+                definition: {
+                  term: "아름답다",
+                  partOfSpeech: "adjective",
+                  hanja: null,
+                  text: "beautiful",
+                  sourceUrl: "",
+                  note: null,
+                },
+                tags: ["topik"],
+              },
+              {
+                id: 3,
+                word: "학교",
+                normalizedForm: null,
+                documentId: 3,
+                sourceTitle: "한국 생활",
+                context: "학교에 갔어요.",
+                createdAt: 1795800020,
+                definition: null,
+                tags: ["nouns"],
+              },
+            ];
+      if (mode === "decomposed") {
+        const decomposed = "한국 생활".normalize("NFD");
+        host.reviewDeckCounter = 1;
+        host.reviewDecks = [
+          {
+            id: 1,
+            key: "deck:1",
+            name: decomposed,
+            createdAt: 1,
+            filter: {
+              match: "all",
+              conditions: [{ field: "source", operator: "contains", value: decomposed }],
+            },
           },
-          tags: [],
-        },
-        {
-          id: 2,
-          word: "아름다운",
-          normalizedForm: "아름답다",
-          documentId: null,
-          sourceTitle: "Korean conversation",
-          context: "아름다운 세상이네요.",
-          createdAt: 1795800010,
-          definition: {
-            term: "아름답다",
-            partOfSpeech: "adjective",
-            hanja: null,
-            text: "beautiful",
-            sourceUrl: "",
-            note: null,
+        ];
+      }
+      if (mode === "mixed") {
+        host.reviewDeckCounter = 3;
+        host.reviewDecks = [
+          {
+            id: 1,
+            key: "deck:1",
+            name: "Due",
+            createdAt: 1,
+            filter: {
+              match: "all",
+              conditions: [{ field: "status", operator: "is", value: "due" }],
+            },
           },
-          tags: [],
-        },
-        {
-          id: 3,
-          word: "학교",
-          normalizedForm: null,
-          documentId: null,
-          sourceTitle: "한국 생활",
-          context: "학교에 갔어요.",
-          createdAt: 1795800020,
-          definition: null,
-          tags: ["nouns"],
-        },
-      ];
+          {
+            id: 2,
+            key: "deck:2",
+            name: "Nouns",
+            createdAt: 2,
+            filter: {
+              match: "all",
+              conditions: [{ field: "type", operator: "is", value: "noun" }],
+            },
+          },
+          {
+            id: 3,
+            key: "deck:3",
+            name: "Learning",
+            createdAt: 3,
+            filter: {
+              match: "all",
+              conditions: [{ field: "status", operator: "is", value: "learning" }],
+            },
+          },
+        ];
+        host.reviewStates = new Map([
+          [
+            1,
+            {
+              vocabularyId: 1,
+              ease: 2.5,
+              intervalSeconds: 86400,
+              repetitions: 1,
+              lapses: 0,
+              dueAt: now - 100,
+              lastReviewedAt: now - 86400,
+              reviewCount: 1,
+            },
+          ],
+          [
+            2,
+            {
+              vocabularyId: 2,
+              ease: 2.5,
+              intervalSeconds: 600,
+              repetitions: 0,
+              lapses: 1,
+              dueAt: now + 600,
+              lastReviewedAt: now - 10,
+              reviewCount: 1,
+            },
+          ],
+        ]);
+      }
       let listeners: ((payload: any) => void)[] = [];
       host.emitLibraryChange = () => listeners.forEach((fn) => fn({ name: "library-changed" }));
+      const norm = (value?: string | null) => (value ?? "").trim().normalize("NFC").toLowerCase();
+      const partOfSpeech = (entry: any) => {
+        const declared = String(entry.definition?.partOfSpeech ?? "")
+          .trim()
+          .toLowerCase();
+        if (declared && declared !== "unknown") return declared;
+        const classes = [
+          "noun",
+          "verb",
+          "adjective",
+          "adverb",
+          "pronoun",
+          "determiner",
+          "particle",
+          "conjunction",
+          "interjection",
+          "numeral",
+        ];
+        for (const raw of entry.tags ?? []) {
+          const lower = String(raw).trim().toLowerCase();
+          const singular = lower.endsWith("s") ? lower.slice(0, -1) : lower;
+          if (classes.includes(singular)) return singular;
+        }
+        return "";
+      };
+      const statusOf = (entry: any) => {
+        const state = host.reviewStates.get(entry.id);
+        if (!state) return "new";
+        if (state.dueAt !== null && state.dueAt <= now) return "due";
+        if (state.repetitions === 0) return "learning";
+        return "scheduled";
+      };
+      const matchesOperator = (candidates: string[], operator: string, value?: string) => {
+        const needle = norm(value);
+        switch (operator) {
+          case "is":
+          case "has":
+            return candidates.some((candidate) => candidate === needle);
+          case "isNot":
+          case "doesNotHave":
+            return candidates.every((candidate) => candidate !== needle);
+          case "contains":
+            return candidates.some((candidate) => candidate.includes(needle));
+          case "doesNotContain":
+            return candidates.every((candidate) => !candidate.includes(needle));
+          case "startsWith":
+            return candidates.some((candidate) => candidate.startsWith(needle));
+          case "endsWith":
+            return candidates.some((candidate) => candidate.endsWith(needle));
+          case "isEmpty":
+            return candidates.every((candidate) => !candidate);
+          case "isNotEmpty":
+            return candidates.some(Boolean);
+          default:
+            return false;
+        }
+      };
+      const matchesFilter = (node: any, entry: any): boolean => {
+        if (Array.isArray(node.conditions)) {
+          const results = node.conditions.map((child: any) => matchesFilter(child, entry));
+          return node.match === "all" ? results.every(Boolean) : results.some(Boolean);
+        }
+        let candidates: string[] = [];
+        switch (node.field) {
+          case "word":
+            candidates = [norm(entry.word)];
+            if (entry.normalizedForm) candidates.push(norm(entry.normalizedForm));
+            break;
+          case "type":
+            candidates = [norm(partOfSpeech(entry))];
+            break;
+          case "tag":
+            candidates = (entry.tags ?? []).map(norm);
+            break;
+          case "source":
+            candidates = [norm(entry.sourceTitle)];
+            break;
+          case "definition":
+            candidates = [norm(entry.definition?.text)];
+            break;
+          case "example":
+            candidates = [norm(entry.context)];
+            break;
+          case "status":
+            candidates = [norm(statusOf(entry))];
+            break;
+        }
+        return matchesOperator(candidates, node.operator, node.value);
+      };
       const summary = () => {
-        const dueReviews = [...host.reviewStates.values()].filter(
-          (state: any) => state.dueAt !== null && state.dueAt <= now,
-        ).length;
+        const dueReviews = host.reviewEntries.filter((entry: any) => {
+          const state = host.reviewStates.get(entry.id);
+          return state && state.dueAt !== null && state.dueAt <= now;
+        }).length;
         const newWords = host.reviewEntries.filter(
           (entry: any) => !host.reviewStates.has(entry.id),
         ).length;
         return { due: dueReviews + Math.min(newWords, 10), dueReviews, newWords };
       };
-      const session = () =>
-        host.reviewEntries.filter((entry: any) => {
-          const state = host.reviewStates.get(entry.id);
-          return !state || (state.dueAt !== null && state.dueAt <= now);
-        });
+      const deckRows = () =>
+        [...host.reviewDecks]
+          .sort((a: any, b: any) => b.createdAt - a.createdAt || b.id - a.id)
+          .map((deck: any) => {
+            const matched = host.reviewEntries.filter((entry: any) =>
+              matchesFilter(deck.filter, entry),
+            );
+            const dueReviews = matched.filter((entry: any) => {
+              const state = host.reviewStates.get(entry.id);
+              return state && state.dueAt !== null && state.dueAt <= now;
+            }).length;
+            const learningWords = matched.filter((entry: any) => {
+              const state = host.reviewStates.get(entry.id);
+              return state && state.repetitions === 0 && !(state.dueAt !== null && state.dueAt <= now);
+            }).length;
+            return {
+              key: deck.key,
+              name: deck.name,
+              filter: structuredClone(deck.filter),
+              totalWords: matched.length,
+              newWords: matched.filter((entry: any) => !host.reviewStates.has(entry.id)).length,
+              learningWords,
+              dueReviews,
+            };
+          });
+      const session = (deckKey?: string) => {
+        let entries = host.reviewEntries;
+        if (deckKey !== undefined) {
+          const deck = host.reviewDecks.find((candidate: any) => candidate.key === deckKey);
+          if (!deck) return [];
+          entries = entries.filter((entry: any) => matchesFilter(deck.filter, entry));
+        }
+        const due = entries
+          .filter((entry: any) => {
+            const state = host.reviewStates.get(entry.id);
+            return state && state.dueAt !== null && state.dueAt <= now;
+          })
+          .sort((a: any, b: any) => {
+            const dueA = host.reviewStates.get(a.id).dueAt;
+            const dueB = host.reviewStates.get(b.id).dueAt;
+            return dueA - dueB || a.id - b.id;
+          });
+        const fresh = entries
+          .filter((entry: any) => !host.reviewStates.has(entry.id))
+          .sort((a: any, b: any) => a.createdAt - b.createdAt || a.id - b.id)
+          .slice(0, 10);
+        return [...due, ...fresh];
+      };
       host.sori = {
         onEvent: (_name: string, fn: (payload: any) => void) => {
           listeners.push(fn);
@@ -87,12 +309,91 @@ async function seed(page: Page, mode: "normal" | "empty" | "error" = "normal") {
           const input = channel === "core:invoke" ? payload : command;
           host.reviewCalls.push({ name, input });
           if (name === "review:summary") return { ok: true, data: summary(), error: "" };
+          if (name === "review:overview") {
+            if (host.reviewOverviewFail)
+              return { ok: false, data: null, error: "Could not load review decks." };
+            return {
+              ok: true,
+              data: {
+                ...summary(),
+                savedWords: host.reviewEntries.length,
+                decks: deckRows(),
+              },
+              error: "",
+            };
+          }
+          if (name === "review:createDeck") {
+            if (host.createDeckFail)
+              return {
+                ok: false,
+                data: null,
+                error:
+                  typeof host.createDeckFail === "string"
+                    ? host.createDeckFail
+                    : "Could not create deck.",
+              };
+            const deckName = String(input.name ?? "").trim();
+            if (!deckName)
+              return { ok: false, data: null, error: "Enter a deck name up to 100 characters." };
+            if (
+              host.reviewDecks.some(
+                (deck: any) => deck.name.trim().toLowerCase() === deckName.toLowerCase(),
+              )
+            )
+              return { ok: false, data: null, error: "A deck with that name already exists." };
+            host.reviewDeckCounter += 1;
+            const id = host.reviewDeckCounter;
+            const deck = {
+              id,
+              key: `deck:${id}`,
+              name: deckName,
+              createdAt: id,
+              filter: structuredClone(input.filter),
+            };
+            host.reviewDecks.push(deck);
+            host.emitLibraryChange();
+            return {
+              ok: true,
+              data: deckRows().find((row: any) => row.key === deck.key),
+              error: "",
+            };
+          }
+          if (name === "review:updateDeck") {
+            const deck = host.reviewDecks.find((candidate: any) => candidate.key === input.key);
+            if (!deck) return { ok: false, data: null, error: "Saved deck not found." };
+            const deckName = String(input.name ?? "").trim();
+            if (!deckName)
+              return { ok: false, data: null, error: "Enter a deck name up to 100 characters." };
+            if (
+              host.reviewDecks.some(
+                (candidate: any) =>
+                  candidate.key !== deck.key &&
+                  candidate.name.trim().toLowerCase() === deckName.toLowerCase(),
+              )
+            )
+              return { ok: false, data: null, error: "A deck with that name already exists." };
+            deck.name = deckName;
+            deck.filter = structuredClone(input.filter);
+            host.emitLibraryChange();
+            return {
+              ok: true,
+              data: deckRows().find((row: any) => row.key === deck.key),
+              error: "",
+            };
+          }
+          if (name === "review:deleteDeck") {
+            const index = host.reviewDecks.findIndex((candidate: any) => candidate.key === input.key);
+            if (index < 0) return { ok: false, data: null, error: "Saved deck not found." };
+            host.reviewDecks.splice(index, 1);
+            host.emitLibraryChange();
+            return { ok: true, data: null, error: "" };
+          }
           if (name === "review:session") {
             if (host.reviewFail)
               return { ok: false, data: null, error: "Could not load review cards." };
             return {
               ok: true,
-              data: mode === "empty" ? [] : structuredClone(session()),
+              data: structuredClone(session(input?.deck)),
               error: "",
             };
           }
@@ -127,10 +428,63 @@ async function seed(page: Page, mode: "normal" | "empty" | "error" = "normal") {
             host.emitLibraryChange();
             return { ok: true, data: snapshot.vocabularyId, error: "" };
           }
+          if (name === "vocabulary:create") {
+            if (host.createCardFail) return { ok: false, data: null, error: "Could not save card." };
+            const id = Math.max(0, ...host.reviewEntries.map((entry: any) => entry.id)) + 1;
+            const entry = {
+              id,
+              word: String(input.word ?? ""),
+              normalizedForm: null,
+              documentId: null,
+              sourceTitle: "",
+              context: input.exampleSentence ?? "",
+              createdAt: now + id,
+              definition: {
+                term: String(input.word ?? ""),
+                partOfSpeech: String(input.partOfSpeech ?? ""),
+                hanja: null,
+                text: String(input.definition ?? ""),
+                sourceUrl: "",
+                note: null,
+              },
+              tags: [...new Set(input.tags ?? [])],
+            };
+            host.reviewEntries.push(entry);
+            if (input.status === "learning")
+              host.reviewStates.set(id, {
+                vocabularyId: id,
+                ease: 2.5,
+                intervalSeconds: 600,
+                repetitions: 0,
+                lapses: 0,
+                dueAt: now + 600,
+                lastReviewedAt: null,
+                reviewCount: 0,
+              });
+            if (input.status === "due")
+              host.reviewStates.set(id, {
+                vocabularyId: id,
+                ease: 2.5,
+                intervalSeconds: 86400,
+                repetitions: 1,
+                lapses: 0,
+                dueAt: now,
+                lastReviewedAt: null,
+                reviewCount: 0,
+              });
+            host.emitLibraryChange();
+            return { ok: true, data: structuredClone(entry), error: "" };
+          }
           if (name === "library:state")
             return {
               ok: true,
-              data: { documents: [], videos: [], youtubeHistory: [], vocabulary: [], error: "" },
+              data: {
+                documents: [],
+                videos: [],
+                youtubeHistory: [],
+                vocabulary: structuredClone(host.reviewEntries),
+                error: "",
+              },
               error: "",
             };
           return { ok: true, data: null, error: "" };
@@ -142,14 +496,25 @@ async function seed(page: Page, mode: "normal" | "empty" | "error" = "normal") {
   await page.goto("/#/review");
 }
 
-test("Review grades keyboard-first across modes, requeues Again, and undoes the last grade", async ({
-  page,
-}) => {
+test("Review Decks starts study sessions and grades keyboard-first across modes", async ({ page }) => {
   await seed(page);
+  await expect(page.getByTestId("page-title")).toHaveText("Review");
+  await expect(page.getByTestId("review-decks-view")).toBeVisible();
+  await expect(page.getByTestId("review-queue-due")).toHaveText("0");
+  await expect(page.getByTestId("review-queue-new")).toHaveText("3");
+  await expect(page.getByTestId("review-queue-saved")).toHaveText("3");
+  await expect(page.getByTestId("nav-review-due")).toHaveText("3");
+  await expect(page.getByTestId("nav-vocabulary")).toHaveCount(0);
+  await expect(page.getByTestId("review-decks-view")).toContainText("No decks yet");
+  await expect(page.getByTestId("deck-row")).toHaveCount(0);
+
+  await page.getByTestId("review-study-now").click();
+  expect(await page.evaluate(() => location.hash)).toBe("#/review/session");
+  await expect(page.getByTestId("review-deck-name")).toHaveText("All Saved Words");
+
   const prompt = page.getByTestId("review-prompt");
   await expect(prompt).toHaveText("개발하다");
   await expect(page.getByTestId("review-prompt-detail")).toContainText("Verb");
-  await expect(page.getByTestId("nav-review-due")).toHaveText("3");
 
   // Space reveals; Digit2 grades Good and advances to meaning → word.
   await page.keyboard.press(" ");
@@ -193,16 +558,323 @@ test("Review grades keyboard-first across modes, requeues Again, and undoes the 
     [2, "easy"],
     [3, "good"],
   ]);
+
+  await page.getByTestId("review-back").click();
+  await expect(page.getByTestId("review-decks-view")).toBeVisible();
+  await expect(page.getByTestId("review-queue-new")).toHaveText("0");
+  await expect(page.getByTestId("review-queue-due")).toHaveText("0");
+  await expect(page.getByTestId("review-study-now")).toBeDisabled();
 });
 
-test("Review empty state links back to vocabulary", async ({ page }) => {
+test("Decks show live filter counts and scope sessions to the chosen deck", async ({ page }) => {
+  await seed(page, "mixed");
+  await expect(page.getByTestId("review-queue-due")).toHaveText("1");
+  await expect(page.getByTestId("review-queue-new")).toHaveText("1");
+  await expect(page.getByTestId("review-queue-saved")).toHaveText("3");
+  await expect(page.getByTestId("nav-review-due")).toHaveText("2");
+
+  const due = page.locator('[data-testid=deck-row][data-deck-key="deck:1"]');
+  await expect(due).toContainText("Due");
+  await expect(due).toContainText("status is due");
+  await expect(due.getByTestId("deck-new")).toHaveText("0");
+  await expect(due.getByTestId("deck-learn")).toHaveText("0");
+  await expect(due.getByTestId("deck-due")).toHaveText("1");
+
+  const nouns = page.locator('[data-testid=deck-row][data-deck-key="deck:2"]');
+  await expect(nouns).toContainText("Nouns");
+  await expect(nouns).toContainText("type is noun");
+  await expect(nouns.getByTestId("deck-new")).toHaveText("1");
+  await expect(nouns.getByTestId("deck-learn")).toHaveText("0");
+  await expect(nouns.getByTestId("deck-due")).toHaveText("0");
+
+  const learning = page.locator('[data-testid=deck-row][data-deck-key="deck:3"]');
+  await expect(learning).toContainText("Learning");
+  await expect(learning.getByTestId("deck-new")).toHaveText("0");
+  await expect(learning.getByTestId("deck-learn")).toHaveText("1");
+  await expect(learning.getByTestId("deck-due")).toHaveText("0");
+
+  await due.click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/review/session?deck=deck%3A1");
+  await expect(page.getByTestId("review-deck-name")).toHaveText("Due");
+  await expect(page.getByTestId("review-prompt")).toHaveText("개발하다");
+  const deckSession = await page.evaluate(() =>
+    (window as any).reviewCalls.filter((call: any) => call.name === "review:session").at(-1),
+  );
+  expect(deckSession.input).toEqual({ deck: "deck:1" });
+
+  await page.getByTestId("review-back").click();
+  await expect(page.getByTestId("review-decks-view")).toBeVisible();
+  await page.getByTestId("review-study-now").click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/review/session");
+  await expect(page.getByTestId("review-prompt")).toHaveText("개발하다");
+  await expect(page.getByTestId("review-progress")).toContainText("Card 1 of 2");
+  const allSession = await page.evaluate(() =>
+    (window as any).reviewCalls.filter((call: any) => call.name === "review:session").at(-1),
+  );
+  expect(allSession.input).toEqual({});
+});
+
+test("Review tabs switch to Browse and keep legacy vocabulary links working", async ({ page }) => {
+  await seed(page);
+  await expect(page.getByTestId("review-tab-browse")).toContainText("(3)");
+  await page.getByTestId("review-tab-browse").click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/review/browse");
+  await expect(page.getByTestId("review-tab-browse")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("vocabulary-page")).toBeVisible();
+  await expect(page.getByTestId("vocabulary-count")).toHaveText("3 saved words");
+
+  await page.goto("/#/vocabulary");
+  await expect(page.getByTestId("review-tab-browse")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("vocabulary-page")).toBeVisible();
+  await expect(page.getByTestId("nav-review")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("nav-vocabulary")).toHaveCount(0);
+
+  await page.getByTestId("review-tab-decks").click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/review");
+  await expect(page.getByTestId("review-decks-view")).toBeVisible();
+
+  await page.getByTestId("review-tab-decks").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/review/browse");
+  await expect(page.getByTestId("review-tab-browse")).toBeFocused();
+});
+
+test("Deck names and filters compose decomposed Hangul for display", async ({ page }) => {
+  await seed(page, "decomposed");
+  const deck = page.locator('[data-testid=deck-row][data-deck-key="deck:1"]');
+  await expect(deck.locator(".deck-name")).toHaveText("한국 생활");
+  await expect(deck).toContainText("source contains 한국 생활");
+  await deck.click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/review/session?deck=deck%3A1");
+  await expect(page.getByTestId("review-deck-name")).toHaveText("한국 생활");
+  await expect(page.getByTestId("review-prompt")).toContainText("_____에 갔어요.");
+  const session = await page.evaluate(() =>
+    (window as any).reviewCalls.filter((call: any) => call.name === "review:session").at(-1),
+  );
+  expect(session.input).toEqual({ deck: "deck:1" });
+});
+
+test("Review + New menu opens the updated card and filter deck dialogs", async ({ page }) => {
+  await seed(page);
+  await page.getByTestId("review-new-menu").click();
+  const cardItem = page.getByTestId("new-card-item");
+  const deckItem = page.getByTestId("new-deck-item");
+  await expect(cardItem).toHaveText("New card");
+  await expect(deckItem).toHaveText("New deck");
+  await expect(page.getByText("C", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("D", { exact: true })).toHaveCount(0);
+
+  await cardItem.click();
+  await expect(page.getByTestId("new-card-dialog")).toBeVisible();
+  await expect(page.getByLabel("Korean Word / Phrase")).toBeVisible();
+  await expect(page.getByLabel("Definition (Back)")).toBeVisible();
+  await expect(page.getByLabel("Example Sentence (Korean)")).toBeVisible();
+  await expect(page.getByLabel("Tags")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Type", exact: true })).toContainText("noun");
+  await expect(page.getByRole("combobox", { name: "Deck", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "SRS Status", exact: true })).toContainText("New");
+  await expect(page.getByTestId("new-card-save")).toBeDisabled();
+  await page.getByTestId("new-card-word").fill("소금");
+  await page.getByTestId("new-card-definition").fill("salt");
+  await expect(page.getByTestId("new-card-save")).toBeEnabled();
+  await page.getByRole("combobox", { name: "Type", exact: true }).click();
+  await page.getByRole("option", { name: "phrase", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Type", exact: true })).toContainText("phrase");
+  await page.getByRole("combobox", { name: "SRS Status", exact: true }).click();
+  await page.getByRole("option", { name: "Learning", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "SRS Status", exact: true })).toContainText(
+    "Learning",
+  );
+  await page.getByTestId("new-card-cancel").click();
+  await expect(page.getByTestId("new-card-dialog")).toHaveCount(0);
+
+  await page.getByTestId("review-new-menu").click();
+  await page.getByTestId("new-deck-item").click();
+  await expect(page.getByTestId("new-deck-dialog")).toBeVisible();
+  await expect(page.getByLabel("Name")).toBeVisible();
+  await expect(page.getByTestId("filter-root")).toBeVisible();
+  await expect(page.getByTestId("filter-field")).toContainText("Type");
+  await expect(page.getByTestId("filter-operator")).toContainText("is");
+  await expect(page.getByTestId("filter-type-value")).toContainText("noun");
+  await expect(page.getByTestId("new-deck-save")).toBeDisabled();
+  await page.getByTestId("new-deck-name").fill("Reading nouns");
+  await expect(page.getByTestId("new-deck-save")).toBeEnabled();
+  await page.getByTestId("new-deck-cancel").click();
+  await expect(page.getByTestId("new-deck-dialog")).toHaveCount(0);
+});
+
+test("Review creates filter decks and cards and updates matching decks live", async ({ page }) => {
+  await seed(page);
+  await page.getByTestId("review-new-menu").click();
+  await page.getByTestId("new-deck-item").click();
+  await page.getByTestId("new-deck-name").fill("Noun tags");
+  await page.getByTestId("add-group").click();
+  const group = page.getByTestId("filter-group");
+  const firstGroupRow = group.getByTestId("filter-condition").nth(0);
+  await firstGroupRow.getByTestId("filter-field").click();
+  await page.getByRole("option", { name: "Tag", exact: true }).click();
+  await expect(firstGroupRow.getByTestId("filter-operator")).toContainText("has");
+  await firstGroupRow.getByTestId("filter-value").fill("nouns");
+  await group.getByTestId("add-group-filter").click();
+  const secondGroupRow = group.getByTestId("filter-condition").nth(1);
+  await secondGroupRow.getByTestId("filter-field").click();
+  await page.getByRole("option", { name: "Tag", exact: true }).click();
+  await secondGroupRow.getByTestId("filter-value").fill("reading");
+  await page.getByTestId("new-deck-save").click();
+  await expect(page.getByTestId("new-deck-dialog")).toHaveCount(0);
+
+  const deck = page.locator('[data-testid=deck-row][data-deck-key="deck:1"]');
+  await expect(deck.locator(".deck-name")).toHaveText("Noun tags");
+  await expect(deck).toContainText("type is noun · (tag has nouns OR tag has reading)");
+  await expect(deck.getByTestId("deck-new")).toHaveText("1");
+  await expect(deck.getByTestId("deck-learn")).toHaveText("0");
+  await expect(deck.getByTestId("deck-due")).toHaveText("0");
+  const deckCall = await page.evaluate(() =>
+    (window as any).reviewCalls.filter((call: any) => call.name === "review:createDeck").at(-1),
+  );
+  expect(deckCall.input).toEqual({
+    name: "Noun tags",
+    filter: {
+      match: "all",
+      conditions: [
+        { field: "type", operator: "is", value: "noun" },
+        {
+          match: "any",
+          conditions: [
+            { field: "tag", operator: "has", value: "nouns" },
+            { field: "tag", operator: "has", value: "reading" },
+          ],
+        },
+      ],
+    },
+  });
+
+  await page.getByTestId("review-new-menu").click();
+  await page.getByTestId("new-deck-item").click();
+  await page.getByTestId("new-deck-name").fill("Noun tags");
+  await page.getByTestId("new-deck-save").click();
+  await expect(page.getByTestId("new-deck-error")).toHaveText("A deck with that name already exists.");
+  await page.getByTestId("new-deck-cancel").click();
+
+  await page.getByTestId("review-new-menu").click();
+  await page.getByTestId("new-card-item").click();
+  await page.getByTestId("new-card-word").fill("소금");
+  await page.getByTestId("new-card-definition").fill("salt");
+  await page.getByTestId("new-card-example").fill("소금을 넣어요.");
+  await page.getByTestId("new-card-tags").fill("reading, kitchen");
+  await page.getByTestId("new-card-save").click();
+  await expect(page.getByTestId("new-card-dialog")).toHaveCount(0);
+  await expect(page.getByTestId("review-queue-saved")).toHaveText("4");
+  await expect(page.getByTestId("review-queue-new")).toHaveText("4");
+  await expect(deck.getByTestId("deck-new")).toHaveText("2");
+  await expect(page.getByTestId("review-tab-browse")).toContainText("(4)");
+  const cardCall = await page.evaluate(() =>
+    (window as any).reviewCalls.filter((call: any) => call.name === "vocabulary:create").at(-1),
+  );
+  expect(cardCall.input).toEqual({
+    word: "소금",
+    partOfSpeech: "noun",
+    definition: "salt",
+    exampleSentence: "소금을 넣어요.",
+    tags: ["reading", "kitchen"],
+    status: "new",
+  });
+});
+
+test("Review edits and deletes filter decks from row menus without removing cards", async ({
+  page,
+}) => {
+  await seed(page, "mixed");
+  const nouns = page.locator('[data-testid=deck-row][data-deck-key="deck:2"]');
+  await expect(nouns.getByTestId("deck-actions")).toBeVisible();
+  await expect(nouns.getByTestId("deck-actions").locator("svg")).toBeVisible();
+  await nouns.getByTestId("deck-actions").click();
+  await expect(page.getByTestId("edit-deck-item")).toContainText("Edit deck");
+  await expect(page.getByTestId("delete-deck-item")).toContainText("Delete deck");
+  await page.getByTestId("edit-deck-item").click();
+
+  const dialog = page.getByTestId("new-deck-dialog");
+  await expect(dialog).toContainText("Edit deck");
+  await expect(page.getByTestId("new-deck-name")).toHaveValue("Nouns");
+  await expect(page.getByTestId("filter-type-value")).toContainText("noun");
+  await page.getByTestId("new-deck-name").fill("Due");
+  await page.getByTestId("new-deck-save").click();
+  await expect(page.getByTestId("new-deck-error")).toHaveText("A deck with that name already exists.");
+  await page.getByTestId("new-deck-name").fill("Verbs");
+  await page.getByTestId("filter-type-value").click();
+  await page.getByRole("option", { name: "verb", exact: true }).click();
+  await page.getByTestId("new-deck-save").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(nouns.locator(".deck-name")).toHaveText("Verbs");
+  await expect(nouns).toContainText("type is verb");
+  await expect(nouns.getByTestId("deck-due")).toHaveText("1");
+  const updateCall = await page.evaluate(() =>
+    (window as any).reviewCalls.filter((call: any) => call.name === "review:updateDeck").at(-1),
+  );
+  expect(updateCall.input).toEqual({
+    key: "deck:2",
+    name: "Verbs",
+    filter: {
+      match: "all",
+      conditions: [{ field: "type", operator: "is", value: "verb" }],
+    },
+  });
+
+  await nouns.getByTestId("deck-actions").click();
+  await page.getByTestId("delete-deck-item").click();
+  const deleteDialog = page.getByTestId("delete-deck-dialog");
+  await expect(deleteDialog).toContainText("Delete deck?");
+  await expect(deleteDialog).toContainText("Verbs");
+  await expect(deleteDialog).toContainText("Cards stay saved");
+  await page.getByTestId("delete-deck-cancel").click();
+  await expect(deleteDialog).toHaveCount(0);
+  await expect(nouns).toBeVisible();
+
+  await nouns.getByTestId("deck-actions").click();
+  await page.getByTestId("delete-deck-item").click();
+  await page.getByTestId("delete-deck-confirm").click();
+  await expect(deleteDialog).toHaveCount(0);
+  await expect(page.locator('[data-testid=deck-row][data-deck-key="deck:2"]')).toHaveCount(0);
+  await expect(page.getByTestId("review-queue-saved")).toHaveText("3");
+  await expect(page.getByTestId("deck-row")).toHaveCount(2);
+  const deleteCall = await page.evaluate(() =>
+    (window as any).reviewCalls.filter((call: any) => call.name === "review:deleteDeck").at(-1),
+  );
+  expect(deleteCall.input).toEqual({ key: "deck:2" });
+});
+
+test("Review empty states send users to Browse", async ({ page }) => {
   await seed(page, "empty");
-  await expect(page.getByTestId("review-empty")).toContainText("Nothing due");
-  await expect(page.getByTestId("review-empty-vocabulary")).toHaveAttribute("href", "#/vocabulary");
+  await expect(page.getByTestId("review-queue-saved")).toHaveText("0");
+  await expect(page.getByTestId("review-study-now")).toBeDisabled();
+  await expect(page.getByTestId("review-decks-view")).toContainText("No saved words yet");
+  await page.getByTestId("review-empty-browse").click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/review/browse");
+  await expect(page.getByTestId("empty-vocabulary")).toContainText("No saved words yet");
 });
 
-test("Review load errors have a working retry", async ({ page }) => {
+test("Review session empty state links back to Browse", async ({ page }) => {
+  await seed(page, "empty");
+  await page.goto("/#/review/session");
+  await expect(page.getByTestId("review-empty")).toContainText("Nothing due");
+  await page.getByTestId("review-empty-vocabulary").click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/review/browse");
+  await expect(page.getByTestId("vocabulary-page")).toBeVisible();
+});
+
+test("Review overview and session load errors have working retries", async ({ page }) => {
   await seed(page, "error");
+  await expect(page.getByRole("alert")).toContainText("Could not load review decks.");
+  await page.evaluate(() => {
+    (window as any).reviewOverviewFail = false;
+  });
+  await page.getByTestId("review-decks-retry").click();
+  await expect(page.getByTestId("review-queue-saved")).toHaveText("3");
+
+  await page.evaluate(() => {
+    (window as any).reviewFail = true;
+  });
+  await page.getByTestId("review-study-now").click();
   await expect(page.getByRole("alert")).toContainText("Could not load review cards.");
   await page.evaluate(() => {
     (window as any).reviewFail = false;

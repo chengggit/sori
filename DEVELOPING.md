@@ -102,7 +102,27 @@ change. The OpenCode Knip MCP server is configured in `.opencode/opencode.json`.
 Stylelint uses `stylelint-config-recommended` for correctness only; Prettier
 owns formatting. `stylelint.config.js` parses Svelte `<style>` blocks with
 `postcss-html` and allows Svelte `:global()` plus the Tailwind v4 directives
-used in `src/app.css`.
+used in `src/app.css`. Its `declaration-property-value-disallowed-list` rejects
+odd-integer and fractional px values on scale properties while leaving
+hairline borders, outlines, shadows and the `999px` full-radius alias alone.
+
+ESLint runs the local `sori/no-arbitrary-tailwind-values` rule
+(`eslint-rules/no-arbitrary-tailwind-values.js`) over `src`. It rejects
+arbitrary bracket values on scale properties (except values containing `var()`
+or `calc()`) and the off-scale spacing steps 1.5, 2.5 and 3.5 on
+p/px/py/pt/pb/pl/pr, m/mx/my and gap (`0.5`, the 2px step, is allowed); `-px`
+utilities and bracket variants such as `data-[state=open]:` and `min-[761px]:`
+are allowed. Both lint configs carry file overrides for geometry that is not a
+UI scale value: the tooltip arrow in ESLint and the checkbox tick in Stylelint.
+
+ESLint also runs the local `sori/require-display-normalization` rule
+(`eslint-rules/require-display-normalization.js`) over Svelte templates. It
+rejects raw rendered text fields such as `title`, `name`, `word`, `context`,
+`sourceTitle` and `text` unless they are wrapped in `normalizeDisplayText()`,
+`displayWord()`, `displayTitle()` or `.normalize("NFC")`. The Playwright
+fixture additionally scans visible page text after every e2e test and fails if
+decomposed Hangul jamo remain, so display normalization is checked at runtime
+as well.
 
 Prettier uses `prettier-plugin-svelte` and `prettier-plugin-tailwindcss`. The
 Tailwind plugin sorts utility classes in `class` attributes and inside `cn()` and

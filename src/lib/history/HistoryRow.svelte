@@ -122,7 +122,7 @@
     display: flex;
     align-items: flex-start;
     gap: 16px;
-    border-radius: 8px;
+    border-radius: 10px;
     min-width: 0;
   }
   .thumbnail {
@@ -132,7 +132,7 @@
     position: relative;
     flex-shrink: 0;
     overflow: hidden;
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--chip);
     color: var(--muted-foreground);
   }
@@ -140,8 +140,8 @@
     position: absolute;
     right: 4px;
     bottom: 8px;
-    padding: 1px 4px;
-    border-radius: 4px;
+    padding: 2px 4px;
+    border-radius: 10px;
     background: #000c;
     color: white;
     font-size: 12px;

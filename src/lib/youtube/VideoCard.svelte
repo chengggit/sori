@@ -69,7 +69,7 @@
     </MediaHover>
     {#if duration}<span class="duration-badge" data-testid="video-duration">{duration}</span>{/if}
   </div>
-  <div class="mt-3 flex items-start gap-2.5">
+  <div class="mt-3 flex items-start gap-3">
     <MediaChannel
       title={video.channel}
       videoId={video.id}
@@ -109,12 +109,12 @@
     right: 8px;
     bottom: 8px;
     padding: 2px 6px;
-    border-radius: 6px;
+    border-radius: 10px;
     background: #000b;
     color: #fff;
-    font-size: 11px;
+    font-size: 10px;
     font-variant-numeric: tabular-nums;
-    line-height: 1.4;
+    line-height: 16px;
     pointer-events: none;
   }
 </style>

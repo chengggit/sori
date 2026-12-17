@@ -49,7 +49,7 @@ test("desktop collapse persists and keyboard shortcut toggles navigation", async
 
 test("mobile navigation opens as a dialog and closes after navigation", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 720 });
-  await page.goto("/#/vocabulary");
+  await page.goto("/#/review");
   const trigger = page.getByTestId("page-content").getByRole("button", { name: "Toggle Sidebar" });
   await trigger.click();
   await expect(page.getByRole("dialog", { name: "Sidebar" })).toBeVisible();

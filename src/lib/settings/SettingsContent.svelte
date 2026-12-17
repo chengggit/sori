@@ -128,7 +128,7 @@
             />
             <span class="min-w-0 flex-1">
               <span class="block text-xs">{providerLabel(id)}</span>
-              <span class="block text-[10px] text-muted-foreground">{providerDetail(id)}</span>
+              <span class="block text-micro text-muted-foreground">{providerDetail(id)}</span>
             </span>
             {#if packId && catalogEntry && installedPacks.some((pack) => pack.id === packId && !pack.bundled)}
               <Button
@@ -185,7 +185,7 @@
     gap: 8px;
     padding: 8px 10px;
     text-align: left;
-    border-radius: 8px;
+    border-radius: 10px;
     font-size: 12px;
   }
   nav button:hover {

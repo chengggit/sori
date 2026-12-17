@@ -132,7 +132,7 @@
           {#snippet child({ props })}<Button
               {...props}
               variant="outline"
-              class="h-[38px] font-medium"
+              class="h-9 font-medium"
               aria-label="Export vocabulary"
               data-testid="vocabulary-export"
             >
@@ -143,21 +143,21 @@
           <DropdownMenu.Content
             align="end"
             sideOffset={5}
-            class="z-50 min-w-36 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+            class="z-50 min-w-36 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
           >
             <DropdownMenu.Item
               disabled={vocabulary.exporting}
               onSelect={() => void vocabulary.export("json")}
               class="export-menu-item"
             >
-              <Braces size={15} />Export JSON
+              <Braces size={16} />Export JSON
             </DropdownMenu.Item>
             <DropdownMenu.Item
               disabled={vocabulary.exporting}
               onSelect={() => void vocabulary.export("csv")}
               class="export-menu-item"
             >
-              <FileSpreadsheet size={15} />Export CSV
+              <FileSpreadsheet size={16} />Export CSV
             </DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
@@ -329,8 +329,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 7px 9px;
-    border-radius: 5px;
+    padding: 8px;
+    border-radius: 10px;
     font-size: 12px;
     cursor: pointer;
     outline: none;
@@ -371,7 +371,7 @@
     z-index: 1;
   }
   .search-field :global(input) {
-    padding-left: 36px;
+    padding-left: 32px;
     border-radius: 12px;
     height: 38px;
   }

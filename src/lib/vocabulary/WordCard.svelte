@@ -3,6 +3,7 @@
   import { DropdownMenu } from "bits-ui";
   import { Button } from "$lib/components/ui/button";
   import { partOfSpeech, displayWord, formatMeaning } from "./entries";
+  import { normalizeDisplayText } from "$lib/text";
   import type { VocabularyEntry } from "./types";
   let {
     entry,
@@ -33,7 +34,7 @@
       <span class="word" lang="ko">{displayWord(entry)}</span>{#if entry.definition?.hanja}<span
           class="hanja"
         >
-          {entry.definition.hanja}
+          {normalizeDisplayText(entry.definition.hanja)}
         </span>{/if}{#if partOfSpeech(entry)}<span class="type">{partOfSpeech(entry)}</span>{/if}
     </span>
     {#if formatMeaning(entry)}<span class="meaning">
@@ -41,7 +42,9 @@
       </span>{:else if entry.context}<span class="meaning context" lang="ko">
         {entry.context.normalize("NFC")}
       </span>{/if}
-    {#if entry.definition?.note}<span class="note">{entry.definition.note}</span>{/if}
+    {#if entry.definition?.note}<span class="note">
+        {normalizeDisplayText(entry.definition.note)}
+      </span>{/if}
   </button>
   <div class="actions">
     <DropdownMenu.Root>
@@ -67,7 +70,7 @@
               handingOff = false;
             }
           }}
-          class="z-50 min-w-36 rounded-lg bg-card p-1 text-foreground shadow-md outline-none"
+          class="z-50 min-w-36 rounded-md bg-card p-1 text-foreground shadow-md outline-none"
         >
           <DropdownMenu.Item
             class="vocabulary-menu-item"
@@ -76,7 +79,7 @@
               onEdit(trigger);
             }}
           >
-            <Pencil size={15} />Edit
+            <Pencil size={16} />Edit
           </DropdownMenu.Item>
           <DropdownMenu.Item
             class="vocabulary-menu-item text-destructive"
@@ -85,7 +88,7 @@
               onRemove(trigger);
             }}
           >
-            <Trash2 size={15} />Remove
+            <Trash2 size={16} />Remove
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -123,7 +126,7 @@
   }
   .word {
     font-family: var(--font-korean);
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 600;
     max-width: 60%;
     white-space: nowrap;
@@ -141,7 +144,7 @@
   .type {
     font-size: 12px;
     border-radius: 999px;
-    padding: 2px 7px;
+    padding: 2px 8px;
     background: var(--neutral-hover);
     color: var(--muted-foreground);
     flex-shrink: 0;
@@ -176,7 +179,7 @@
     align-items: center;
     gap: 8px;
     padding: 6px 10px;
-    border-radius: 6px;
+    border-radius: 10px;
     font-size: 14px;
     cursor: pointer;
   }

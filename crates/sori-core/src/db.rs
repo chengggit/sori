@@ -1,4 +1,4 @@
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use std::{
     path::{Path, PathBuf},
     time::Duration,
@@ -57,7 +57,7 @@ impl Database {
 
 /// Current library schema version. Bump only together with a migration step
 /// below that upgrades the previous version to the new shape.
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 
 fn schema_version(connection: &Connection) -> Result<i64, String> {
     connection
@@ -101,22 +101,46 @@ fn initialize_schema(connection: &mut Connection) -> Result<(), String> {
     if version == SCHEMA_VERSION {
         return Ok(());
     }
-    let transaction = connection
-        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+    let rebuild_vocabulary =
+        version > 0 && version < 4 && vocabulary_has_context_check(connection)?;
+    let foreign_keys: bool = connection
+        .pragma_query_value(None, "foreign_keys", |row| row.get(0))
         .map_err(|error| error.to_string())?;
-    if version == 0 {
-        transaction
-            .execute_batch(include_str!("schema.sql"))
+    if rebuild_vocabulary && foreign_keys {
+        connection
+            .pragma_update(None, "foreign_keys", false)
             .map_err(|error| error.to_string())?;
-        set_schema_version(&transaction, 1)?;
     }
-    if version <= 1 {
-        migrate_v1_to_v2(&transaction)?;
+    let result = (|| {
+        let transaction = connection
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|error| error.to_string())?;
+        if version == 0 {
+            transaction
+                .execute_batch(include_str!("schema.sql"))
+                .map_err(|error| error.to_string())?;
+            set_schema_version(&transaction, 1)?;
+        }
+        if version <= 1 {
+            migrate_v1_to_v2(&transaction)?;
+        }
+        if version <= 2 {
+            migrate_v2_to_v3(&transaction)?;
+        }
+        if version <= 3 {
+            migrate_v3_to_v4(&transaction)?;
+        }
+        transaction.commit().map_err(|error| error.to_string())
+    })();
+    if rebuild_vocabulary && foreign_keys {
+        let restored = connection
+            .pragma_update(None, "foreign_keys", true)
+            .map_err(|error| error.to_string());
+        if result.is_ok() {
+            restored?;
+        }
     }
-    if version <= 2 {
-        migrate_v2_to_v3(&transaction)?;
-    }
-    transaction.commit().map_err(|error| error.to_string())
+    result
 }
 
 /// Upgrade a v1 library to v2. Databases labelled v1 predate released builds
@@ -162,6 +186,51 @@ fn migrate_v2_to_v3(transaction: &rusqlite::Transaction<'_>) -> Result<(), Strin
         .execute_batch(include_str!("schema.sql"))
         .map_err(|error| error.to_string())?;
     set_schema_version(transaction, 3)
+}
+
+/// Upgrade a v3 library to v4: adds user filter decks and relaxes the
+/// vocabulary context constraint so manually created cards can omit an
+/// example sentence. The table rebuild runs with foreign keys temporarily off
+/// from `initialize_schema` so child rows survive the parent replacement.
+fn migrate_v3_to_v4(transaction: &rusqlite::Transaction<'_>) -> Result<(), String> {
+    transaction
+        .execute_batch(include_str!("schema.sql"))
+        .map_err(|error| error.to_string())?;
+    if vocabulary_has_context_check(transaction)? {
+        transaction
+            .execute_batch(
+                "DROP TABLE IF EXISTS vocabulary_v4;
+                 CREATE TABLE vocabulary_v4 (
+                     id INTEGER PRIMARY KEY,
+                     word TEXT NOT NULL CHECK (length(trim(word)) > 0),
+                     normalized_form TEXT CHECK (normalized_form IS NULL OR length(trim(normalized_form)) > 0),
+                     document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
+                     source_title TEXT NOT NULL,
+                     context TEXT NOT NULL,
+                     created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+                     UNIQUE (document_id, word, context)
+                 );
+                 INSERT INTO vocabulary_v4 (id, word, normalized_form, document_id, source_title, context, created_at)
+                 SELECT id, word, normalized_form, document_id, source_title, context, created_at FROM vocabulary;
+                 DROP TABLE vocabulary;
+                 ALTER TABLE vocabulary_v4 RENAME TO vocabulary;
+                 CREATE INDEX IF NOT EXISTS vocabulary_document_id ON vocabulary(document_id);",
+            )
+            .map_err(|error| error.to_string())?;
+    }
+    set_schema_version(transaction, 4)
+}
+
+fn vocabulary_has_context_check(connection: &Connection) -> Result<bool, String> {
+    let sql: Option<String> = connection
+        .query_row(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'vocabulary'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| error.to_string())?;
+    Ok(sql.is_some_and(|sql| sql.contains("length(trim(context))")))
 }
 
 fn has_column(connection: &Connection, table: &str, column: &str) -> Result<bool, String> {
@@ -338,8 +407,10 @@ mod tests {
             .with_file_name("library.sqlite3.pre-v2.bak")
             .exists());
         let connection = database.connect().unwrap();
-        assert_eq!(schema_version(&connection).unwrap(), 3);
+        assert_eq!(schema_version(&connection).unwrap(), SCHEMA_VERSION);
+        assert_eq!(SCHEMA_VERSION, 4);
         assert!(connection.table_exists(None, "vocabulary_review").unwrap());
+        assert!(connection.table_exists(None, "review_decks").unwrap());
         let word: String = connection
             .query_row("SELECT word FROM vocabulary", [], |row| row.get(0))
             .unwrap();
@@ -350,6 +421,117 @@ mod tests {
             })
             .unwrap();
         assert_eq!(reviews, 0);
+        drop(connection);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn migrates_v3_library_relaxes_context_and_preserves_relations() {
+        let directory = std::env::temp_dir().join(format!(
+            "sori-db-migration-v3-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        let database_path = directory.join("library.sqlite3");
+        {
+            let connection = Connection::open(&database_path).unwrap();
+            connection
+                .execute_batch(
+                    "CREATE TABLE documents (id INTEGER PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL);
+                     INSERT INTO documents VALUES (7, '문서', '내용');
+                     CREATE TABLE videos (
+                         id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL UNIQUE,
+                         title TEXT NOT NULL, seconds REAL NOT NULL DEFAULT 0, duration REAL NOT NULL DEFAULT 0,
+                         thumbnail TEXT, sidecar TEXT
+                     );
+                     INSERT INTO videos (id, path, title) VALUES (3, '/tmp/video.mkv', '영상');
+                     CREATE TABLE vocabulary (
+                         id INTEGER PRIMARY KEY,
+                         word TEXT NOT NULL CHECK (length(trim(word)) > 0),
+                         normalized_form TEXT CHECK (normalized_form IS NULL OR length(trim(normalized_form)) > 0),
+                         document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
+                         source_title TEXT NOT NULL,
+                         context TEXT NOT NULL CHECK (length(trim(context)) > 0),
+                         created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+                         UNIQUE (document_id, word, context)
+                     );
+                     INSERT INTO vocabulary (id, word, document_id, source_title, context)
+                     VALUES (11, '학교', 7, '문서', '학교에 갔어요.');
+                     CREATE TABLE vocabulary_meanings (
+                         vocabulary_id INTEGER PRIMARY KEY REFERENCES vocabulary(id) ON DELETE CASCADE,
+                         definition_json TEXT NOT NULL
+                     );
+                     INSERT INTO vocabulary_meanings VALUES (11, '{\"term\":\"학교\",\"partOfSpeech\":\"noun\",\"text\":\"school\",\"sourceUrl\":\"\",\"custom\":true}');
+                     CREATE TABLE vocabulary_tags (
+                         vocabulary_id INTEGER NOT NULL REFERENCES vocabulary(id) ON DELETE CASCADE,
+                         tag TEXT NOT NULL,
+                         PRIMARY KEY (vocabulary_id, tag)
+                     );
+                     INSERT INTO vocabulary_tags VALUES (11, 'reading');
+                     CREATE TABLE vocabulary_review (
+                         vocabulary_id INTEGER PRIMARY KEY REFERENCES vocabulary(id) ON DELETE CASCADE,
+                         ease REAL NOT NULL DEFAULT 2.5 CHECK (ease >= 1.3 AND ease <= 2.8),
+                         interval_seconds INTEGER NOT NULL DEFAULT 0 CHECK (interval_seconds >= 0),
+                         repetitions INTEGER NOT NULL DEFAULT 0 CHECK (repetitions >= 0),
+                         lapses INTEGER NOT NULL DEFAULT 0 CHECK (lapses >= 0),
+                         due_at INTEGER,
+                         last_reviewed_at INTEGER,
+                         review_count INTEGER NOT NULL DEFAULT 0 CHECK (review_count >= 0)
+                     );
+                     INSERT INTO vocabulary_review (vocabulary_id, ease, interval_seconds, repetitions, due_at, review_count)
+                     VALUES (11, 2.5, 86400, 1, 100, 1);
+                     CREATE TABLE video_vocabulary (
+                         vocabulary_id INTEGER PRIMARY KEY REFERENCES vocabulary(id) ON DELETE CASCADE,
+                         video_id INTEGER REFERENCES videos(id) ON DELETE CASCADE,
+                         youtube_id TEXT,
+                         CHECK ((video_id IS NULL) <> (youtube_id IS NULL))
+                     );
+                     INSERT INTO video_vocabulary VALUES (11, 3, NULL);
+                     PRAGMA user_version = 3;",
+                )
+                .unwrap();
+        }
+        let database = Database::initialize(directory.clone()).unwrap();
+        let connection = database.connect().unwrap();
+        assert_eq!(schema_version(&connection).unwrap(), 4);
+        assert!(connection.table_exists(None, "review_decks").unwrap());
+        for (table, expected) in [
+            ("vocabulary_meanings", 1),
+            ("vocabulary_tags", 1),
+            ("vocabulary_review", 1),
+            ("video_vocabulary", 1),
+        ] {
+            let count: i64 = connection
+                .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+                    row.get(0)
+                })
+                .unwrap();
+            assert_eq!(count, expected, "{table} rows were lost");
+        }
+        connection
+            .execute(
+                "INSERT INTO vocabulary (word, source_title, context) VALUES ('소금', '', '')",
+                [],
+            )
+            .unwrap();
+        let saved: (i64, String, String) = connection
+            .query_row(
+                "SELECT id, word, context FROM vocabulary WHERE id = 11",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(saved, (11, "학교".into(), "학교에 갔어요.".into()));
+        let violations: i64 = connection
+            .query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(violations, 0);
         drop(connection);
         std::fs::remove_dir_all(directory).unwrap();
     }

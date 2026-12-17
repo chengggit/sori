@@ -12,7 +12,7 @@
     height: calc(var(--app-height) - 7rem);
     min-height: 280px;
     background: var(--card);
-    border-radius: 16px;
+    border-radius: 12px;
     overflow: hidden;
   }
 </style>

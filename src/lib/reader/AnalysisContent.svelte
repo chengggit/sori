@@ -5,6 +5,7 @@
   import type { Analysis } from "./analysis";
   import { wordBreakdown } from "./breakdown";
   import { partOfSpeechLabel } from "./tokens";
+  import { normalizeDisplayText } from "$lib/text";
 
   let {
     model,
@@ -58,7 +59,9 @@
       </p>{/if}
     <p class="mt-3 border-b border-border pb-3 text-xs text-muted-foreground">
       Dictionary form · <span lang="ko">
-        {model.matchedTerm || model.saved?.normalizedForm || terms[1] || analysis.word}
+        {normalizeDisplayText(
+          model.matchedTerm || model.saved?.normalizedForm || terms[1] || analysis.word,
+        )}
       </span>
     </p>
   {:else if !model.loading}
@@ -73,12 +76,12 @@
       <h3 class="mb-3 text-xs text-muted-foreground">Word breakdown</h3>
       <ol class="grid gap-3">
         {#each parts as part, index (index)}<li>
-            <span class="font-[family-name:var(--font-korean)]" lang="ko">{part.term}</span><span
-              class="ml-2 text-xs text-muted-foreground"
-            >
+            <span class="font-[family-name:var(--font-korean)]" lang="ko">
+              {normalizeDisplayText(part.term)}
+            </span><span class="ml-2 text-xs text-muted-foreground">
               {partOfSpeechLabel(part.tag)}
             </span>{#if model.partMeanings[part.term]?.length}
-              <p class="mt-1 text-sm">{model.partMeanings[part.term][0].text}</p>
+              <p class="mt-1 text-sm">{normalizeDisplayText(model.partMeanings[part.term][0].text)}</p>
             {:else if model.partErrors[part.term]}
               <p class="mt-1 text-xs text-muted-foreground">{model.partErrors[part.term]}</p>
             {:else if model.partsLoading}

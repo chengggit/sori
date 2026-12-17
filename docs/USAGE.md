@@ -9,7 +9,7 @@ covers setup, so this page sticks to everyday use.
 - **Library** holds your documents and local videos. Sort both shelves newest-first or by title with the sort button in the toolbar; document cards show how far you've read.
 - **Explore** is for searching YouTube, browsing topics, and managing channel subscriptions.
 - **History** lists what you've watched, newest first. Open a row to pick up where you left off.
-- **Vocabulary** is your saved words.
+- **Review** holds your saved words in **Decks** and **Browse**.
 
 ## Adding content
 
@@ -60,25 +60,44 @@ Click a Korean word in the reader or a transcript to open the analysis panel.
 
 You can save a word with your own meaning, or none at all. Click a filled bookmark to edit or remove it.
 
-## Vocabulary
+## Review
 
-Your saved words, with search, filters, and sorting. Click a word to see its
-details, and use the three-dot menu to edit or remove it. Saved words keep their
-context even if you delete the original document or video.
+Open **Review** to see **Decks** or switch to **Browse** for the full saved-word
+list. The sidebar badge and Home show how many cards are ready.
+
+### Decks
+
+Today's queue shows how many reviews are due today, how many new words are
+waiting, and how many words are saved; **Study Now** reviews all saved words.
+Create decks from **+ New → New deck** as live filters over your saved words:
+combine conditions by word, type, tag, source, definition, example, or SRS
+status, with `All` / `Any` groups nested as needed. Cards can match multiple
+decks, and editing or adding a card updates matching decks automatically.
+Decks show live **New**, **Learn**, and **Due** counts, and stay available even
+when no cards match. Use a deck row’s three-dot menu to edit its name or
+filters, or delete the deck; deleting removes only the filter, so cards stay
+saved and can still match other decks.
+
+Use **+ New → New card** to add a saved word directly with its type, definition,
+optional example sentence, tags, and starting SRS status. Example sentences are
+optional for manually added cards.
+
+Select **Study Now** to review all due words first, then up to 10 new words, or
+select a filter deck to review only matching cards. Press Space to reveal the
+answer, then grade with 1 (**Again** — the card returns later this session), 2
+(**Good**), or 3 (**Easy**); U undoes the last grade. Cards rotate between
+word → meaning, meaning → word, and a cloze exercise using the saved sentence.
+Scheduling is fully offline and stored per word.
+
+### Browse
+
+Browse shows your saved words with search, filters, and sorting. Click a word
+to see its details, and use the three-dot menu to edit or remove it. Saved words
+keep their context even if you delete the original document or video.
 
 **Export** saves the words currently shown by your search and filters, in their
 current sort order, as JSON (a versioned backup of all entry fields) or CSV
 (spreadsheet-ready, semicolon-separated tags).
-
-## Review
-
-Review resurfaces saved words as flashcards on a schedule. Due words appear
-in the sidebar badge and on Home; open **Review** to start a session. Due
-reviews come first, then up to 10 new words. Press Space to reveal the
-answer, then grade with 1 (**Again** — the card returns later this session),
-2 (**Good**), or 3 (**Easy**); U undoes the last grade. Cards rotate between
-word → meaning, meaning → word, and a cloze exercise using the saved
-sentence. Scheduling is fully offline and stored per word.
 
 ## Dictionaries
 

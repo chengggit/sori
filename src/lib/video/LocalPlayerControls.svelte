@@ -60,7 +60,7 @@
       disabled={!ready}
       onclick={onTogglePlay}
     >
-      {#if playing}<Pause size={15} />{:else}<Play size={15} />{/if}
+      {#if playing}<Pause size={16} />{:else}<Play size={16} />{/if}
     </button>
     <span class="clock" data-testid="watch-clock">
       {formatTime(seconds)} / {formatTime(duration)}
@@ -74,7 +74,7 @@
         onVolumeChange();
       }}
     >
-      {#if muted}<VolumeX size={15} />{:else}<Volume2 size={15} />{/if}
+      {#if muted}<VolumeX size={16} />{:else}<Volume2 size={16} />{/if}
     </button>
     <input
       class="volume"
@@ -98,7 +98,7 @@
       aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
       onclick={onToggleFullscreen}
     >
-      {#if fullscreen}<Minimize size={15} />{:else}<Maximize size={15} />{/if}
+      {#if fullscreen}<Minimize size={16} />{:else}<Maximize size={16} />{/if}
     </button>
   </div>
 </div>
@@ -130,7 +130,7 @@
     width: 100%;
     height: 14px;
     display: block;
-    margin-bottom: 5px;
+    margin-bottom: 4px;
   }
   .volume {
     width: 90px;
@@ -144,7 +144,7 @@
     cursor: pointer;
   }
   input[type="range"]::-webkit-slider-runnable-track {
-    height: 3px;
+    height: 4px;
     border: 0;
     border-radius: 999px;
     background: linear-gradient(to right, white var(--range-progress), #ffffff40 var(--range-progress));
@@ -153,13 +153,13 @@
     appearance: none;
     width: 10px;
     height: 10px;
-    margin-top: -3.5px;
+    margin-top: -4px;
     border: 0;
     border-radius: 50%;
     background: white;
   }
   input[type="range"]::-moz-range-track {
-    height: 3px;
+    height: 4px;
     border: 0;
     border-radius: 999px;
     background: linear-gradient(to right, white var(--range-progress), #ffffff40 var(--range-progress));
@@ -182,7 +182,7 @@
     width: 30px;
     height: 30px;
     flex-shrink: 0;
-    border-radius: 6px;
+    border-radius: 10px;
     background: transparent;
     color: white;
     border: 0;

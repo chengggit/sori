@@ -189,7 +189,7 @@
       />
       <Input
         bind:ref={searchField}
-        class="h-[38px] rounded-xl pl-9 font-[family-name:var(--font-mixed)]"
+        class="h-9 rounded-xl pl-8 font-[family-name:var(--font-mixed)]"
         placeholder="Search your library"
         aria-label="Search your library"
         bind:value={query}
@@ -202,10 +202,10 @@
         data-testid="library-sort"
         aria-label={`Library sort: ${sortLabel}. Activate to switch to ${sort === "recent" ? "Title A–Z" : "Newest first"}.`}
       >
-        <ArrowDownWideNarrow size={15} />{sortLabel}
+        <ArrowDownWideNarrow size={16} />{sortLabel}
       </Button>
       <Button variant="outline" disabled={library.busy} onclick={openImport} data-testid="import-text">
-        <Plus size={15} />Import text
+        <Plus size={16} />Import text
       </Button>
       <Button
         variant="outline"
@@ -213,7 +213,7 @@
         onclick={chooseVideo}
         data-testid="import-video"
       >
-        <Film size={15} />Import video
+        <Film size={16} />Import video
       </Button>
     </div>
   </div>
@@ -298,7 +298,7 @@
     onCloseAutoFocus={restoreFocus}
     showCloseButton={false}
     overlayProps={{ style: "backdrop-filter: none;" }}
-    class="h-[520px] max-h-[calc(var(--app-height)-3rem)] w-[calc(100%-3rem)] max-w-[560px] gap-0 rounded-[20px] border-0 bg-card p-5 shadow-none"
+    class="h-dialog-sm max-h-[calc(var(--app-height)-3rem)] w-[calc(100%-3rem)] max-w-[560px] gap-0 rounded-2xl border-0 bg-card p-5 shadow-none"
     data-testid="import-panel"
   >
     <Sheet.Header class="mb-3 shrink-0 gap-0 p-0">
@@ -316,7 +316,7 @@
         <Button
           type="button"
           variant="outline"
-          class="h-[38px] shrink-0 self-start bg-transparent px-3 text-xs shadow-none"
+          class="h-9 shrink-0 self-start bg-transparent px-3 text-xs shadow-none"
           onclick={chooseFile}
           disabled={library.busy}
           data-testid="choose-file"
@@ -324,22 +324,22 @@
           <FolderOpen size={16} />Choose a text or PDF file
         </Button>
       {/if}
-      <label class="flex shrink-0 flex-col gap-1.5 text-sm font-medium">
+      <label class="flex shrink-0 flex-col gap-2 text-sm font-medium">
         <span>Title</span>
         <Input
           bind:ref={titleField}
           aria-label="Title"
           placeholder="Title"
-          class="h-[38px] rounded-xl font-[family-name:var(--font-mixed)] font-normal"
+          class="h-9 rounded-xl font-[family-name:var(--font-mixed)] font-normal"
           bind:value={draftTitle}
           disabled={library.busy}
         />
       </label>
-      <label class="flex min-h-0 flex-1 flex-col gap-1.5 text-sm font-medium">
+      <label class="flex min-h-0 flex-1 flex-col gap-2 text-sm font-medium">
         <span>Text</span>
         <textarea
           aria-label="Text"
-          class="[field-sizing:fixed] max-h-none min-h-16 flex-1 rounded-xl border border-border bg-input p-3 font-[family-name:var(--font-mixed)] text-[15px] font-normal outline-none placeholder:text-muted-foreground"
+          class="[field-sizing:fixed] max-h-none min-h-16 flex-1 rounded-xl border border-border bg-input p-3 font-[family-name:var(--font-mixed)] text-sm font-normal outline-none placeholder:text-muted-foreground"
           placeholder="Paste or type Korean text"
           bind:value={draftText}
           disabled={library.busy}></textarea>
@@ -351,7 +351,7 @@
         <Button
           type="button"
           variant="outline"
-          class="h-[38px] bg-transparent px-4 text-xs shadow-none"
+          class="h-9 bg-transparent px-4 text-xs shadow-none"
           disabled={library.busy}
           onclick={() => (editorOpen = false)}
         >
@@ -360,7 +360,7 @@
         <Button
           type="submit"
           variant="default"
-          class="h-[38px] px-4 text-xs"
+          class="h-9 px-4 text-xs"
           disabled={library.busy || !draftText.trim() || (!!editing && !draftTitle.trim())}
           data-testid="save-document"
         >
@@ -428,13 +428,13 @@
       </Sheet.Description>
     </Sheet.Header>
     <form class="space-y-4 px-5 pb-5" onsubmit={saveRename}>
-      <label class="flex flex-col gap-1.5 text-sm font-medium">
+      <label class="flex flex-col gap-2 text-sm font-medium">
         <span>New title</span>
         <Input
           bind:ref={renameField}
           aria-label="New title"
           data-testid="rename-title"
-          class="h-[38px] rounded-xl font-[family-name:var(--font-mixed)] font-normal"
+          class="h-9 rounded-xl font-[family-name:var(--font-mixed)] font-normal"
           bind:value={renameTitle}
           disabled={library.busy}
         />
@@ -465,7 +465,7 @@
   .library-page {
     display: flex;
     flex-direction: column;
-    gap: 26px;
+    gap: 24px;
   }
   .library-toolbar {
     display: flex;
@@ -478,7 +478,7 @@
   .shelf-title {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
     font-size: 18px;
     line-height: 1.2;
     font-weight: 600;
@@ -492,7 +492,7 @@
   .document-shelf,
   .video-shelf {
     display: grid;
-    gap: 26px 20px;
+    gap: 24px 20px;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 220px));
     list-style: none;
     padding: 0;

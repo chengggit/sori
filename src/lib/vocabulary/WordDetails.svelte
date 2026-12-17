@@ -109,14 +109,16 @@
   <div class="details-body">
     <h2 lang="ko">{displayWord(entry)}</h2>
     {#if entry.definition?.hanja || partOfSpeech(entry)}<p class="metadata">
-        {[entry.definition?.hanja, capitalize(partOfSpeech(entry))].filter(Boolean).join(" · ")}
+        {[normalizeDisplayText(entry.definition?.hanja ?? ""), capitalize(partOfSpeech(entry))]
+          .filter(Boolean)
+          .join(" · ")}
       </p>{/if}
     <section>
       <h3>Definition</h3>
       <p class="definition" class:empty={!entry.definition?.text}>
-        {entry.definition?.text || "No definition saved."}
+        {normalizeDisplayText(entry.definition?.text || "No definition saved.")}
       </p>
-      {#if entry.definition?.note}<p class="note">{entry.definition.note}</p>{/if}
+      {#if entry.definition?.note}<p class="note">{normalizeDisplayText(entry.definition.note)}</p>{/if}
       {#if entry.definition?.sourceUrl?.startsWith("https://") && !entry.definition.custom}<button
           type="button"
           class="mt-3 text-xs text-muted-foreground underline"
@@ -138,7 +140,7 @@
     <section>
       <h3>Source</h3>
       <p class="source">
-        {#if entry.documentId != null}<BookOpen size={15} />{:else}<Bookmark size={15} />{/if}<span>
+        {#if entry.documentId != null}<BookOpen size={16} />{:else}<Bookmark size={16} />{/if}<span>
           {normalizeDisplayText(entry.sourceTitle || "Saved word")}
         </span>
       </p>
@@ -199,7 +201,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 18px 14px 24px;
+    padding: 16px 16px 14px 24px;
     flex-shrink: 0;
   }
   header p {
@@ -227,8 +229,8 @@
   }
   section {
     border-top: 1px solid var(--border);
-    margin-top: 22px;
-    padding-top: 18px;
+    margin-top: 24px;
+    padding-top: 16px;
   }
   h3 {
     font-size: 12px;
@@ -253,7 +255,7 @@
   .context {
     font-family: var(--font-korean);
     font-size: 14px;
-    line-height: 23px;
+    line-height: 20px;
     white-space: pre-wrap;
   }
   .source {
@@ -279,7 +281,7 @@
   }
   .tags li {
     background: var(--neutral-hover);
-    padding: 3px 8px;
+    padding: 4px 8px;
     border-radius: 999px;
     font-size: 12px;
   }

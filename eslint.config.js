@@ -6,6 +6,8 @@ import { defineConfig, includeIgnoreFile } from "eslint/config";
 import globals from "globals";
 import ts from "typescript-eslint";
 import svelteConfig from "./svelte.config.js";
+import noArbitraryTailwindValues from "./eslint-rules/no-arbitrary-tailwind-values.js";
+import requireDisplayNormalization from "./eslint-rules/require-display-normalization.js";
 
 const gitignorePath = path.resolve(import.meta.dirname, ".gitignore");
 
@@ -36,6 +38,38 @@ export default defineConfig(
         parser: ts.parser,
         svelteConfig,
       },
+    },
+  },
+  {
+    files: ["src/**/*.svelte", "src/**/*.ts", "src/**/*.svelte.ts", "src/**/*.js"],
+    plugins: {
+      sori: {
+        rules: {
+          "no-arbitrary-tailwind-values": noArbitraryTailwindValues,
+          "require-display-normalization": requireDisplayNormalization,
+        },
+      },
+    },
+    rules: {
+      "sori/no-arbitrary-tailwind-values": "error",
+      "sori/require-display-normalization": "error",
+    },
+  },
+  {
+    // The tooltip arrow is a rotated square whose 10px size, 2px corner and
+    // pixel translation offsets align it with the trigger. That is arrow
+    // geometry, not spacing or radius scale, so the scale rule is off here.
+    files: ["src/lib/components/ui/tooltip/tooltip-content.svelte"],
+    rules: {
+      "sori/no-arbitrary-tailwind-values": "off",
+    },
+  },
+  {
+    // Local ESLint rules are plain JavaScript outside the app's TypeScript project.
+    files: ["eslint-rules/*.js"],
+    ...ts.configs.disableTypeChecked,
+    rules: {
+      ...ts.configs.disableTypeChecked.rules,
     },
   },
   {

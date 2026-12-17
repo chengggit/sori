@@ -450,7 +450,7 @@
         disabled={currentPage <= 1}
         onclick={() => goTo(currentPage - 1)}
       >
-        <ArrowLeft size={15} />
+        <ArrowLeft size={16} />
       </Button>{/if}
     <span class="text-xs text-muted-foreground" data-testid="pdf-page">
       Page {currentPage} / {pageCount}
@@ -462,7 +462,7 @@
         disabled={currentPage >= pageCount}
         onclick={() => goTo(currentPage + 1)}
       >
-        <ArrowRight size={15} />
+        <ArrowRight size={16} />
       </Button>{/if}
     <div class="ml-auto flex items-center gap-2">
       <Button
@@ -472,7 +472,7 @@
         disabled={zoom <= 0.5}
         onclick={() => setZoom(zoom - 0.1)}
       >
-        <Minus size={13} />
+        <Minus size={16} />
       </Button>
       <button
         type="button"
@@ -489,7 +489,7 @@
         disabled={zoom >= 2}
         onclick={() => setZoom(zoom + 0.1)}
       >
-        <Plus size={13} />
+        <Plus size={16} />
       </Button>
       <Button variant="outline" size="sm" onclick={() => setMode(mode === "book" ? "scroll" : "book")}>
         {mode === "book" ? "Scroll" : "Book"}
@@ -526,7 +526,7 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 18px 24px 24px;
+    padding: 16px 24px 24px;
   }
   .pdf-pages :global(.textLayer span) {
     cursor: inherit;

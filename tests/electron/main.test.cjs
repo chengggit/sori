@@ -290,6 +290,10 @@ test("successful mutations notify the invoking renderer; failures do not", async
     "video:rename",
     "video:setThumbnail",
     "video:removeThumbnail",
+    "vocabulary:create",
+    "review:createDeck",
+    "review:updateDeck",
+    "review:deleteDeck",
   ]) {
     await invoke(event, command, {});
     assert.equal(timers.length, 1, command);
@@ -315,7 +319,7 @@ test("successful mutations notify the invoking renderer; failures do not", async
   await invoke(event, "youtube:subscriptions", {});
   await invoke(event, "dictionary:saveOrder", {});
   assert.equal(timers.length, 0);
-  assert.equal(sent.length, 8);
+  assert.equal(sent.length, 12);
 });
 
 test("YouTube embed settings detection inspects only the YouTube frame", async () => {
