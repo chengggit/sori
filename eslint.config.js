@@ -7,6 +7,7 @@ import globals from "globals";
 import ts from "typescript-eslint";
 import svelteConfig from "./svelte.config.js";
 import noArbitraryTailwindValues from "./eslint-rules/no-arbitrary-tailwind-values.js";
+import requireDisplayNormalization from "./eslint-rules/require-display-normalization.js";
 
 const gitignorePath = path.resolve(import.meta.dirname, ".gitignore");
 
@@ -45,11 +46,13 @@ export default defineConfig(
       sori: {
         rules: {
           "no-arbitrary-tailwind-values": noArbitraryTailwindValues,
+          "require-display-normalization": requireDisplayNormalization,
         },
       },
     },
     rules: {
       "sori/no-arbitrary-tailwind-values": "error",
+      "sori/require-display-normalization": "error",
     },
   },
   {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { DictionaryDefinition } from "./lookup";
+  import { normalizeDisplayText } from "$lib/text";
   let {
     definitions,
     selected,
@@ -31,7 +32,9 @@
             selected?.sourceUrl === definition.sourceUrl}
           onclick={() => onSelect(definition)}
         >
-          <span class="hanja">{definition.hanja || definition.term}</span><span>{definition.text}</span>
+          <span class="hanja">{normalizeDisplayText(definition.hanja || definition.term)}</span><span>
+            {normalizeDisplayText(definition.text)}
+          </span>
         </button>
       </li>
     {/each}

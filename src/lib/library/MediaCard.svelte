@@ -73,7 +73,7 @@
             onerror={() => (failed = true)}
           /><span class="type-badge">{document?.pdf ? "PDF" : "TEXT"}</span>{:else}
           <span class="watermark" aria-hidden="true">
-            {Array.from(title.trim())[0]?.toLocaleUpperCase()}
+            {normalizeDisplayText(Array.from(title.trim())[0]?.toLocaleUpperCase() ?? "")}
           </span>
           <span class="type-badge">{document?.pdf ? "PDF" : "TEXT"}</span>
         {/if}

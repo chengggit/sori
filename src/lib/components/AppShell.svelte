@@ -8,6 +8,7 @@
   import type { SettingsCategory } from "$lib/settings/dialog-context";
   import * as Sidebar from "$lib/components/ui/sidebar";
   import { clampPageScale } from "$lib/appearance";
+  import { normalizeDisplayText } from "$lib/text";
   import { pdfViewActive } from "$lib/reader/pdf-view";
 
   let {
@@ -92,7 +93,7 @@
           class="text-lg font-semibold"
           class:sr-only={page === "home" || page === "reader"}
         >
-          {title}
+          {normalizeDisplayText(title)}
         </h1>
         {#if page === "home" || page === "reader" || page === "review"}{@render header?.()}{/if}
       </div>

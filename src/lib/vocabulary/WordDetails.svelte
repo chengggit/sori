@@ -109,14 +109,16 @@
   <div class="details-body">
     <h2 lang="ko">{displayWord(entry)}</h2>
     {#if entry.definition?.hanja || partOfSpeech(entry)}<p class="metadata">
-        {[entry.definition?.hanja, capitalize(partOfSpeech(entry))].filter(Boolean).join(" · ")}
+        {[normalizeDisplayText(entry.definition?.hanja ?? ""), capitalize(partOfSpeech(entry))]
+          .filter(Boolean)
+          .join(" · ")}
       </p>{/if}
     <section>
       <h3>Definition</h3>
       <p class="definition" class:empty={!entry.definition?.text}>
-        {entry.definition?.text || "No definition saved."}
+        {normalizeDisplayText(entry.definition?.text || "No definition saved.")}
       </p>
-      {#if entry.definition?.note}<p class="note">{entry.definition.note}</p>{/if}
+      {#if entry.definition?.note}<p class="note">{normalizeDisplayText(entry.definition.note)}</p>{/if}
       {#if entry.definition?.sourceUrl?.startsWith("https://") && !entry.definition.custom}<button
           type="button"
           class="mt-3 text-xs text-muted-foreground underline"

@@ -23,7 +23,7 @@
   import { loadVideoThumbnail, managedThumbnailUrl } from "$lib/library/thumbnails";
   import type { Discovery } from "$lib/home/discovery.svelte";
   import { formatTime, recentVideo, watchLink, type ResumeEntry } from "$lib/home/resume";
-  import { displayTitle } from "$lib/text";
+  import { displayTitle, normalizeDisplayText } from "$lib/text";
   import { youtubeThumbnail } from "$lib/youtube/artwork";
 
   let { discovery }: { discovery: Discovery } = $props();
@@ -118,7 +118,9 @@
             </span>
           </div>
           <div class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            <span>{recent.youtubeId ? recent.channel || "YouTube" : "Local video"}</span>
+            <span>
+              {recent.youtubeId ? normalizeDisplayText(recent.channel || "YouTube") : "Local video"}
+            </span>
           </div>
         </div>
         {#if recent.duration > 0}

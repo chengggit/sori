@@ -103,11 +103,17 @@
     </p>
     <div class="card" data-testid="review-card">
       {#if current.mode === "cloze"}
-        <p data-testid="review-prompt" class="prompt cloze" lang="ko">{current.prompt}</p>
+        <p data-testid="review-prompt" class="prompt cloze" lang="ko">
+          {normalizeDisplayText(current.prompt)}
+        </p>
       {:else if current.mode === "meaning-word"}
-        <p data-testid="review-prompt" class="prompt meaning-prompt">{current.prompt}</p>
+        <p data-testid="review-prompt" class="prompt meaning-prompt">
+          {normalizeDisplayText(current.prompt)}
+        </p>
       {:else}
-        <p data-testid="review-prompt" class="prompt word-prompt" lang="ko">{current.prompt}</p>
+        <p data-testid="review-prompt" class="prompt word-prompt" lang="ko">
+          {normalizeDisplayText(current.prompt)}
+        </p>
       {/if}
       {#if current.promptDetail}<p class="prompt-detail" data-testid="review-prompt-detail">
           {current.promptDetail}
@@ -120,11 +126,11 @@
       {:else}
         <div class="answer" data-testid="review-answer">
           {#if current.mode !== "word-meaning"}<p class="answer-word" lang="ko">
-              {current.word}
+              {normalizeDisplayText(current.word)}
             </p>{/if}
           {#if current.meaning}<section>
               <h3>Meaning</h3>
-              <p>{current.meaning}</p>
+              <p>{normalizeDisplayText(current.meaning)}</p>
             </section>{/if}
           {#if current.entry.context}<section>
               <h3>Context</h3>
@@ -136,7 +142,7 @@
             </section>{/if}
           {#if current.entry.definition?.note}<section>
               <h3>Note</h3>
-              <p class="note">{current.entry.definition.note}</p>
+              <p class="note">{normalizeDisplayText(current.entry.definition.note)}</p>
             </section>{/if}
         </div>
         <div class="grade-row">

@@ -3,6 +3,7 @@
   import { DropdownMenu } from "bits-ui";
   import { Button } from "$lib/components/ui/button";
   import { partOfSpeech, displayWord, formatMeaning } from "./entries";
+  import { normalizeDisplayText } from "$lib/text";
   import type { VocabularyEntry } from "./types";
   let {
     entry,
@@ -33,7 +34,7 @@
       <span class="word" lang="ko">{displayWord(entry)}</span>{#if entry.definition?.hanja}<span
           class="hanja"
         >
-          {entry.definition.hanja}
+          {normalizeDisplayText(entry.definition.hanja)}
         </span>{/if}{#if partOfSpeech(entry)}<span class="type">{partOfSpeech(entry)}</span>{/if}
     </span>
     {#if formatMeaning(entry)}<span class="meaning">
@@ -41,7 +42,9 @@
       </span>{:else if entry.context}<span class="meaning context" lang="ko">
         {entry.context.normalize("NFC")}
       </span>{/if}
-    {#if entry.definition?.note}<span class="note">{entry.definition.note}</span>{/if}
+    {#if entry.definition?.note}<span class="note">
+        {normalizeDisplayText(entry.definition.note)}
+      </span>{/if}
   </button>
   <div class="actions">
     <DropdownMenu.Root>

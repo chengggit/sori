@@ -5,6 +5,7 @@
   import type { Analysis } from "$lib/reader/analysis";
   import type { TokenBlock } from "$lib/reader/tokens";
   import type { SubtitleCue } from "./subtitles";
+  import { normalizeDisplayText } from "$lib/text";
 
   let {
     activePrimary,
@@ -59,7 +60,7 @@
           class="caption secondary"
           data-testid="secondary-caption"
         >
-          {cue.text}
+          {normalizeDisplayText(cue.text)}
         </div>{/each}
     </div>
   {/if}

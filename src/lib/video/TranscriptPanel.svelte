@@ -7,6 +7,7 @@
   import type { WatchSession } from "./session.svelte";
   import type { WordSource } from "$lib/analysis/state.svelte";
   import type { TokenBlock } from "$lib/reader/tokens";
+  import { normalizeDisplayText } from "$lib/text";
 
   let {
     session,
@@ -77,7 +78,7 @@
     </div>
   </header>
   {#if session.showingText && session.text.title}<p class="transcript-name">
-      {session.text.title}
+      {normalizeDisplayText(session.text.title)}
     </p>{/if}
   {#if session.transcriptError}<p class="px-6 pb-3 text-sm text-destructive" role="alert">
       {session.transcriptError}
