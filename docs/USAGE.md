@@ -63,7 +63,7 @@ You can save a word with your own meaning, or none at all. Click a filled bookma
 ## Review
 
 Open **Review** to see **Decks** or switch to **Browse** for the full saved-word
-list. The sidebar badge and Home show how many cards are ready.
+list. The sidebar badge shows how many cards are ready.
 
 ### Decks
 

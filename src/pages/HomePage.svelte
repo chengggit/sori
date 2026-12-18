@@ -19,7 +19,7 @@
   import SubscriptionsDialog from "$lib/youtube/SubscriptionsDialog.svelte";
   import { Subscriptions } from "$lib/youtube/subscriptions.svelte";
   import VideoLinkDialog from "$lib/youtube/VideoLinkDialog.svelte";
-  import { loadLibraryState, reviewSummary } from "$lib/library/commands";
+  import { loadLibraryState } from "$lib/library/commands";
   import { loadVideoThumbnail, managedThumbnailUrl } from "$lib/library/thumbnails";
   import type { Discovery } from "$lib/home/discovery.svelte";
   import { formatTime, recentVideo, watchLink, type ResumeEntry } from "$lib/home/resume";
@@ -30,7 +30,6 @@
   const subscriptions = new Subscriptions(untrack(() => discovery));
   let subscriptionsOpen = $state(false);
   let recent = $state<ResumeEntry>();
-  let reviewDue = $state(0);
   let libraryError = $state("");
   let linkOpen = $state(false);
   let thumbnailFailed = $state(false);
@@ -49,9 +48,8 @@
   onMount(() => {
     if (discovery.notice && !discovery.loading) void discovery.refresh();
     async function refresh() {
-      const [reply, summary] = await Promise.all([loadLibraryState(), reviewSummary()]);
+      const reply = await loadLibraryState();
       if (!active) return;
-      reviewDue = summary.ok && summary.data ? summary.data.due : 0;
       libraryError = reply.error || reply.data?.error || "";
       recent = recentVideo(reply.data?.videos ?? [], reply.data?.youtubeHistory ?? []);
       thumbnailFailed = false;
@@ -71,22 +69,6 @@
 </script>
 
 {#if libraryError}<p role="alert" class="mb-3 text-sm text-destructive">{libraryError}</p>{/if}
-{#if reviewDue > 0}
-  <section class="review-due" data-testid="home-review-due" aria-label="Review due">
-    <div>
-      <h2 class="font-medium">
-        {reviewDue}
-        {reviewDue === 1 ? "word" : "words"} due for review
-      </h2>
-      <p class="mt-1 text-sm text-muted-foreground">
-        Keep your saved words fresh with a short session.
-      </p>
-    </div>
-    <a class="review-due-link" href="#/review" data-testid="home-review-link">
-      Review now<ArrowRight size={16} aria-hidden="true" />
-    </a>
-  </section>
-{/if}
 {#if recent}
   <section class="resume-hero" aria-labelledby="continue-heading">
     <h2 id="continue-heading" class="mb-4 text-xs font-semibold tracking-widest">CONTINUE WATCHING</h2>
@@ -260,29 +242,6 @@
 />
 
 <style>
-  .review-due {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-    padding: 16px 20px;
-    margin-bottom: 16px;
-    border: 1px solid var(--chip);
-    border-radius: 20px;
-    background: var(--hero);
-  }
-  .review-due-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 14px;
-    border-radius: 10px;
-    background: var(--primary);
-    color: var(--primary-foreground);
-    font-size: 12px;
-    font-weight: 500;
-  }
   .resume-hero {
     padding: 20px;
     padding-bottom: 32px;
