@@ -105,6 +105,75 @@ test("text reader uses its document title, plain column and preserved progress",
     .toBe(true);
 });
 
+test("saved word context keeps the full sentence around the selection", async ({ page }) => {
+  await page.addInitScript(() => {
+    const content = "몸이 추워지는 그리고 소름 돋는 그런 생각이 날 때가 있잖아요.\n\n다음 문장입니다.";
+    const host = window as any;
+    host.contextSaves = [];
+    host.sori = {
+      onEvent: () => () => {},
+      invoke: async (_channel: string, command: string, payload: any) => {
+        let data: any = null;
+        if (command === "library:state")
+          data = {
+            documents: [{ id: 1, title: "문장" }],
+            videos: [],
+            vocabulary: [],
+            youtubeHistory: [],
+            error: "",
+          };
+        if (command === "document:read") data = { content, pdfPath: null, position: 0 };
+        if (command === "analyzeText") {
+          const text = String(payload.text ?? "");
+          const start = text.indexOf("생각이");
+          data =
+            start >= 0
+              ? [
+                  {
+                    form: "생각",
+                    tag: "NNG",
+                    start,
+                    end: start + 3,
+                    surface: "생각이",
+                    wordIndex: 0,
+                    sentenceIndex: 0,
+                  },
+                ]
+              : [];
+        }
+        if (command === "dictionary:settings")
+          data = {
+            provider: "offline",
+            order: ["offline"],
+            enabled: ["offline"],
+            builtIn: { version: "2026-11", entries: 54134 },
+          };
+        if (command === "dictionary:lookup") data = [];
+        if (command === "vocabulary:find") data = null;
+        if (command === "vocabulary:save") {
+          host.contextSaves.push(payload);
+          data = { id: 1, ...payload.input };
+        }
+        return Promise.resolve({ ok: true, data, error: "" });
+      },
+    };
+  });
+  await page.goto("/#/reader?id=1");
+  await page.getByRole("button", { name: "Analyze 생각이" }).click();
+  await page.getByRole("button", { name: "Save word", exact: true }).click();
+  await page
+    .getByTestId("save-word-editor")
+    .getByRole("button", { name: "Save word", exact: true })
+    .click();
+  await expect(page.getByTestId("save-word-editor")).toHaveCount(0);
+  const saved = await page.evaluate(() => (window as any).contextSaves[0]);
+  expect(saved).toMatchObject({
+    kind: "document",
+    id: 1,
+    input: { word: "생각이", context: "몸이 추워지는 그리고 소름 돋는 그런 생각이 날 때가 있잖아요." },
+  });
+});
+
 test("PDF fits Book view and preserves its page across zoom, Scroll and resize", async ({ page }) => {
   const fixture = pdfFixture();
   await page.route("**/reader-fixture.pdf", (route) =>

@@ -560,10 +560,17 @@ test("Review Decks starts study sessions and grades keyboard-first across modes"
   expect(headerBounds.backOffset).toBeLessThan(1);
   expect(headerBounds.deckRightOffset).toBeLessThan(1);
 
-  const cardTop = (await page.getByTestId("review-card").boundingBox())!.y;
+  const cardBox = (await page.getByTestId("review-card").boundingBox())!;
+  const promptBox = (await page.getByTestId("review-prompt").boundingBox())!;
+  expect(Math.abs(promptBox.x + promptBox.width / 2 - (cardBox.x + cardBox.width / 2))).toBeLessThan(1);
+  expect(Math.abs(promptBox.y + promptBox.height / 2 - (cardBox.y + cardBox.height / 2))).toBeLessThan(
+    1,
+  );
+  const cardTop = cardBox.y;
   const prompt = page.getByTestId("review-prompt");
   await expect(prompt).toHaveText("개발하다");
-  await expect(page.getByTestId("review-prompt-detail")).toContainText("Verb");
+  await expect(page.getByTestId("review-card")).toContainText("verb");
+  await expect(page.getByTestId("review-prompt-detail")).toHaveCount(0);
 
   // Space reveals interval previews for all four ratings.
   await page.keyboard.press(" ");

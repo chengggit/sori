@@ -173,9 +173,6 @@
                 {normalizeDisplayText(current.prompt)}
               </p>
             {/if}
-            {#if current.promptDetail}<p class="prompt-detail" data-testid="review-prompt-detail">
-                {current.promptDetail}
-              </p>{/if}
           </div>
         {:else}
           <div class="answer" data-testid="review-answer">
@@ -349,18 +346,21 @@
     gap: 16px;
   }
   .flashcard {
+    position: relative;
     width: 100%;
     min-height: 320px;
     padding: 32px;
     display: flex;
     flex-direction: column;
-    gap: 24px;
     border: 1px solid var(--border);
     border-radius: 20px;
     background: var(--card);
     box-shadow: 0 8px 24px color-mix(in oklch, var(--foreground) 5%, transparent);
   }
   .card-top {
+    position: absolute;
+    top: 32px;
+    left: 32px;
     display: flex;
     align-items: center;
     min-height: 24px;
@@ -408,16 +408,12 @@
     font-weight: 500;
     line-height: 32px;
   }
-  .prompt-detail {
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--muted-foreground);
-  }
   .answer {
     display: flex;
     flex-direction: column;
     gap: 16px;
     flex: 1;
+    padding-top: 48px;
     overflow-wrap: anywhere;
   }
   .answer-word {
@@ -630,7 +626,13 @@
     .flashcard {
       min-height: 280px;
       padding: 24px;
-      gap: 16px;
+    }
+    .card-top {
+      top: 24px;
+      left: 24px;
+    }
+    .answer {
+      padding-top: 40px;
     }
     .prompt-stage {
       padding-block: 16px;

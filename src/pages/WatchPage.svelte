@@ -16,6 +16,7 @@
   import type { Analysis } from "$lib/reader/analysis";
   import type { TokenBlock } from "$lib/reader/tokens";
   import type { PlaybackControls } from "$lib/video/playback";
+  import { sentenceContext } from "$lib/text";
   import { youtubeEmbedSettings } from "$lib/youtube/commands";
 
   let {
@@ -152,7 +153,7 @@
     compact = caption;
   }
   function analyzeCaption(cue: SubtitleCue, block: TokenBlock) {
-    analyze(block, cue.text, true);
+    analyze(block, sentenceContext(cue.text, block.start, block.end), true);
     selectedCaption = { cue, start: block.start };
   }
   function onKey(event: KeyboardEvent) {
