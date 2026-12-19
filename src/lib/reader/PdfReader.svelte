@@ -12,6 +12,7 @@
   } from "pdfjs-dist";
   import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
   import "pdfjs-dist/web/pdf_viewer.css";
+  import { sentenceContext } from "$lib/text";
   import { pdfViewActive } from "./pdf-view";
   import { pdfWordRanges } from "./pdf-text";
   import type { WordRange } from "./tokens";
@@ -26,7 +27,7 @@
     documentId: number;
     position: number;
     onProgress: (position: number) => void;
-    onWord: (word: string) => void;
+    onWord: (word: string, context: string) => void;
     selectionActive?: boolean;
   } = $props();
   let selectedRange: { page: number; span: number; start: number; end: number } | null = null;
@@ -269,14 +270,16 @@
     // Per-page word lookup for DOM text spans; not reactive state.
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const clickable = new Map<HTMLElement, WordRange[]>();
+    const lineStarts: number[] = [];
     const pageText = textLayer.textDivs.map((span) => span.textContent ?? "").join("\n");
     // Include attached numeric prefixes in the clickable Korean ranges.
     void pdfWordRanges(pageText, isCurrent)
       .then((ranges) => {
         if (!isCurrent()) return;
         let offset = 0;
-        for (const span of textLayer.textDivs) {
+        textLayer.textDivs.forEach((span, spanIndex) => {
           const end = offset + (span.textContent?.length ?? 0);
+          lineStarts[spanIndex] = offset;
           clickable.set(
             span,
             ranges
@@ -284,7 +287,7 @@
               .map((range) => ({ start: range.start - offset, end: range.end - offset })),
           );
           offset = end + 1;
-        }
+        });
       })
       .catch((cause) => {
         if (isCurrent()) error = String(cause);
@@ -377,7 +380,8 @@
           .forEach((line) => (line.hidden = true));
         selectedRange = { page: number, span: hit.span, start: hit.start, end: hit.end };
         drawUnderline(selectedLine, hit.rect);
-        onWord(hit.text);
+        const lineStart = lineStarts[hit.span] ?? 0;
+        onWord(hit.text, sentenceContext(pageText, lineStart + hit.start, lineStart + hit.end));
       }
     });
   }

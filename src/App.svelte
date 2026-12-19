@@ -122,7 +122,7 @@
               homeRequest = { query, sequence: homeRequest.sequence + 1 };
             }}
           />{/if}
-        {#if shellPage === "review"}<ReviewTabs
+        {#if shellPage === "review" && !reviewSessionActive}<ReviewTabs
             tab={reviewTab}
             count={savedCount}
             onSelect={selectReviewTab}

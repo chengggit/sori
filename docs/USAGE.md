@@ -63,7 +63,7 @@ You can save a word with your own meaning, or none at all. Click a filled bookma
 ## Review
 
 Open **Review** to see **Decks** or switch to **Browse** for the full saved-word
-list. The sidebar badge and Home show how many cards are ready.
+list. The sidebar badge shows how many cards are ready.
 
 ### Decks
 
@@ -85,8 +85,9 @@ optional for manually added cards.
 Select **Study Now** to review all due words first, then up to 10 new words, or
 select a filter deck to review only matching cards. Press Space to reveal the
 answer, then grade with 1 (**Again** — the card returns later this session), 2
-(**Good**), or 3 (**Easy**); U undoes the last grade. Cards rotate between
-word → meaning, meaning → word, and a cloze exercise using the saved sentence.
+(**Hard**), 3 (**Good**), or 4 (**Easy**); the buttons preview the next interval
+for each rating. U undoes the last grade. Cards rotate between word → meaning,
+meaning → word, and a cloze exercise using the saved sentence.
 Scheduling is fully offline and stored per word.
 
 ### Browse

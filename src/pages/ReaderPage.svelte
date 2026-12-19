@@ -10,6 +10,7 @@
   import { readingPassages } from "$lib/reader/tokens";
   import { trackReadingProgress } from "$lib/reader/progress";
   import { tokenizeText, type KoreanToken } from "$lib/nlp/tokenization";
+  import { sentenceContext } from "$lib/text";
   import { ui } from "$lib/ui-state.svelte";
   import {
     readDocument,
@@ -103,23 +104,20 @@
 
   function analyze(block: { text: string; start: number; end: number; morphemes: KoreanToken[] }) {
     if (!block.morphemes.length) return;
-    const passage = passages.find(
-      (item) => block.start >= item.start && block.end <= item.start + item.text.length,
-    );
     selectedStart = block.start;
     selected = {
       word: block.text,
-      context: (passage?.text ?? block.text).trim(),
+      context: sentenceContext(document?.content ?? "", block.start, block.end) || block.text.trim(),
       tokens: block.morphemes,
     };
   }
 
-  async function analyzePdfWord(word: string) {
+  async function analyzePdfWord(word: string, context: string) {
     const request = ++selectionRequest;
     try {
       const tokens = await tokenizeText(word);
       if (!active || request !== selectionRequest) return;
-      selected = { word, context: word, tokens };
+      selected = { word, context: context || word, tokens };
     } catch (cause) {
       if (active && request === selectionRequest)
         error = cause instanceof Error ? cause.message : String(cause);

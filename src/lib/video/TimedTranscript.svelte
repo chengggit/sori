@@ -4,6 +4,7 @@
   import { Button } from "$lib/components/ui/button";
   import TokenPassage from "$lib/reader/TokenPassage.svelte";
   import type { TokenBlock } from "$lib/reader/tokens";
+  import { sentenceContext } from "$lib/text";
   import type { SubtitleCue } from "./subtitles";
   import { formatTime } from "./time";
   import { ui } from "$lib/ui-state.svelte";
@@ -132,7 +133,8 @@
             start={0}
             {root}
             selectedStart={undefined}
-            onToken={(block: TokenBlock) => onAnalyze(block, cue.text)}
+            onToken={(block: TokenBlock) =>
+              onAnalyze(block, sentenceContext(cue.text, block.start, block.end))}
           />
         </div>
       </div>

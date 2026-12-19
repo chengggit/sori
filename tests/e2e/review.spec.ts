@@ -183,6 +183,19 @@ async function seed(page: Page, mode: SeedMode = "normal") {
         if (state.repetitions === 0) return "learning";
         return "scheduled";
       };
+      const intervalsFor = (entry: any) => {
+        const state = host.reviewStates.get(entry.id);
+        const ease = state?.ease ?? 2.5;
+        const previous = state?.intervalSeconds ?? 0;
+        const hardEase = Math.max(1.3, ease - 0.15);
+        const easyEase = Math.min(2.8, ease + 0.15);
+        return {
+          again: 600,
+          hard: previous < 86400 ? 43200 : Math.max(43200, Math.round(previous * hardEase * 0.8)),
+          good: previous < 86400 ? 86400 : Math.round(previous * ease),
+          easy: previous < 86400 ? 345600 : Math.max(345600, Math.round(previous * easyEase * 1.3)),
+        };
+      };
       const matchesOperator = (candidates: string[], operator: string, value?: string) => {
         const needle = norm(value);
         switch (operator) {
@@ -296,7 +309,10 @@ async function seed(page: Page, mode: SeedMode = "normal") {
           .filter((entry: any) => !host.reviewStates.has(entry.id))
           .sort((a: any, b: any) => a.createdAt - b.createdAt || a.id - b.id)
           .slice(0, 10);
-        return [...due, ...fresh];
+        return [...due, ...fresh].map((entry: any) => ({
+          ...entry,
+          intervals: intervalsFor(entry),
+        }));
       };
       host.sori = {
         onEvent: (_name: string, fn: (payload: any) => void) => {
@@ -404,16 +420,32 @@ async function seed(page: Page, mode: SeedMode = "normal") {
               vocabularyId: id,
               previous: host.reviewStates.get(id) ?? null,
             };
-            const interval = input.grade === "again" ? 600 : input.grade === "easy" ? 345600 : 86400;
+            const previous = host.reviewSnapshot.previous;
+            const ease = previous?.ease ?? 2.5;
+            const interval =
+              input.grade === "again"
+                ? 600
+                : input.grade === "hard"
+                  ? 43200
+                  : input.grade === "easy"
+                    ? 345600
+                    : 86400;
             const state = {
               vocabularyId: id,
-              ease: 2.5,
+              ease:
+                input.grade === "again"
+                  ? Math.max(1.3, ease - 0.2)
+                  : input.grade === "hard"
+                    ? Math.max(1.3, ease - 0.15)
+                    : input.grade === "easy"
+                      ? Math.min(2.8, ease + 0.15)
+                      : ease,
               intervalSeconds: interval,
               repetitions: input.grade === "again" ? 0 : 1,
-              lapses: input.grade === "again" ? 1 : 0,
+              lapses: (previous?.lapses ?? 0) + (input.grade === "again" ? 1 : 0),
               dueAt: now + interval,
               lastReviewedAt: now,
-              reviewCount: (host.reviewSnapshot.previous?.reviewCount ?? 0) + 1,
+              reviewCount: (previous?.reviewCount ?? 0) + 1,
             };
             host.reviewStates.set(id, state);
             host.emitLibraryChange();
@@ -511,15 +543,44 @@ test("Review Decks starts study sessions and grades keyboard-first across modes"
   await page.getByTestId("review-study-now").click();
   expect(await page.evaluate(() => location.hash)).toBe("#/review/session");
   await expect(page.getByTestId("review-deck-name")).toHaveText("All Saved Words");
+  await expect(page.getByTestId("review-tab-decks")).toHaveCount(0);
+  await expect(page.getByRole("progressbar", { name: "Session progress" })).toBeVisible();
+  const headerBounds = await page.evaluate(() => {
+    const bounds = (selector: string) =>
+      document.querySelector(selector)?.getBoundingClientRect().toJSON();
+    const stage = bounds('[data-testid="review-page"]')!;
+    const back = bounds('[data-testid="review-back"] svg')!;
+    const deck = bounds('[data-testid="review-deck-name"]')!;
+    const meta = bounds(".progress-copy")!;
+    return {
+      backOffset: Math.abs(back.left - stage.left),
+      deckRightOffset: Math.abs(deck.right - meta.right),
+    };
+  });
+  expect(headerBounds.backOffset).toBeLessThan(1);
+  expect(headerBounds.deckRightOffset).toBeLessThan(1);
 
+  const cardBox = (await page.getByTestId("review-card").boundingBox())!;
+  const promptBox = (await page.getByTestId("review-prompt").boundingBox())!;
+  expect(Math.abs(promptBox.x + promptBox.width / 2 - (cardBox.x + cardBox.width / 2))).toBeLessThan(1);
+  expect(Math.abs(promptBox.y + promptBox.height / 2 - (cardBox.y + cardBox.height / 2))).toBeLessThan(
+    1,
+  );
+  const cardTop = cardBox.y;
   const prompt = page.getByTestId("review-prompt");
   await expect(prompt).toHaveText("개발하다");
-  await expect(page.getByTestId("review-prompt-detail")).toContainText("Verb");
+  await expect(page.getByTestId("review-card")).toContainText("verb");
+  await expect(page.getByTestId("review-prompt-detail")).toHaveCount(0);
 
-  // Space reveals; Digit2 grades Good and advances to meaning → word.
+  // Space reveals interval previews for all four ratings.
   await page.keyboard.press(" ");
   await expect(page.getByTestId("review-answer")).toContainText("develop; exploit");
   await expect(page.getByTestId("review-answer")).toContainText("새로운 기술을 개발했다고 밝혔다.");
+  await expect(page.getByTestId("review-again")).toContainText("10m");
+  await expect(page.getByTestId("review-hard")).toContainText("12h");
+  await expect(page.getByTestId("review-good")).toContainText("1d");
+  await expect(page.getByTestId("review-easy")).toContainText("4d");
+  // Digit2 grades Hard and advances to meaning → word.
   await page.keyboard.press("2");
   await expect(prompt).toHaveText("beautiful");
   await page.keyboard.press(" ");
@@ -537,15 +598,17 @@ test("Review Decks starts study sessions and grades keyboard-first across modes"
   expect(await page.evaluate(() => (window as any).reviewStates.has(2))).toBe(false);
 
   await page.keyboard.press(" ");
-  await page.keyboard.press("3");
+  await page.keyboard.press("4");
   await expect(prompt).toContainText("_____에 갔어요.");
   await page.keyboard.press(" ");
   await expect(page.getByTestId("review-answer")).toContainText("학교에 갔어요.");
-  await page.keyboard.press("2");
+  await page.keyboard.press("3");
 
   // Undo removed the requeued duplicate, so grading the cloze ends the session.
   await expect(page.getByTestId("review-complete")).toContainText("Session complete");
   await expect(page.getByTestId("review-complete")).toContainText("3 reviewed this session.");
+  const completeTop = (await page.getByTestId("review-complete").boundingBox())!.y;
+  expect(Math.abs(completeTop - cardTop)).toBeLessThan(1);
   await expect(page.getByTestId("nav-review-due")).toHaveCount(0);
   const grades = await page.evaluate(() =>
     (window as any).reviewCalls
@@ -553,7 +616,7 @@ test("Review Decks starts study sessions and grades keyboard-first across modes"
       .map((call: any) => [call.input.id, call.input.grade]),
   );
   expect(grades).toEqual([
-    [1, "good"],
+    [1, "hard"],
     [2, "again"],
     [2, "easy"],
     [3, "good"],
@@ -561,6 +624,7 @@ test("Review Decks starts study sessions and grades keyboard-first across modes"
 
   await page.getByTestId("review-back").click();
   await expect(page.getByTestId("review-decks-view")).toBeVisible();
+  await expect(page.getByTestId("review-tab-decks")).toBeVisible();
   await expect(page.getByTestId("review-queue-new")).toHaveText("0");
   await expect(page.getByTestId("review-queue-due")).toHaveText("0");
   await expect(page.getByTestId("review-study-now")).toBeDisabled();
