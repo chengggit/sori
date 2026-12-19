@@ -67,7 +67,7 @@
           }}
         />{:else}<Film size={30} aria-hidden="true" />{/if}
     </MediaHover>
-    {#if duration}<span class="duration-badge" data-testid="video-duration">{duration}</span>{/if}
+    {#if duration}<span class="duration-badge type-micro" data-testid="video-duration">{duration}</span>{/if}
   </div>
   <div class="mt-3 flex items-start gap-3">
     <MediaChannel
@@ -80,11 +80,11 @@
       onDetails={(value: VideoDisplayDetails | null) => (displayDetails = value)}
     />
     <div class="min-w-0 flex-1">
-      <h3 class="line-clamp-2 text-sm font-medium" title={video.title} lang="ko">
+      <h3 class="line-clamp-2 type-media-title" title={video.title} lang="ko">
         <MediaTitle text={video.title} />
       </h3>
-      <div class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-        <span>{video.channel.normalize("NFC")}</span>
+      <div class="mt-1 flex flex-wrap items-center gap-x-2">
+        <span class="type-meta">{video.channel.normalize("NFC")}</span>
         <VideoStats details={stats} />
       </div>
     </div>
@@ -112,9 +112,7 @@
     border-radius: 10px;
     background: #000b;
     color: #fff;
-    font-size: 10px;
     font-variant-numeric: tabular-nums;
-    line-height: 16px;
     pointer-events: none;
   }
 </style>

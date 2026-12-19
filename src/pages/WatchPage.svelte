@@ -257,7 +257,7 @@
 <div bind:this={workspace} class="watch-workspace" class:analysis-open={!!selected && !compact}>
   <div class="watch-column">
     <Button variant="ghost" class="back" onclick={onBack}><ArrowLeft size={16} /> Back</Button>
-    {#if session.error}<p class="text-sm text-destructive" role="alert" data-testid="watch-error">
+    {#if session.error}<p class="type-body text-destructive" role="alert" data-testid="watch-error">
         {session.error}
       </p>{/if}
     <div

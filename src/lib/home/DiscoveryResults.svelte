@@ -67,12 +67,13 @@
 <div bind:this={host} class="results">
   <VideoGrid {videos} />
   <div bind:this={footer} class="pagination" data-testid="discovery-pagination">
-    {#if discovery.loadingMore}<p role="status">Loading more videos…</p>{/if}
+    {#if discovery.loadingMore}<p role="status" class="type-meta">Loading more videos…</p>{/if}
     {#if discovery.error && discovery.videos.length}
-      <p role="alert" class="text-destructive">{discovery.error}</p>
+      <p role="alert" class="type-meta text-destructive">{discovery.error}</p>
       <Button
         variant="outline"
         size="sm"
+        class="text-foreground"
         onclick={() =>
           discovery.hasMore ? discovery.load(discovery.query, true) : discovery.refresh()}
       >
@@ -94,7 +95,5 @@
     align-items: center;
     justify-content: center;
     gap: 12px;
-    font-size: 12px;
-    color: var(--muted-foreground);
   }
 </style>

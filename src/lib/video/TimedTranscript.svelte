@@ -116,7 +116,7 @@
         }}
       >
         <button
-          class="timestamp"
+          class="timestamp type-meta"
           type="button"
           aria-label={`Seek to ${formatTime(cue.start)}`}
           data-testid={`cue-${cue.start}`}
@@ -189,9 +189,7 @@
     align-items: center;
     justify-content: center;
     padding: 10px 0;
-    font-size: 12px;
     font-variant-numeric: tabular-nums;
-    color: var(--muted-foreground);
     border-radius: 10px;
   }
   .cue-text {

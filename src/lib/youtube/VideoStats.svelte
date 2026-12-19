@@ -9,14 +9,14 @@
 
 {#if views || posted}
   <div
-    class="flex shrink-0 items-center gap-x-1 text-xs text-muted-foreground"
+    class="flex shrink-0 items-center gap-x-1"
     data-testid="video-stats"
   >
-    {#if views}<span class="whitespace-nowrap">{views}</span>{/if}
-    {#if views && posted}<span aria-hidden="true">·</span>{/if}
+    {#if views}<span class="whitespace-nowrap type-meta">{views}</span>{/if}
+    {#if views && posted}<span aria-hidden="true" class="type-meta">·</span>{/if}
     {#if posted}
       <time
-        class="whitespace-nowrap"
+        class="whitespace-nowrap type-meta"
         datetime={absolute ? (details?.publishedAt ?? undefined) : undefined}
         title={absolute ? new Date(details!.publishedAt!).toLocaleString() : undefined}
       >

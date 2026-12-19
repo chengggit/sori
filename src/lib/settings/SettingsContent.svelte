@@ -96,6 +96,7 @@
   <nav aria-label="Settings categories" class="select-none">
     {#each categories as { id, label, icon: Icon } (id)}
       <button
+        class="type-meta text-foreground"
         type="button"
         aria-current={category === id ? "true" : undefined}
         onclick={() => (category = id)}
@@ -108,7 +109,7 @@
   <div class="category" hidden={category !== "review"}><ReviewSettings /></div>
   <div class="category" hidden={category !== "dictionaries"}>
     <section class="settings-form" data-testid="dictionary-settings" aria-label="Dictionaries">
-      <h2>Dictionaries</h2>
+      <h2 class="type-card-title">Dictionaries</h2>
       <div class="field">
         <ReorderableList
           items={model.order}
@@ -130,8 +131,8 @@
               onchange={() => toggleProvider(id)}
             />
             <span class="min-w-0 flex-1">
-              <span class="block text-xs">{providerLabel(id)}</span>
-              <span class="block text-micro text-muted-foreground">{providerDetail(id)}</span>
+              <span class="block type-meta">{providerLabel(id)}</span>
+              <span class="block type-micro text-muted-foreground">{providerDetail(id)}</span>
             </span>
             {#if packId && catalogEntry && installedPacks.some((pack) => pack.id === packId && !pack.bundled)}
               <Button
@@ -147,9 +148,9 @@
             {/if}
           {/snippet}
         </ReorderableList>
-        <p class="hint">Dictionaries are tried in this order until one has a definition.</p>
+        <p class="hint type-meta">Dictionaries are tried in this order until one has a definition.</p>
       </div>
-      {#if model.dictionary.loading}<p role="status" class="hint">
+      {#if model.dictionary.loading}<p role="status" class="hint type-meta">
           Loading dictionary settings…
         </p>{:else if !model.dictionary.ready}<Button
           variant="outline"
@@ -158,10 +159,10 @@
         >
           Retry dictionary settings
         </Button>{/if}
-      {#if model.dictionary.error}<p role="alert" class="settings-error">
+      {#if model.dictionary.error}<p role="alert" class="settings-error type-meta text-destructive">
           {model.dictionary.error}
         </p>{/if}
-      {#if model.dictionary.message}<p role="status" class="hint">{model.dictionary.message}</p>{/if}
+      {#if model.dictionary.message}<p role="status" class="hint type-meta">{model.dictionary.message}</p>{/if}
     </section>
     <EmbeddedSettings />
   </div>
@@ -189,7 +190,6 @@
     padding: 8px 10px;
     text-align: left;
     border-radius: 10px;
-    font-size: 12px;
   }
   nav button:hover {
     background: var(--neutral-hover);
@@ -219,22 +219,6 @@
   :global(.settings-form label) {
     display: grid;
     gap: 8px;
-    font-size: 14px;
-  }
-  :global(.settings-form h2),
-  :global(.settings-form h3) {
-    font-size: 14px;
-    font-weight: 600;
-  }
-  :global(.settings-form .hint) {
-    font-size: 12px;
-    color: var(--muted-foreground);
-    line-height: 1.6;
-    font-weight: 400;
-  }
-  .settings-error {
-    color: var(--destructive);
-    font-size: 12px;
   }
   @media (max-width: 640px) {
     .settings-layout {
@@ -252,7 +236,6 @@
       flex: 1;
       justify-content: center;
       padding: 8px 6px;
-      font-size: 12px;
       gap: 6px;
     }
     .category {

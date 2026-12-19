@@ -95,7 +95,7 @@
     }}
   ></div>
   <header>
-    <p>Word details</p>
+    <p class="type-label text-muted-foreground">Word details</p>
     <Button
       bind:ref={close}
       variant="ghost"
@@ -107,51 +107,51 @@
     </Button>
   </header>
   <div class="details-body">
-    <h2 lang="ko">{displayWord(entry)}</h2>
-    {#if entry.definition?.hanja || partOfSpeech(entry)}<p class="metadata">
+    <h2 lang="ko" class="type-heading">{displayWord(entry)}</h2>
+    {#if entry.definition?.hanja || partOfSpeech(entry)}<p class="metadata type-meta">
         {[normalizeDisplayText(entry.definition?.hanja ?? ""), capitalize(partOfSpeech(entry))]
           .filter(Boolean)
           .join(" · ")}
       </p>{/if}
     <section>
-      <h3>Definition</h3>
-      <p class="definition" class:empty={!entry.definition?.text}>
+      <h3 class="type-label">Definition</h3>
+      <p class="definition type-body" class:empty={!entry.definition?.text}>
         {normalizeDisplayText(entry.definition?.text || "No definition saved.")}
       </p>
-      {#if entry.definition?.note}<p class="note">{normalizeDisplayText(entry.definition.note)}</p>{/if}
+      {#if entry.definition?.note}<p class="note type-meta">{normalizeDisplayText(entry.definition.note)}</p>{/if}
       {#if entry.definition?.sourceUrl?.startsWith("https://") && !entry.definition.custom}<button
           type="button"
-          class="mt-3 text-xs text-muted-foreground underline"
+          class="mt-3 type-meta underline"
           onclick={openSource}
         >
           Dictionary source
         </button>{/if}
     </section>
     {#if entry.context}<section>
-        <h3>Context</h3>
-        <p lang="ko" class="context">{normalizeDisplayText(entry.context)}</p>
+        <h3 class="type-label">Context</h3>
+        <p lang="ko" class="context type-body">{normalizeDisplayText(entry.context)}</p>
       </section>{/if}
     {#if entry.tags.length}<section>
-        <h3>Tags</h3>
+        <h3 class="type-label">Tags</h3>
         <ul class="tags">
-          {#each entry.tags as tag, index (index)}<li>{tag}</li>{/each}
+          {#each entry.tags as tag, index (index)}<li class="type-meta text-foreground">{tag}</li>{/each}
         </ul>
       </section>{/if}
     <section>
-      <h3>Source</h3>
+      <h3 class="type-label">Source</h3>
       <p class="source">
-        {#if entry.documentId != null}<BookOpen size={16} />{:else}<Bookmark size={16} />{/if}<span>
+        {#if entry.documentId != null}<BookOpen size={16} />{:else}<Bookmark size={16} />{/if}<span class="type-body">
           {normalizeDisplayText(entry.sourceTitle || "Saved word")}
         </span>
       </p>
-      {#if savedDate(entry.createdAt)}<p class="date">Saved {savedDate(entry.createdAt)}</p>{/if}
+      {#if savedDate(entry.createdAt)}<p class="date type-meta">Saved {savedDate(entry.createdAt)}</p>{/if}
     </section>
-    {#if error}<p class="text-sm text-destructive" role="alert">{error}</p>{/if}
+    {#if error}<p class="type-body text-destructive" role="alert">{error}</p>{/if}
   </div>
   {#if entry.definition?.sourceUrl?.startsWith("https://") && !entry.definition.custom}
     <footer class="shrink-0 border-t border-border px-6 pt-3 pb-4">
       {#if entry.definition.sourceUrl.includes("wiktionary.org")}
-        <p class="text-xs text-muted-foreground">
+        <p class="type-meta">
           Wiktionary definitions are licensed under
           <a
             href="https://creativecommons.org/licenses/by-sa/4.0/"
@@ -165,7 +165,7 @@
           </a>.
         </p>
       {:else}
-        <p class="text-xs text-muted-foreground">
+        <p class="type-meta">
           KRDict definitions are from the Basic Korean Dictionary (National Institute of Korean
           Language) and licensed under
           <a
@@ -204,11 +204,6 @@
     padding: 16px 16px 14px 24px;
     flex-shrink: 0;
   }
-  header p {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--muted-foreground);
-  }
   .details-body {
     overflow: auto;
     padding: 6px 24px 32px;
@@ -218,14 +213,9 @@
   }
   h2 {
     font-family: var(--font-korean);
-    font-size: 24px;
-    font-weight: 600;
-    line-height: 1.4;
   }
   .metadata {
     margin-top: 8px;
-    font-size: 12px;
-    color: var(--muted-foreground);
   }
   section {
     border-top: 1px solid var(--border);
@@ -233,36 +223,26 @@
     padding-top: 16px;
   }
   h3 {
-    font-size: 12px;
-    font-weight: 500;
     margin-bottom: 8px;
   }
   .definition {
-    font-size: 14px;
-    line-height: 22px;
     white-space: pre-wrap;
   }
-  .empty,
-  .note {
+  .empty {
     color: var(--muted-foreground);
   }
   .note {
     margin-top: 8px;
-    font-size: 12px;
-    line-height: 20px;
     white-space: pre-wrap;
   }
   .context {
     font-family: var(--font-korean);
-    font-size: 14px;
-    line-height: 20px;
     white-space: pre-wrap;
   }
   .source {
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    font-size: 14px;
   }
   .source :global(svg) {
     flex-shrink: 0;
@@ -271,8 +251,6 @@
   }
   .date {
     margin-top: 6px;
-    font-size: 12px;
-    color: var(--muted-foreground);
   }
   .tags {
     display: flex;
@@ -283,7 +261,6 @@
     background: var(--neutral-hover);
     padding: 4px 8px;
     border-radius: 999px;
-    font-size: 12px;
   }
   .resize {
     position: absolute;

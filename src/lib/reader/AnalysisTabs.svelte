@@ -140,6 +140,7 @@
         aria-controls={`analysis-pane-${id}`}
         aria-selected={activeTab === id}
         tabindex={activeTab === id ? 0 : -1}
+        class="type-meta"
         class:active={activeTab === id}
         data-reorder-id={id === "analysis" ? undefined : id}
         class:drag-source={tabDrag?.id === id}
@@ -180,7 +181,7 @@
     to={document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : undefined}
   >
     <div
-      class="tab-drag-preview"
+      class="tab-drag-preview type-label"
       aria-hidden="true"
       data-testid="tab-drag-preview"
       style:left={`${tabDrag.x / tabDrag.scale}px`}
@@ -214,8 +215,6 @@
     flex: 1 0 auto;
     min-width: 90px;
     padding: 10px 16px;
-    font-size: 12px;
-    color: var(--muted-foreground);
     border: 1px solid transparent;
     border-bottom: 0;
     border-radius: 12px 12px 0 0;
@@ -238,8 +237,6 @@
     display: grid;
     place-items: center;
     padding: 10px 16px;
-    font-size: 12px;
-    color: var(--foreground);
     border-radius: 10px;
     background: var(--card);
     box-shadow:
@@ -253,6 +250,7 @@
     }
   }
   .tabs button.active {
+    font-weight: 500;
     color: var(--foreground);
     background: var(--card);
     border-color: var(--border);

@@ -116,7 +116,7 @@
     <div class="welcome-viewport" bind:this={viewport}>
       <div bind:this={content} inert={moving} data-testid="welcome-step">
         <Sheet.Header class="p-6 pb-4">
-          <p class="mb-2 text-xs text-muted-foreground">
+          <p class="mb-2 type-meta">
             Step {model.step} of 2 · {model.step === 1 ? "Your content" : "Subscriptions · Optional"}
           </p>
           <Sheet.Title class="text-2xl">
@@ -144,17 +144,17 @@
             >
               Choose a text or PDF file
             </Button>
-            <label class="grid gap-2">
+            <label class="grid gap-2 type-body">
               Title<Input bind:value={model.title} disabled={model.busy || moving} />
             </label>
-            <label class="grid gap-2">
+            <label class="grid gap-2 type-body">
               Text<textarea
-                class="min-h-36 rounded-xl border border-border bg-input p-3"
+                class="min-h-36 rounded-xl border border-border bg-input p-3 type-body"
                 placeholder="Paste or type Korean text"
                 bind:value={model.text}
                 disabled={model.busy || moving}></textarea>
             </label>
-            {#if model.importError}<p role="alert" class="text-sm text-destructive">
+            {#if model.importError}<p role="alert" class="type-body text-destructive">
                 {model.importError}
               </p>{/if}
             <Button type="submit" disabled={model.busy || !model.text.trim()}>
@@ -173,7 +173,7 @@
               }}
             >
               <FileText size={24} /><span>Import a document</span><span
-                class="text-xs font-normal text-muted-foreground"
+                class="type-meta"
               >
                 Read a TXT or PDF, or paste text.
               </span>
@@ -185,16 +185,16 @@
               onclick={() => model.importContent("video")}
             >
               <Film size={24} /><span>Import a video</span><span
-                class="text-xs font-normal text-muted-foreground"
+                class="type-meta"
               >
                 Watch a video from your computer.
               </span>
             </Button>
           </div>
-          {#if model.importError}<p role="alert" class="px-6 pb-4 text-sm text-destructive">
+          {#if model.importError}<p role="alert" class="px-6 pb-4 type-body text-destructive">
               {model.importError}
             </p>{/if}
-          {#if model.importMessage}<p role="status" class="px-6 pb-4 text-sm text-muted-foreground">
+          {#if model.importMessage}<p role="status" class="px-6 pb-4 type-body text-muted-foreground">
               {model.importMessage}
             </p>{/if}
         {:else}

@@ -23,10 +23,10 @@
 </script>
 
 <details class="sources">
-  <summary>Sources</summary>
+  <summary class="type-meta">Sources</summary>
   {#if sources.length}<div class="grid gap-2 pt-2">
       {#each sources as source (`${normalizeSourceUrl(source.sourceUrl)}\0${source.term}`)}
-        <p>
+        <p class="type-meta">
           <a
             href={normalizeSourceUrl(source.sourceUrl)}
             class="underline"
@@ -44,7 +44,7 @@
         </p>
       {/each}
       {#if sources.some((source) => !source.sourceUrl.includes("wiktionary.org"))}
-        <p>
+        <p class="type-meta">
           KRDict definitions are from the Basic Korean Dictionary (National Institute of Korean
           Language) and licensed under
           <a
@@ -60,7 +60,7 @@
         </p>
       {/if}
       {#if sources.some((source) => source.sourceUrl.includes("wiktionary.org"))}
-        <p>
+        <p class="type-meta">
           Wiktionary definitions are licensed under
           <a
             href="https://creativecommons.org/licenses/by-sa/4.0/"
@@ -82,8 +82,6 @@
     font-family: var(--font-mixed);
     padding: 10px 20px;
     border-top: 1px solid var(--border);
-    font-size: 12px;
-    color: var(--muted-foreground);
     overflow-wrap: anywhere;
     max-height: 25%;
     overflow: auto;

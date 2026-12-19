@@ -146,9 +146,9 @@
     </Button>
     {#if showSuggestions}
       <div class="suggestions" popover="manual" bind:this={popup}>
-        {#if model.searching}<p role="status">Searching channels…</p>
-        {:else if model.searchError}<p role="alert">{model.searchError}</p>
-        {:else if !model.suggestions.length}<p role="status">
+        {#if model.searching}<p role="status" class="type-meta">Searching channels…</p>
+        {:else if model.searchError}<p role="alert" class="type-meta">{model.searchError}</p>
+        {:else if !model.suggestions.length}<p role="status" class="type-meta">
             No channels found. Try another name or paste a channel link.
           </p>{/if}
         <div id={listId} role="listbox" aria-label="Channel suggestions">
@@ -166,13 +166,13 @@
             >
               <ChannelAvatar title={result.title} url={result.thumbnail ?? undefined} />
               <span class="min-w-0 flex-1 text-left">
-                <span class="block truncate font-medium">
+                <span class="block truncate type-card-title">
                   {normalizeDisplayText(result.title)}
-                </span>{#if result.handle}<span class="block truncate text-xs text-muted-foreground">
+                </span>{#if result.handle}<span class="block truncate type-meta">
                     {normalizeDisplayText(result.handle)}
                   </span>{/if}
               </span>
-              <span class="text-xs text-muted-foreground">
+              <span class="type-meta">
                 {added(result.channelId) ? "Added" : "Add"}
               </span>
             </button>
@@ -181,22 +181,23 @@
       </div>
     {/if}
   </form>
-  {#if model.subscriptionError}<p class="text-sm text-destructive" role="alert">
+  {#if model.subscriptionError}<p class="type-body text-destructive" role="alert">
       {model.subscriptionError}
     </p>{/if}
-  {#if discovery.channelsError}<div role="alert" class="text-sm text-destructive">
-      <p>{discovery.channelsError}</p>
-      <Button variant="outline" size="sm" onclick={() => void model.reloadConfiguration()}>
+  {#if discovery.channelsError}<div role="alert">
+      <p class="type-body text-destructive">{discovery.channelsError}</p>
+      <Button variant="outline" size="sm" class="text-foreground" onclick={() => void model.reloadConfiguration()}>
         Retry subscriptions
       </Button>
     </div>{/if}
   {#if model.profileError}<div
-      class="flex items-center justify-between gap-2 text-xs text-muted-foreground"
+      class="flex items-center justify-between gap-2"
     >
-      <p>{model.profileError}</p>
+      <p class="type-meta">{model.profileError}</p>
       <Button
         variant="ghost"
         size="sm"
+        class="text-foreground"
         onclick={() => void model.loadChannelProfiles(discovery.channels)}
       >
         Retry pictures
@@ -205,7 +206,7 @@
   {#if discovery.channels.length}<ul class="channel-list">
       {#each discovery.channels as channel (channel.channelId)}<li>
           <ChannelAvatar title={channel.title} url={model.profileUrls[channel.channelId]} />
-          <p class="min-w-0 flex-1 truncate font-medium">{normalizeDisplayText(channel.title)}</p>
+          <p class="min-w-0 flex-1 truncate type-media-title">{normalizeDisplayText(channel.title)}</p>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -217,7 +218,7 @@
           </Button>
         </li>{/each}
     </ul>
-  {:else if !discovery.channelsError}<p class="text-sm text-muted-foreground">
+  {:else if !discovery.channelsError}<p class="type-body text-muted-foreground">
       No subscriptions yet.
     </p>{/if}
 </div>
@@ -251,8 +252,6 @@
   }
   .suggestions p {
     padding: 10px;
-    font-size: 12px;
-    color: var(--muted-foreground);
   }
   .suggestions button {
     display: flex;
@@ -283,6 +282,5 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 10px 12px;
-    font-size: 14px;
   }
 </style>

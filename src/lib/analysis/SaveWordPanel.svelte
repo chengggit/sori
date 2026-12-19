@@ -24,7 +24,7 @@
 
 <section class="save-editor" aria-label="Save word" data-testid="save-word-editor">
   <header class="mb-5 flex items-center justify-between">
-    <h3 class="font-semibold">{saved ? "Saved word" : "Save word"}</h3>
+    <h3 class="type-card-title">{saved ? "Saved word" : "Save word"}</h3>
     <Button
       variant="ghost"
       size="icon-sm"

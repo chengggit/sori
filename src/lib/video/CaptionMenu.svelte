@@ -42,7 +42,7 @@
     }}
   >
     <div class="track-field">
-      <span>Primary subtitle</span>
+      <span class="type-label">Primary subtitle</span>
       <Select
         label="Primary subtitle track"
         value={session.primary}
@@ -51,7 +51,7 @@
       />
     </div>
     <div class="track-field">
-      <span>Secondary subtitle</span>
+      <span class="type-label">Secondary subtitle</span>
       <Select
         label="Secondary subtitle track"
         value={session.secondary}
@@ -72,7 +72,7 @@
         Add subtitle files
       </Button>
     {/if}
-    {#if youtube && session.captionsError}<p role="alert" class="text-destructive">
+    {#if youtube && session.captionsError}<p role="alert" class="type-meta text-destructive">
         {session.captionsError}
       </p>
       <Button
@@ -84,8 +84,8 @@
         Retry caption list
       </Button>
     {/if}
-    {#if session.trackLoading}<p role="status">Loading subtitles…</p>{/if}
-    {#if session.trackError}<p role="alert" class="text-destructive">
+    {#if session.trackLoading}<p role="status" class="type-meta text-foreground">Loading subtitles…</p>{/if}
+    {#if session.trackError}<p role="alert" class="type-meta text-destructive">
         {session.trackError}
       </p>{/if}
   </Popover.Content>
@@ -104,7 +104,6 @@
     box-shadow: 0 6px 25px #0002;
     display: grid;
     gap: 12px;
-    font-size: 12px;
   }
   :global(.track-menu .track-field > span) {
     color: var(--foreground);
@@ -113,7 +112,6 @@
     display: grid;
     gap: 8px;
     color: var(--muted-foreground);
-    font-size: 12px;
   }
   :global(.cc) {
     font-size: 12px;

@@ -66,7 +66,7 @@
     <div class="browser-link">
       <button
         type="button"
-        class="text-xs text-muted-foreground underline"
+        class="type-meta underline"
         onclick={() => void openExternal(url(id))}
       >
         Open in browser
@@ -80,7 +80,7 @@
       />
     {:else}
       {#if loadedFrames[id] !== url(id) || frameErrors[id]}
-        <p class="px-5 pb-2 text-xs text-muted-foreground">
+        <p class="px-5 pb-2 type-meta">
           {frameErrors[id] || "If the dictionary doesn't load here, open it in your browser."}
         </p>
       {/if}

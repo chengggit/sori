@@ -50,14 +50,14 @@
     class="max-w-md gap-0 rounded-2xl border-transparent pb-0"
   >
     <Sheet.Header>
-      <Sheet.Title class="text-lg">Delete deck?</Sheet.Title>
+      <Sheet.Title>Delete deck?</Sheet.Title>
       <Sheet.Description>
         Delete “{normalizeDisplayText(deck?.name ?? "")}”? Cards stay saved and can still match other
         decks.
       </Sheet.Description>
     </Sheet.Header>
     <div class="delete-body">
-      {#if error}<p class="form-error" role="alert" data-testid="delete-deck-error">{error}</p>{/if}
+      {#if error}<p class="form-error type-meta text-destructive" role="alert" data-testid="delete-deck-error">{error}</p>{/if}
       <div class="actions">
         <Button
           type="button"
@@ -87,11 +87,6 @@
     flex-direction: column;
     gap: 12px;
     padding: 0 16px 16px;
-  }
-  .form-error {
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--destructive);
   }
   .actions {
     display: flex;

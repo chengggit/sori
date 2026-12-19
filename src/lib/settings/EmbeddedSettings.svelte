@@ -67,12 +67,12 @@
   data-testid="embed-settings"
   aria-label="Embedded lookup tabs"
 >
-  <h3>Embedded lookup tabs</h3>
+  <h3 class="type-card-title">Embedded lookup tabs</h3>
   <ReorderableList items={rows} itemLabel={label} onReorder={reorder}>
     {#snippet children({ id }: { id: string; index: number; dragging: boolean })}
       {@const enabled = $embedSettings.enabled.includes(id)}
       <Checkbox label={label(id)} checked={enabled} showLabel={false} onchange={() => toggle(id)} />
-      <span class="min-w-0 flex-1 text-xs break-words">{label(id)}</span>
+      <span class="min-w-0 flex-1 type-meta break-words">{label(id)}</span>
       {#if id.startsWith("custom-")}
         <Button
           variant="ghost"
@@ -114,8 +114,8 @@
       <Plus size={16} />
     </Button>
   </form>
-  {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
-  <p class="hint">Use {"{word}"} for the selected word. HTTPS URLs are supported.</p>
+  {#if error}<p role="alert" class="type-body text-destructive">{error}</p>{/if}
+  <p class="hint type-meta">Use {"{word}"} for the selected word. HTTPS URLs are supported.</p>
 </section>
 
 <style>

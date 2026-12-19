@@ -63,18 +63,18 @@
   data-testid="review-settings"
   aria-label="Review settings"
 >
-  <h2>Review limits</h2>
+  <h2 class="type-card-title">Review limits</h2>
   {#if model.limitsLoading}
-    <p class="hint" role="status">Loading review limits…</p>
+    <p class="hint type-meta" role="status">Loading review limits…</p>
   {:else if !model.limitsReady}
     <div class="load-error" role="alert">
-      <p>{model.limitsError || "Could not read review limits."}</p>
-      <Button variant="outline" size="sm" onclick={load}>Retry</Button>
+      <p class="type-meta text-destructive">{model.limitsError || "Could not read review limits."}</p>
+      <Button variant="outline" size="sm" class="text-foreground" onclick={load}>Retry</Button>
     </div>
   {:else}
     <div class="limit-grid">
       <label>
-        <span>New cards per day</span>
+        <span class="type-body">New cards per day</span>
         <Input
           type="number"
           min="0"
@@ -86,10 +86,10 @@
           bind:value={newCards}
           onchange={commitLimits}
         />
-        <span class="hint">0 pauses new cards; due reviews still appear.</span>
+        <span class="hint type-meta">0 pauses new cards; due reviews still appear.</span>
       </label>
       <label>
-        <span>Cards per session</span>
+        <span class="type-body">Cards per session</span>
         <Input
           type="number"
           min="0"
@@ -101,22 +101,22 @@
           bind:value={sessionLimit}
           onchange={commitLimits}
         />
-        <span class="hint">0 means no limit. Due reviews come first.</span>
+        <span class="hint type-meta">0 means no limit. Due reviews come first.</span>
       </label>
     </div>
   {/if}
   {#if validationError || (model.limitsReady && model.limitsError)}
-    <p class="error" role="alert" data-testid="review-limits-error">
+    <p class="error type-meta text-destructive" role="alert" data-testid="review-limits-error">
       {validationError || model.limitsError}
     </p>
   {/if}
   {#if model.limitsMessage}
-    <p class="status" role="status" data-testid="review-limits-status">{model.limitsMessage}</p>
+    <p class="status type-meta" role="status" data-testid="review-limits-status">{model.limitsMessage}</p>
   {/if}
 
   <section class="backup-section" aria-labelledby="vocabulary-backup-heading">
-    <h2 id="vocabulary-backup-heading">Vocabulary backup</h2>
-    <p class="hint">
+    <h2 class="type-card-title" id="vocabulary-backup-heading">Vocabulary backup</h2>
+    <p class="hint type-meta">
       Export all saved words, or import a JSON backup. Imported words start as new cards and duplicates
       are skipped.
     </p>
@@ -150,10 +150,10 @@
       </Button>
     </div>
     {#if model.backupMessage}
-      <p class="status" role="status" data-testid="review-backup-status">{model.backupMessage}</p>
+      <p class="status type-meta" role="status" data-testid="review-backup-status">{model.backupMessage}</p>
     {/if}
     {#if model.backupError}
-      <p class="error" role="alert" data-testid="review-backup-error">{model.backupError}</p>
+      <p class="error type-meta text-destructive" role="alert" data-testid="review-backup-error">{model.backupError}</p>
     {/if}
   </section>
 </section>
@@ -175,21 +175,11 @@
     flex-wrap: wrap;
     gap: 8px;
   }
-  .status {
-    font-size: 12px;
-    color: var(--muted-foreground);
-  }
-  .error {
-    font-size: 12px;
-    color: var(--destructive);
-  }
   .load-error {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 12px;
-    font-size: 12px;
-    color: var(--destructive);
   }
   @media (max-width: 640px) {
     .limit-grid {

@@ -174,13 +174,13 @@
     class="max-w-md gap-0 rounded-2xl border-transparent pb-0"
   >
     <Sheet.Header>
-      <Sheet.Title class="text-lg">Add flashcard</Sheet.Title>
+      <Sheet.Title>Add flashcard</Sheet.Title>
       <Sheet.Description class="sr-only">Add a flashcard to review.</Sheet.Description>
     </Sheet.Header>
     <form class="create-form" onsubmit={saveCard}>
       <div class="field-row word-row">
         <label class="field">
-          <span class="field-label">
+          <span class="field-label type-body">
             Korean Word / Phrase<span class="required" aria-hidden="true">*</span>
           </span>
           <Input
@@ -195,7 +195,7 @@
           />
         </label>
         <div class="field">
-          <span class="field-label">Type</span>
+          <span class="field-label type-body">Type</span>
           <Select
             label="Type"
             value={type}
@@ -206,7 +206,7 @@
         </div>
       </div>
       <label class="field">
-        <span class="field-label">
+        <span class="field-label type-body">
           Definition (Back)<span class="required" aria-hidden="true">*</span>
         </span>
         <textarea
@@ -217,10 +217,10 @@
           disabled={cardSaving}
           placeholder="Meaning or KRDict definition…"
           bind:value={definition}
-          class="text-field"></textarea>
+          class="text-field type-body"></textarea>
       </label>
       <label class="field">
-        <span class="field-label">Example Sentence (Korean)</span>
+        <span class="field-label type-body">Example Sentence (Korean)</span>
         <Input
           data-testid="new-card-example"
           placeholder="Optional context sentence…"
@@ -233,7 +233,7 @@
       </label>
       <div class="field-row tags-row">
         <label class="field">
-          <span class="field-label">Tags</span>
+          <span class="field-label type-body">Tags</span>
           <Input
             data-testid="new-card-tags"
             placeholder="e.g. reading, verbs, science"
@@ -243,7 +243,7 @@
           />
         </label>
         <div class="field">
-          <span class="field-label">SRS Status</span>
+          <span class="field-label type-body">SRS Status</span>
           <Select
             label="SRS Status"
             value={status}
@@ -253,7 +253,7 @@
           />
         </div>
       </div>
-      {#if cardError}<p class="form-error" role="alert" data-testid="new-card-error">
+      {#if cardError}<p class="form-error type-meta text-destructive" role="alert" data-testid="new-card-error">
           {cardError}
         </p>{/if}
       <div class="actions">
@@ -288,14 +288,14 @@
     class="max-w-lg gap-0 rounded-2xl border-transparent pb-0"
   >
     <Sheet.Header>
-      <Sheet.Title class="text-lg">{editingDeck ? "Edit deck" : "New deck"}</Sheet.Title>
+      <Sheet.Title>{editingDeck ? "Edit deck" : "New deck"}</Sheet.Title>
       <Sheet.Description class="sr-only">
         {editingDeck ? "Update this filter deck." : "Create a filter deck to study matching cards."}
       </Sheet.Description>
     </Sheet.Header>
     <form class="create-form" onsubmit={saveDeck}>
       <label class="field">
-        <span class="field-label">Name</span>
+        <span class="field-label type-body">Name</span>
         <Input
           data-testid="new-deck-name"
           placeholder="e.g. Reading nouns"
@@ -305,10 +305,10 @@
         />
       </label>
       <div class="field">
-        <span class="field-label">Filter</span>
+        <span class="field-label type-body">Filter</span>
         <ReviewFilterBuilder bind:group={deckFilter} />
       </div>
-      {#if deckError}<p class="form-error" role="alert" data-testid="new-deck-error">
+      {#if deckError}<p class="form-error type-meta text-destructive" role="alert" data-testid="new-deck-error">
           {deckError}
         </p>{/if}
       <div class="actions">
@@ -358,12 +358,6 @@
     flex-direction: column;
     gap: 8px;
     min-width: 0;
-    font-size: 14px;
-    line-height: 20px;
-  }
-  .field-label {
-    font-size: 14px;
-    line-height: 20px;
   }
   .required {
     margin-left: 4px;
@@ -376,13 +370,6 @@
     border-radius: 12px;
     background: var(--input);
     color: var(--foreground);
-    font-size: 14px;
-    line-height: 20px;
-  }
-  .form-error {
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--destructive);
   }
   .actions {
     display: flex;

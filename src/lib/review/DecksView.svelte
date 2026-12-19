@@ -55,10 +55,10 @@
 
 <div class="decks-view" data-testid="review-decks-view">
   {#if model.loading && !overview}
-    <p class="status" role="status" data-testid="review-decks-loading">Loading review decks…</p>
+    <p class="status type-body text-muted-foreground" role="status" data-testid="review-decks-loading">Loading review decks…</p>
   {:else if model.error && !overview}
     <div class="load-error" role="alert">
-      <p>{model.error}</p>
+      <p class="type-body text-destructive">{model.error}</p>
       <Button
         variant="outline"
         size="sm"
@@ -71,7 +71,7 @@
     </div>
   {:else if overview}
     {#if model.error}<div class="load-error" role="alert">
-        <p>{model.error}</p>
+        <p class="type-body text-destructive">{model.error}</p>
         <Button
           variant="outline"
           size="sm"
@@ -83,19 +83,19 @@
       </div>{/if}
     <section class="queue-card" aria-labelledby="today-queue-heading">
       <div class="queue-copy">
-        <h2 class="eyebrow" id="today-queue-heading">TODAY'S QUEUE</h2>
-        <p class="queue-summary" data-testid="review-queue-summary">
-          <span><strong data-testid="review-queue-due">{overview.dueReviews}</strong> due today</span>
-          <span class="dot" aria-hidden="true">·</span>
-          <span><strong data-testid="review-queue-new">{overview.newAvailable}</strong> new today</span>
-          <span class="dot" aria-hidden="true">·</span>
-          <span class="saved">
-            <strong data-testid="review-queue-saved">{overview.savedWords}</strong> saved
+        <h2 class="type-eyebrow" id="today-queue-heading">TODAY'S QUEUE</h2>
+        <p class="queue-summary type-media-title" data-testid="review-queue-summary">
+          <span><strong class="font-semibold tabular-nums" data-testid="review-queue-due">{overview.dueReviews}</strong> due today</span>
+          <span class="dot type-media-title text-muted-foreground" aria-hidden="true">·</span>
+          <span><strong class="font-semibold tabular-nums" data-testid="review-queue-new">{overview.newAvailable}</strong> new today</span>
+          <span class="dot type-media-title text-muted-foreground" aria-hidden="true">·</span>
+          <span class="saved type-media-title text-muted-foreground">
+            <strong class="font-semibold tabular-nums text-foreground" data-testid="review-queue-saved">{overview.savedWords}</strong> saved
             {overview.savedWords === 1 ? "word" : "words"}
           </span>
         </p>
         {#if overview.newWords > 0 && overview.newAvailable === 0}
-          <p class="queue-hint" data-testid="review-new-limit-hint">Daily new-card limit reached.</p>
+          <p class="queue-hint type-meta" data-testid="review-new-limit-hint">Daily new-card limit reached.</p>
         {/if}
       </div>
       <Button
@@ -109,7 +109,7 @@
 
     <section class="deck-section" aria-labelledby="decks-heading">
       <div class="deck-toolbar">
-        <h2 id="decks-heading">Decks</h2>
+        <h2 id="decks-heading" class="type-title">Decks</h2>
         <DropdownMenu.Root bind:open={menuOpen}>
           <DropdownMenu.Trigger>
             {#snippet child({ props })}<Button
@@ -134,7 +134,7 @@
             >
               <DropdownMenu.Item
                 data-testid="new-card-item"
-                class="new-menu-item"
+                class="new-menu-item type-body"
                 onSelect={() => {
                   openingDialog = true;
                   cardOpen = true;
@@ -144,7 +144,7 @@
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 data-testid="new-deck-item"
-                class="new-menu-item"
+                class="new-menu-item type-body"
                 onSelect={() => {
                   openingDialog = true;
                   editingDeck = null;
@@ -175,10 +175,10 @@
       {:else}
         <div class="deck-table">
           <div class="deck-head" aria-hidden="true">
-            <span>Deck</span>
-            <span>New</span>
-            <span>Learn</span>
-            <span>Due</span>
+            <span class="type-meta font-medium">Deck</span>
+            <span class="type-meta font-medium">New</span>
+            <span class="type-meta font-medium">Learn</span>
+            <span class="type-meta font-medium">Due</span>
             <span></span>
           </div>
           <ul class="deck-list">
@@ -192,16 +192,16 @@
                     onclick={() => onStudy(deck.key, normalizeDisplayText(deck.name))}
                   >
                     <span class="deck-info">
-                      <span class="deck-name">{normalizeDisplayText(deck.name)}</span>
-                      <span class="deck-meta">
+                      <span class="deck-name type-media-title">{normalizeDisplayText(deck.name)}</span>
+                      <span class="deck-meta type-meta">
                         {normalizeDisplayText(
                           `${deck.totalWords} ${deck.totalWords === 1 ? "word" : "words"} · ${describeFilter(deck.filter)}`,
                         )}
                       </span>
                     </span>
-                    <span class="count" data-testid="deck-new">{deckCount(deck.newWords)}</span>
-                    <span class="count" data-testid="deck-learn">{deckCount(deck.learningWords)}</span>
-                    <span class="count" data-testid="deck-due">{deckCount(deck.dueReviews)}</span>
+                    <span class="count type-media-title font-semibold tabular-nums" data-testid="deck-new">{deckCount(deck.newWords)}</span>
+                    <span class="count type-media-title font-semibold tabular-nums" data-testid="deck-learn">{deckCount(deck.learningWords)}</span>
+                    <span class="count type-media-title font-semibold tabular-nums" data-testid="deck-due">{deckCount(deck.dueReviews)}</span>
                   </button>
                   <DropdownMenu.Root
                     bind:open={
@@ -231,14 +231,14 @@
                       >
                         <DropdownMenu.Item
                           data-testid="edit-deck-item"
-                          class="new-menu-item"
+                          class="new-menu-item type-body"
                           onSelect={() => editDeck(deck)}
                         >
                           <Pencil size={16} aria-hidden="true" />Edit deck
                         </DropdownMenu.Item>
                         <DropdownMenu.Item
                           data-testid="delete-deck-item"
-                          class="new-menu-item"
+                          class="new-menu-item type-body"
                           data-destructive="true"
                           onSelect={() => requestDelete(deck)}
                         >
@@ -266,17 +266,11 @@
     gap: 24px;
     width: 100%;
   }
-  .status {
-    font-size: 14px;
-    color: var(--muted-foreground);
-  }
   .load-error {
     display: flex;
     gap: 12px;
     align-items: center;
     flex-wrap: wrap;
-    font-size: 14px;
-    color: var(--destructive);
   }
   .queue-card {
     display: flex;
@@ -294,40 +288,11 @@
     gap: 8px;
     min-width: 0;
   }
-  .eyebrow {
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    color: var(--muted-foreground);
-  }
   .queue-summary {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
     gap: 8px;
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 500;
-    color: var(--foreground);
-  }
-  .queue-summary strong {
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .dot {
-    color: var(--muted-foreground);
-  }
-  .saved {
-    color: var(--muted-foreground);
-  }
-  .saved strong {
-    color: var(--foreground);
-  }
-  .queue-hint {
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--muted-foreground);
   }
   .deck-section {
     display: flex;
@@ -340,19 +305,12 @@
     justify-content: space-between;
     gap: 12px;
   }
-  .deck-toolbar h2 {
-    font-size: 18px;
-    line-height: 24px;
-    font-weight: 600;
-  }
   :global(.new-menu-item) {
     display: flex;
     align-items: center;
     gap: 12px;
     padding: 8px 12px;
     border-radius: 10px;
-    font-size: 14px;
-    line-height: 20px;
     cursor: pointer;
     outline: none;
   }
@@ -377,10 +335,6 @@
     padding-block: 8px;
     border-bottom: 1px solid var(--border);
     background: var(--secondary);
-    color: var(--muted-foreground);
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 500;
   }
   .deck-head span:not(:first-child):not(:last-child) {
     text-align: center;
@@ -433,24 +387,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 500;
   }
   .deck-meta {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--muted-foreground);
   }
   .count {
     text-align: center;
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
   }
   @media (max-width: 640px) {
     .queue-card {

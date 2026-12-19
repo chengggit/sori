@@ -50,7 +50,7 @@
   data-testid="history-page"
 >
   {#if history.error}<div class="history-error" role="alert">
-      <p>{history.error}</p>
+      <p class="type-body text-destructive">{history.error}</p>
       <Button
         variant="outline"
         size="sm"
@@ -61,10 +61,10 @@
       </Button>
     </div>{/if}
   {#if history.openError}<div class="history-error" role="alert">
-      <p>{history.openError}</p>
-      <a href="#/library" class="text-sm underline">Open Library</a>
+      <p class="type-body text-destructive">{history.openError}</p>
+      <a href="#/library" class="type-body font-medium text-destructive underline">Open Library</a>
     </div>{/if}
-  {#if history.loading}<p role="status" class="text-sm text-muted-foreground">
+  {#if history.loading}<p role="status" class="type-body text-muted-foreground">
       Loading watch history…
     </p>{/if}
   {#if entries.length}<ul class="history-list">
@@ -81,8 +81,8 @@
     </ul>
   {:else if !history.loading && !history.error}<div class="empty-history">
       <History size={32} aria-hidden="true" />
-      <h2>No watch history yet</h2>
-      <p>Videos you play in Sori will appear here.</p>
+      <h2 class="type-card-title">No watch history yet</h2>
+      <p class="type-body text-muted-foreground">Videos you play in Sori will appear here.</p>
     </div>{/if}
 </section>
 
@@ -97,8 +97,6 @@
     align-items: center;
     flex-wrap: wrap;
     margin-bottom: 12px;
-    color: var(--destructive);
-    font-size: 14px;
   }
   .empty-history {
     display: flex;
@@ -110,12 +108,5 @@
     min-height: 288px;
     padding: 24px;
     color: var(--muted-foreground);
-  }
-  .empty-history h2 {
-    font-weight: 600;
-    color: var(--foreground);
-  }
-  .empty-history p {
-    font-size: 14px;
   }
 </style>

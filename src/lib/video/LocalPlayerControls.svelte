@@ -62,7 +62,7 @@
     >
       {#if playing}<Pause size={16} />{:else}<Play size={16} />{/if}
     </button>
-    <span class="clock" data-testid="watch-clock">
+    <span class="clock type-meta" data-testid="watch-clock">
       {formatTime(seconds)} / {formatTime(duration)}
     </span>
     <button
@@ -172,7 +172,7 @@
     background: white;
   }
   .clock {
-    font-size: 12px;
+    color: inherit;
     font-variant-numeric: tabular-nums;
   }
   :global(.player-button) {
