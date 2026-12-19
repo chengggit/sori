@@ -68,10 +68,10 @@
   });
 </script>
 
-{#if libraryError}<p role="alert" class="mb-3 text-sm text-destructive">{libraryError}</p>{/if}
+{#if libraryError}<p role="alert" class="mb-3 type-body text-destructive">{libraryError}</p>{/if}
 {#if recent}
   <section class="resume-hero" aria-labelledby="continue-heading">
-    <h2 id="continue-heading" class="mb-4 text-xs font-semibold tracking-widest">CONTINUE WATCHING</h2>
+    <h2 id="continue-heading" class="mb-4 type-eyebrow text-foreground">CONTINUE WATCHING</h2>
     <a
       class="resume-card"
       data-testid="resume-card"
@@ -92,15 +92,15 @@
       <div class="min-w-0 flex-1 py-3">
         <div class="min-w-0">
           <div class="resume-title-row">
-            <h3 id="resume-title" class="min-w-0 truncate font-medium">
+            <h3 id="resume-title" class="min-w-0 truncate type-card-title">
               <MediaTitle text={recent.youtubeId ? recent.title : displayTitle(recent.title)} />
             </h3>
-            <span class="resume-cue" aria-hidden="true">
+            <span class="resume-cue type-meta" aria-hidden="true">
               {recent.seconds > 0 ? "Resume" : "Watch again"}<ArrowRight size={14} />
             </span>
           </div>
-          <div class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            <span>
+          <div class="mt-1 flex flex-wrap items-center gap-x-2">
+            <span class="type-body text-muted-foreground">
               {recent.youtubeId ? normalizeDisplayText(recent.channel || "YouTube") : "Local video"}
             </span>
           </div>
@@ -112,15 +112,15 @@
             </progress>
           </div>
         {/if}
-        <div class="mt-1 flex justify-between gap-3 text-sm text-muted-foreground">
-          <span>
+        <div class="mt-1 flex justify-between gap-3">
+          <span class="type-body text-muted-foreground">
             {formatTime(recent.seconds)}{recent.duration > 0
               ? ` / ${formatTime(recent.duration)}`
               : " watched"}
           </span>
           {#if recent.duration > 0}
             <span
-              class="shrink-0 text-xs whitespace-nowrap text-muted-foreground"
+              class="shrink-0 whitespace-nowrap type-meta"
               data-testid="resume-remaining"
             >
               {formatTime(Math.max(0, recent.duration - recent.seconds))} left
@@ -138,9 +138,9 @@
 >
   <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <p class="mb-1 text-xs font-medium tracking-widest text-muted-foreground">DISCOVER</p>
+      <p class="mb-1 type-eyebrow">DISCOVER</p>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 id="discover-heading" class="text-2xl font-semibold">
+        <h2 id="discover-heading" class="type-heading">
           {discovery.query ? `Results for “${discovery.query}”` : "Videos on YouTube"}
         </h2>
         {#if !discovery.query}<Button
@@ -185,7 +185,7 @@
       class="mb-4 flex flex-wrap items-center gap-3"
       data-testid="feed-partial-notice"
     >
-      <p role="status" class="text-sm text-muted-foreground">{discovery.partialError}</p>
+      <p role="status" class="type-body text-muted-foreground">{discovery.partialError}</p>
       <Button
         variant="outline"
         size="sm"
@@ -196,7 +196,7 @@
       </Button>
     </div>{/if}
   {#if discovery.error && !discovery.videos.length}<div class="mb-4 flex flex-wrap items-center gap-3">
-      <p role="alert" class="text-sm text-destructive">{discovery.error}</p>
+      <p role="alert" class="type-body text-destructive">{discovery.error}</p>
       <Button
         variant="outline"
         size="sm"
@@ -272,8 +272,6 @@
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
-    color: var(--muted-foreground);
-    font-size: 12px;
   }
   .resume-thumbnail {
     width: 224px;

@@ -90,7 +90,7 @@
         <Sidebar.Trigger class="md:hidden" />
         <h1
           data-testid="page-title"
-          class="text-lg font-semibold"
+          class="type-title"
           class:sr-only={page === "home" || page === "reader"}
         >
           {normalizeDisplayText(title)}

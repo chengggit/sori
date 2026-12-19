@@ -41,7 +41,7 @@
     <div class="flex h-9 items-center justify-between group-data-[collapsible=icon]:justify-center">
       <a
         href="#/home"
-        class="flex items-center gap-2 px-2 text-lg font-bold group-data-[collapsible=icon]:hidden"
+        class="flex items-center gap-2 px-2 type-title font-bold group-data-[collapsible=icon]:hidden"
         aria-label="Sori home"
       >
         sori
@@ -59,7 +59,7 @@
               <Sidebar.MenuButton
                 isActive={current === label}
                 tooltipContent={label}
-                class="h-9 rounded-xl px-3 text-xs"
+                class="h-9 rounded-xl px-3"
               >
                 {#snippet child({ props })}
                   <a
@@ -74,7 +74,7 @@
                     <span class="group-data-[collapsible=icon]:hidden">{label}</span>
                     {#if label === "Review" && due > 0}<span
                         data-testid="nav-review-due"
-                        class="ml-auto rounded-full bg-primary px-2 py-0.5 text-micro font-semibold text-primary-foreground group-data-[collapsible=icon]:hidden"
+                        class="ml-auto rounded-full bg-primary px-2 py-0.5 type-micro text-primary-foreground group-data-[collapsible=icon]:hidden"
                       >
                         {due > 99 ? "99+" : due}
                       </span>{/if}
@@ -101,7 +101,7 @@
           aria-current={page === "settings" ? "page" : undefined}
           aria-label="Settings"
           tooltipContent="Settings"
-          class="h-9 rounded-xl px-3 text-xs"
+          class="h-9 rounded-xl px-3"
         >
           <Settings />
           <span class="group-data-[collapsible=icon]:hidden">Settings</span>
