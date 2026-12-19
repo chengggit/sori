@@ -29,31 +29,73 @@ the element's role (caption, body, title).
 | 48  | `12`          | Page section break, large padding     |
 | 64  | `16`          | Display spacing                       |
 
-### Type size and line height
+## Type
 
 UI text uses Inter (`--font-ui`); Korean reading text uses Noto Sans KR
-(`--font-korean`); mixed titles use `--font-mixed` with Korean runs at weight 600. Each type size has one line height.
+(`--font-korean`); mixed titles use `--font-mixed` with Korean runs at weight 600.
+Text is styled by role. A role fixes size, line height, weight and color
+together, and components use the role utility instead of picking values.
 
-| Size | Line height | Use                                                                  |
-| ---- | ----------- | -------------------------------------------------------------------- |
-| 10px | 16px        | Micro badges: counts, media type, duration                           |
-| 12px | 16px        | Eyebrows, metadata, helper text, nav labels, buttons, compact labels |
-| 14px | 20px        | Body, inputs (desktop), media titles, descriptions, list rows        |
-| 16px | 24px        | Emphasised body, card/history titles, inputs on touch widths         |
-| 18px | 24px        | Page titles, shelf/section titles, dialog titles                     |
-| 20px | 28px        | Display body, prompts, video titles                                  |
-| 24px | 32px        | Page section headings, detail headings                               |
-| 28px | 36px        | Large prompts, fullscreen captions                                   |
-| 32px | 40px        | Largest display prompt                                               |
+### Roles
 
-### Weight
+| Role                | Utility               | Size / line height | Weight | Color                                           |
+| ------------------- | --------------------- | ------------------ | ------ | ----------------------------------------------- |
+| Display prompt      | `type-display`        | 32 / 40            | 600    | `--foreground`                                  |
+| Large prompt        | `type-prompt`         | 28 / 36            | 600    | `--foreground`                                  |
+| Detail heading      | `type-heading`        | 24 / 32            | 600    | `--foreground`                                  |
+| Page / section title | `type-title`         | 18 / 24            | 600    | `--foreground`                                  |
+| Card title          | `type-card-title`     | 16 / 24            | 600    | `--foreground`                                  |
+| Emphasised body     | `type-body-lg`        | 16 / 24            | 400    | `--foreground`                                  |
+| Body                | `type-body`           | 14 / 20            | 400    | `--foreground`                                  |
+| Media title         | `type-media-title`    | 14 / 20            | 500 (Latin) / 600 (Korean) | `--foreground`              |
+| Label (button, nav) | `type-label`          | 12 / 16            | 500    | `--foreground`                                  |
+| Meta / helper       | `type-meta`           | 12 / 16            | 400    | `--muted-foreground`                            |
+| Eyebrow             | `type-eyebrow`        | 12 / 16, uppercase, tracking 0.1em | 600 | `--muted-foreground` (`--foreground` on `--hero`) |
+| Micro badge         | `type-micro`          | 10 / 16            | 600    | per badge                                       |
 
-| Weight | Tailwind        | Use                                                          |
-| ------ | --------------- | ------------------------------------------------------------ |
-| 400    | `font-normal`   | Body, metadata, inputs, inactive nav                         |
-| 500    | `font-medium`   | Buttons, labels, active nav, media titles (Latin runs)       |
-| 600    | `font-semibold` | Page/section/card/dialog titles, eyebrows, Korean title runs |
-| 700    | `font-bold`     | Brand wordmark only                                          |
+Input text is `type-body` on desktop and `type-body-lg` on touch widths.
+The brand wordmark is the only text at weight 700.
+
+### Hierarchy rules
+
+- A child differs from its parent by at least one of: one size step, weight,
+  or color. A child never repeats its parent's role.
+- Within one component, rank reads top to bottom: title, body, meta. Two
+  adjacent levels never share size, weight and color.
+- Secondary text (counts, subtitles, timestamps, helper text) always uses
+  `type-meta`: smaller than the body beside it and muted.
+- Text roles are set on the element that owns the text, never on a wrapper
+  that children inherit from.
+- Titles are 600 and body text is 400. A title is never the same weight as the
+  body at the same size.
+- Color never carries rank alone; size or weight changes with it.
+
+### Scale
+
+Sizes and weights outside these tables are not part of the system; the role
+table above decides which one applies.
+
+| Size | Line height |
+| ---- | ----------- |
+| 10px | 16px        |
+| 12px | 16px        |
+| 14px | 20px        |
+| 16px | 24px        |
+| 18px | 24px        |
+| 20px | 28px        |
+| 24px | 32px        |
+| 28px | 36px        |
+| 32px | 40px        |
+
+| Weight | Tailwind        |
+| ------ | --------------- |
+| 400    | `font-normal`   |
+| 500    | `font-medium`   |
+| 600    | `font-semibold` |
+| 700    | `font-bold`     |
+
+The 20px step is reserved for display body and video titles in the Watch
+workspace; it is not a general-purpose heading size.
 
 ### Radius
 
