@@ -14,14 +14,14 @@ vocabulary with its original context.
 
 ## Current scope
 
-| Area     | Capabilities                                                                                                                           |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Library  | Import, organize, inspect, resume, and remove supported local media                                                                    |
-| Reading  | Read TXT/PDF content, select Korean words, and retain reading progress                                                                 |
-| Watching | Play local videos with interactive subtitles and retain playback progress                                                              |
-| Analysis | Analyze Korean words and morphemes locally with Kiwi                                                                                   |
-| Review   | Save words and selected meanings; browse/edit/export/remove entries; study filter decks with scheduled flashcards and repetition state |
-| Storage  | Persist library, vocabulary, and progress locally                                                                                      |
+| Area     | Capabilities                                                                                                                                                                                   |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Library  | Import, organize, inspect, resume, and remove supported local media                                                                                                                            |
+| Reading  | Read TXT/PDF content, select Korean words, and retain reading progress                                                                                                                         |
+| Watching | Play local videos with interactive subtitles and retain playback progress                                                                                                                      |
+| Analysis | Analyze Korean words and morphemes locally with Kiwi                                                                                                                                           |
+| Review   | Save words and selected meanings; browse/edit/remove entries; import or export JSON/CSV vocabulary; configure review limits; study filter decks with scheduled flashcards and repetition state |
+| Storage  | Persist library, vocabulary, and progress locally                                                                                                                                              |
 
 ## Dictionaries
 

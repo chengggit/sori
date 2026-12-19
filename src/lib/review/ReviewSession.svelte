@@ -104,10 +104,19 @@
     <div class="state-stage">
       <div class="state-card" data-testid="review-empty">
         <span class="state-icon"><BookOpen size={24} aria-hidden="true" /></span>
-        <h2>Nothing due</h2>
-        <p>
-          No saved words are due for review right now. New words join review gradually as you save them.
-        </p>
+        {#if deckKey === null && model.summary && model.summary.newWords > 0 && model.summary.newAvailable === 0}
+          <h2>Daily new-card limit reached</h2>
+          <p>
+            You’ve introduced today’s new cards. Due reviews still appear here, or come back tomorrow
+            for more new words.
+          </p>
+        {:else}
+          <h2>Nothing due</h2>
+          <p>
+            No saved words are due for review right now. New words join review gradually as you save
+            them.
+          </p>
+        {/if}
         <Button variant="outline" data-testid="review-empty-vocabulary" onclick={onBrowse}>
           Browse vocabulary
         </Button>
@@ -138,7 +147,7 @@
       <p class="progress-copy" data-testid="review-progress">
         <span>Card {Math.min(model.index + 1, model.cards.length)} of {model.cards.length}</span>
         {#if deckKey === null && model.summary}<span class="progress-meta">
-            {model.summary.dueReviews} due · {Math.min(model.summary.newWords, 10)} new
+            {model.sessionDue} due · {model.sessionNew} new
           </span>{/if}
       </p>
       <div

@@ -306,7 +306,7 @@ fn normalize(value: &str) -> String {
 }
 
 /// Compose modern conjoining Hangul jamo into syllables (NFC Hangul).
-fn compose_hangul(value: &str) -> String {
+pub(crate) fn compose_hangul(value: &str) -> String {
     let chars: Vec<char> = value.chars().collect();
     let mut output = String::with_capacity(value.len());
     let mut index = 0;
@@ -561,6 +561,7 @@ mod tests {
             due_at: Some(now + 600),
             last_reviewed_at: Some(now),
             review_count: 1,
+            introduced_at: Some(now),
         };
         assert!(status_matches("learning", Some(&learning), now));
         assert!(status_matches("due", Some(&learning), now + 600));
@@ -573,6 +574,7 @@ mod tests {
             due_at: Some(now + 86_400),
             last_reviewed_at: Some(now),
             review_count: 2,
+            introduced_at: Some(now - 86_400),
         };
         assert!(status_matches("scheduled", Some(&scheduled), now));
         assert!(!status_matches("due", Some(&scheduled), now));

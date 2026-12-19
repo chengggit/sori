@@ -291,9 +291,11 @@ test("successful mutations notify the invoking renderer; failures do not", async
     "video:setThumbnail",
     "video:removeThumbnail",
     "vocabulary:create",
+    "vocabulary:import",
     "review:createDeck",
     "review:updateDeck",
     "review:deleteDeck",
+    "review:saveSettings",
   ]) {
     await invoke(event, command, {});
     assert.equal(timers.length, 1, command);
@@ -319,7 +321,7 @@ test("successful mutations notify the invoking renderer; failures do not", async
   await invoke(event, "youtube:subscriptions", {});
   await invoke(event, "dictionary:saveOrder", {});
   assert.equal(timers.length, 0);
-  assert.equal(sent.length, 12);
+  assert.equal(sent.length, 14);
 });
 
 test("YouTube embed settings detection inspects only the YouTube frame", async () => {
@@ -565,6 +567,45 @@ test("vocabulary export saves the chosen format through the native dialog", asyn
   await assert.rejects(save(event, { format: "csv", content: "" }), /no saved words/);
   await assert.rejects(save(event, { format: "csv", content: 42 }), /no saved words/);
   rmSync(directory, { recursive: true, force: true });
+});
+
+test("vocabulary import opens a JSON picker and rejects other extensions", async () => {
+  const handlers = new Map();
+  const requested = [];
+  let reply = { canceled: false, filePaths: ["/tmp/vocabulary-backup.json"] };
+  const registerIpc = loadMainModule("ipc.cjs", {
+    electron: {
+      app: { getPath: () => "" },
+      BrowserWindow: { fromWebContents: () => null },
+      dialog: {
+        showOpenDialog: async (_window, options) => {
+          requested.push(options);
+          return reply;
+        },
+      },
+    },
+    "./runtime.cjs": {},
+    "./media.cjs": {},
+    "./captions.cjs": { tracks: async () => ({}), fetch: async () => ({}) },
+  });
+  registerIpc((channel, handler) => handlers.set(channel, handler), {
+    invoke: async () => "{}",
+  });
+  const open = handlers.get("dialog:openVocabulary");
+  const event = { sender: {} };
+
+  assert.equal(await open(event), "/tmp/vocabulary-backup.json");
+  assert.equal(requested[0].title, "Import vocabulary backup");
+  assert.equal(JSON.stringify(requested[0].properties), JSON.stringify(["openFile"]));
+  assert.equal(
+    JSON.stringify(requested[0].filters),
+    JSON.stringify([{ name: "JSON backup", extensions: ["json"] }]),
+  );
+
+  reply = { canceled: true, filePaths: [] };
+  assert.equal(await open(event), null);
+  reply = { canceled: false, filePaths: ["/tmp/backup.csv"] };
+  await assert.rejects(open(event), /\.json vocabulary backup/);
 });
 
 test("app protocol serves bundled files with CSP and rejects traversal", async () => {

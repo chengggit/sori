@@ -73,6 +73,7 @@ try {
     ["documents", "pdf_path"],
     ["videos", "duration"],
     ["videos", "thumbnail"],
+    ["vocabulary_review", "introduced_at"],
   ]) {
     if (!columns(table).includes(column)) throw new Error(`${table}.${column} was not migrated.`);
   }

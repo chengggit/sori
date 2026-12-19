@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 
 use crate::dictionary::Definition;
-use crate::review_filter::{matches_filter, validate_filter, FilterGroup};
+use crate::review_filter::{compose_hangul, matches_filter, validate_filter, FilterGroup};
 use rusqlite::{params, Connection, OptionalExtension, Row, TransactionBehavior};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+use std::path::Path;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -417,14 +419,33 @@ pub fn remove(database: &Connection, id: i64) -> Result<(), String> {
     Ok(())
 }
 
-/// New words introduced per review session, so a large saved-word backlog
-/// drips in gradually instead of flooding the first session.
-pub const NEW_WORDS_PER_SESSION: i64 = 10;
+/// Default new words introduced per local calendar day, so a large saved-word
+/// backlog drips in gradually instead of flooding the first session.
+pub const DEFAULT_NEW_CARDS_PER_DAY: i64 = 10;
+const MAX_REVIEW_LIMIT: i64 = 999;
+const NEW_CARDS_PER_DAY_SETTING: &str = "review_new_cards_per_day";
+const SESSION_LIMIT_SETTING: &str = "review_session_limit";
 
 const DAY_SECONDS: i64 = 86_400;
 const HARD_SECONDS: i64 = 12 * 3_600;
 const RELEARN_SECONDS: i64 = 600;
 const LAST_GRADE_SETTING: &str = "review_last_grade";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSettings {
+    pub new_cards_per_day: i64,
+    pub session_limit: i64,
+}
+
+impl Default for ReviewSettings {
+    fn default() -> Self {
+        Self {
+            new_cards_per_day: DEFAULT_NEW_CARDS_PER_DAY,
+            session_limit: 0,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -450,6 +471,7 @@ pub struct ReviewSessionCard {
     #[serde(flatten)]
     pub entry: VocabularyEntry,
     pub intervals: ReviewIntervals,
+    pub is_new: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -463,15 +485,20 @@ pub struct ReviewState {
     pub due_at: Option<i64>,
     pub last_reviewed_at: Option<i64>,
     pub review_count: i64,
+    #[serde(default)]
+    pub introduced_at: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewSummary {
-    /// Cards actionable now: due reviews plus new words up to the per-session cap.
+    /// Cards actionable now: due reviews plus new words still available today.
     pub due: i64,
     pub due_reviews: i64,
+    /// Total never-reviewed words, including ones beyond today's limit.
     pub new_words: i64,
+    /// Never-reviewed words that may be introduced today.
+    pub new_available: i64,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -493,6 +520,7 @@ pub struct ReviewOverview {
     pub due: i64,
     pub due_reviews: i64,
     pub new_words: i64,
+    pub new_available: i64,
     pub saved_words: i64,
     pub decks: Vec<ReviewDeck>,
 }
@@ -551,6 +579,10 @@ fn schedule(
     grade: Grade,
     now: i64,
 ) -> ReviewState {
+    let introduced_at = match previous {
+        Some(state) => state.introduced_at,
+        None => Some(now),
+    };
     let (mut ease, previous_interval, mut repetitions, mut lapses, review_count) = match previous {
         Some(state) => (
             state.ease,
@@ -604,6 +636,7 @@ fn schedule(
         due_at: Some(now + interval_seconds),
         last_reviewed_at: Some(now),
         review_count: review_count + 1,
+        introduced_at,
     }
 }
 
@@ -624,11 +657,90 @@ pub(crate) fn now_unix() -> i64 {
         .unwrap_or(0)
 }
 
+fn read_setting(database: &Connection, key: &str) -> Result<Option<String>, String> {
+    database
+        .query_row(
+            "SELECT value FROM app_settings WHERE key = ?1",
+            [key],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| error.to_string())
+}
+
+fn read_review_limit(database: &Connection, key: &str, fallback: i64) -> Result<i64, String> {
+    Ok(read_setting(database, key)?
+        .and_then(|value| value.parse::<i64>().ok())
+        .filter(|value| (0..=MAX_REVIEW_LIMIT).contains(value))
+        .unwrap_or(fallback))
+}
+
+pub fn review_settings(database: &Connection) -> Result<ReviewSettings, String> {
+    Ok(ReviewSettings {
+        new_cards_per_day: read_review_limit(
+            database,
+            NEW_CARDS_PER_DAY_SETTING,
+            DEFAULT_NEW_CARDS_PER_DAY,
+        )?,
+        session_limit: read_review_limit(database, SESSION_LIMIT_SETTING, 0)?,
+    })
+}
+
+pub fn save_review_settings(
+    database: &Connection,
+    settings: ReviewSettings,
+) -> Result<ReviewSettings, String> {
+    if !(0..=MAX_REVIEW_LIMIT).contains(&settings.new_cards_per_day) {
+        return Err("Enter a new-card limit between 0 and 999.".into());
+    }
+    if !(0..=MAX_REVIEW_LIMIT).contains(&settings.session_limit) {
+        return Err("Enter a session limit between 0 and 999.".into());
+    }
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    for (key, value) in [
+        (NEW_CARDS_PER_DAY_SETTING, settings.new_cards_per_day),
+        (SESSION_LIMIT_SETTING, settings.session_limit),
+    ] {
+        transaction
+            .execute(
+                "INSERT INTO app_settings (key, value) VALUES (?1, ?2)
+                 ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                params![key, value.to_string()],
+            )
+            .map_err(|error| error.to_string())?;
+    }
+    transaction.commit().map_err(|error| error.to_string())?;
+    Ok(settings)
+}
+
+fn introduced_today(database: &Connection, now: i64) -> Result<i64, String> {
+    database
+        .query_row(
+            "SELECT count(*) FROM vocabulary_review
+             WHERE introduced_at IS NOT NULL
+               AND date(introduced_at, 'unixepoch', 'localtime')
+                 = date(?1, 'unixepoch', 'localtime')",
+            [now],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())
+}
+
+fn remaining_new_today(
+    database: &Connection,
+    settings: &ReviewSettings,
+    now: i64,
+) -> Result<i64, String> {
+    Ok((settings.new_cards_per_day - introduced_today(database, now)?).max(0))
+}
+
 fn read_review(database: &Connection, vocabulary_id: i64) -> Result<Option<ReviewState>, String> {
     database
         .query_row(
             "SELECT vocabulary_id, ease, interval_seconds, repetitions, lapses, due_at,
-             last_reviewed_at, review_count FROM vocabulary_review WHERE vocabulary_id = ?1",
+             last_reviewed_at, review_count, introduced_at FROM vocabulary_review WHERE vocabulary_id = ?1",
             [vocabulary_id],
             |row| {
                 Ok(ReviewState {
@@ -640,6 +752,7 @@ fn read_review(database: &Connection, vocabulary_id: i64) -> Result<Option<Revie
                     due_at: row.get(5)?,
                     last_reviewed_at: row.get(6)?,
                     review_count: row.get(7)?,
+                    introduced_at: row.get(8)?,
                 })
             },
         )
@@ -651,13 +764,13 @@ fn write_review(database: &Connection, state: &ReviewState) -> Result<(), String
     database
         .execute(
             "INSERT INTO vocabulary_review
-             (vocabulary_id, ease, interval_seconds, repetitions, lapses, due_at, last_reviewed_at, review_count)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+             (vocabulary_id, ease, interval_seconds, repetitions, lapses, due_at, last_reviewed_at, review_count, introduced_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
              ON CONFLICT (vocabulary_id) DO UPDATE SET
              ease = excluded.ease, interval_seconds = excluded.interval_seconds,
              repetitions = excluded.repetitions, lapses = excluded.lapses,
              due_at = excluded.due_at, last_reviewed_at = excluded.last_reviewed_at,
-             review_count = excluded.review_count",
+             review_count = excluded.review_count, introduced_at = excluded.introduced_at",
             params![
                 state.vocabulary_id,
                 state.ease,
@@ -667,6 +780,7 @@ fn write_review(database: &Connection, state: &ReviewState) -> Result<(), String
                 state.due_at,
                 state.last_reviewed_at,
                 state.review_count,
+                state.introduced_at,
             ],
         )
         .map_err(|error| error.to_string())?;
@@ -690,10 +804,13 @@ pub fn review_summary(database: &Connection, now: i64) -> Result<ReviewSummary, 
             |row| row.get(0),
         )
         .map_err(|error| error.to_string())?;
+    let settings = review_settings(database)?;
+    let new_available = new_words.min(remaining_new_today(database, &settings, now)?);
     Ok(ReviewSummary {
-        due: due_reviews + new_words.min(NEW_WORDS_PER_SESSION),
+        due: due_reviews + new_available,
         due_reviews,
         new_words,
+        new_available,
     })
 }
 
@@ -701,7 +818,7 @@ fn all_reviews(database: &Connection) -> Result<HashMap<i64, ReviewState>, Strin
     let mut statement = database
         .prepare(
             "SELECT vocabulary_id, ease, interval_seconds, repetitions, lapses, due_at,
-                    last_reviewed_at, review_count FROM vocabulary_review",
+                    last_reviewed_at, review_count, introduced_at FROM vocabulary_review",
         )
         .map_err(|error| error.to_string())?;
     let rows = statement
@@ -715,6 +832,7 @@ fn all_reviews(database: &Connection) -> Result<HashMap<i64, ReviewState>, Strin
                 due_at: row.get(5)?,
                 last_reviewed_at: row.get(6)?,
                 review_count: row.get(7)?,
+                introduced_at: row.get(8)?,
             })
         })
         .map_err(|error| error.to_string())?;
@@ -800,14 +918,16 @@ pub fn review_overview(database: &Connection, now: i64) -> Result<ReviewOverview
         due: summary.due,
         due_reviews: summary.due_reviews,
         new_words: summary.new_words,
+        new_available: summary.new_available,
         saved_words: entries.len() as i64,
         decks,
     })
 }
 
-/// Cards for one session: everything due (oldest first), then up to
-/// `NEW_WORDS_PER_SESSION` never-reviewed words (oldest saved first). An optional
-/// deck key applies the saved deck filter to both queues.
+/// Cards for one session: everything due (oldest first), then never-reviewed
+/// words up to today's remaining new-card allowance (oldest saved first). An
+/// optional deck key applies the saved deck filter to both queues. A non-zero
+/// session limit caps the initial queue; Again requeues stay in the session.
 pub fn review_session(
     database: &Connection,
     now: i64,
@@ -815,6 +935,8 @@ pub fn review_session(
 ) -> Result<Vec<ReviewSessionCard>, String> {
     let entries = list(database)?;
     let reviews = all_reviews(database)?;
+    let settings = review_settings(database)?;
+    let remaining_new = remaining_new_today(database, &settings, now)?;
     let candidates: Vec<VocabularyEntry> = match deck {
         None => entries,
         Some(key) => {
@@ -845,13 +967,22 @@ pub fn review_session(
         .filter(|entry| !reviews.contains_key(&entry.id))
         .collect();
     fresh.sort_by_key(|entry| (entry.created_at, entry.id));
-    fresh.truncate(NEW_WORDS_PER_SESSION as usize);
+    fresh.truncate(remaining_new as usize);
     due.extend(fresh);
+    if settings.session_limit > 0 {
+        due.truncate(settings.session_limit as usize);
+    }
     Ok(due
         .into_iter()
-        .map(|entry| ReviewSessionCard {
-            intervals: preview_intervals(reviews.get(&entry.id), now),
-            entry,
+        .map(|entry| {
+            let existing = reviews.get(&entry.id);
+            let intervals = preview_intervals(existing, now);
+            let is_new = existing.is_none();
+            ReviewSessionCard {
+                intervals,
+                is_new,
+                entry,
+            }
         })
         .collect())
 }
@@ -1094,6 +1225,7 @@ pub fn create_card(
             due_at: Some(now + RELEARN_SECONDS),
             last_reviewed_at: None,
             review_count: 0,
+            introduced_at: None,
         }),
         CardStatus::Due => Some(ReviewState {
             vocabulary_id: id,
@@ -1104,6 +1236,7 @@ pub fn create_card(
             due_at: Some(now),
             last_reviewed_at: None,
             review_count: 0,
+            introduced_at: None,
         }),
     };
     if let Some(state) = review {
@@ -1190,6 +1323,334 @@ pub fn review_undo(database: &Connection) -> Result<Option<i64>, String> {
         .map_err(|error| error.to_string())?;
     transaction.commit().map_err(|error| error.to_string())?;
     Ok(Some(last.vocabulary_id))
+}
+
+const MAX_BACKUP_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_BACKUP_WORDS: usize = 100_000;
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportSummary {
+    pub imported: i64,
+    pub skipped: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupWord {
+    #[serde(default)]
+    word: String,
+    #[serde(default)]
+    normalized_form: Option<String>,
+    #[serde(default)]
+    meaning: Option<String>,
+    #[serde(default)]
+    part_of_speech: Option<String>,
+    #[serde(default)]
+    hanja: Option<String>,
+    #[serde(default)]
+    context: String,
+    #[serde(default)]
+    source_title: String,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    note: Option<String>,
+    #[serde(default)]
+    saved_at: Option<String>,
+}
+
+struct PreparedImport {
+    word: String,
+    normalized_form: Option<String>,
+    source_title: String,
+    context: String,
+    created_at: i64,
+    tags: Vec<String>,
+    definition: Option<Definition>,
+    key: (String, String),
+}
+
+fn backup_text(value: &str) -> String {
+    compose_hangul(value.trim())
+}
+
+fn parse_backup_timestamp(raw: Option<&str>) -> Option<i64> {
+    let text = raw?.trim();
+    if !text.is_ascii() || text.len() < 20 || !text.ends_with('Z') {
+        return None;
+    }
+    let bytes = text.as_bytes();
+    for (index, separator) in [(4, b'-'), (7, b'-'), (10, b'T'), (13, b':'), (16, b':')] {
+        if bytes[index] != separator {
+            return None;
+        }
+    }
+    let rest = &text[19..text.len() - 1];
+    if !rest.is_empty()
+        && (!rest.starts_with('.')
+            || rest.len() < 2
+            || !rest[1..].bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        return None;
+    }
+    let number = |range: std::ops::Range<usize>| text[range].parse::<i64>().ok();
+    let year = number(0..4)?;
+    let month = number(5..7)?;
+    let day = number(8..10)?;
+    let hour = number(11..13)?;
+    let minute = number(14..16)?;
+    let second = number(17..19)?;
+    if !(1970..=9999).contains(&year)
+        || !(1..=12).contains(&month)
+        || !(0..=23).contains(&hour)
+        || !(0..=59).contains(&minute)
+        || !(0..=59).contains(&second)
+    {
+        return None;
+    }
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let days_in_month = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return None,
+    };
+    if !(1..=days_in_month).contains(&day) {
+        return None;
+    }
+    // Days since 1970-01-01 from the civil date (Howard Hinnant's algorithm).
+    let adjusted_year = year - i64::from(month <= 2);
+    let era = if adjusted_year >= 0 {
+        adjusted_year
+    } else {
+        adjusted_year - 399
+    } / 400;
+    let year_of_era = adjusted_year - era * 400;
+    let adjusted_month = month + if month > 2 { -3 } else { 9 };
+    let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days = era * 146_097 + day_of_era - 719_468;
+    Some(days * DAY_SECONDS + hour * 3_600 + minute * 60 + second)
+}
+
+fn prepare_backup_word(
+    input: BackupWord,
+    index: usize,
+    now: i64,
+) -> Result<PreparedImport, String> {
+    let position = index + 1;
+    let prefix = |message: String| format!("Word {position}: {message}");
+    let word = backup_text(&input.word);
+    if word.is_empty() || word.chars().count() > 100 {
+        return Err(prefix("The word must contain 1–100 characters.".into()));
+    }
+    let normalized = input
+        .normalized_form
+        .as_deref()
+        .map(backup_text)
+        .filter(|value| !value.is_empty() && value != &word);
+    if normalized
+        .as_ref()
+        .is_some_and(|value| value.chars().count() > 100)
+    {
+        return Err(prefix(
+            "The dictionary form must be at most 100 characters.".into(),
+        ));
+    }
+    let context = backup_text(&input.context);
+    if context.len() > 16_384 {
+        return Err(prefix("Keep the example sentence under 16 KiB.".into()));
+    }
+    let source_title = backup_text(&input.source_title);
+    if source_title.chars().count() > 500 {
+        return Err(prefix(
+            "The source title must be at most 500 characters.".into(),
+        ));
+    }
+    let raw_tags: Vec<String> = input.tags.iter().map(|tag| backup_text(tag)).collect();
+    validate_tags(&raw_tags).map_err(prefix)?;
+    let mut tags = Vec::new();
+    for tag in raw_tags {
+        if !tags.contains(&tag) {
+            tags.push(tag);
+        }
+    }
+    let meaning = input
+        .meaning
+        .as_deref()
+        .map(backup_text)
+        .filter(|value| !value.is_empty());
+    let note = input
+        .note
+        .as_deref()
+        .map(backup_text)
+        .filter(|value| !value.is_empty());
+    if meaning.is_none() && note.is_some() {
+        return Err(prefix("Enter a meaning to save a note.".into()));
+    }
+    let part_of_speech = input
+        .part_of_speech
+        .as_deref()
+        .map(backup_text)
+        .filter(|value| !value.is_empty())
+        .unwrap_or_default();
+    if part_of_speech.chars().count() > 100 {
+        return Err(prefix(
+            "The part of speech must be at most 100 characters.".into(),
+        ));
+    }
+    let hanja = input
+        .hanja
+        .as_deref()
+        .map(backup_text)
+        .filter(|value| !value.is_empty());
+    if hanja
+        .as_ref()
+        .is_some_and(|value| value.chars().count() > 100)
+    {
+        return Err(prefix("The hanja must be at most 100 characters.".into()));
+    }
+    let definition = if let Some(text) = meaning {
+        let definition = Definition {
+            term: normalized.clone().unwrap_or_else(|| word.clone()),
+            part_of_speech,
+            text,
+            source_url: String::new(),
+            hanja,
+            custom: true,
+            note,
+        };
+        validate_definition(Some(&definition)).map_err(prefix)?;
+        Some(definition)
+    } else {
+        None
+    };
+    let key = (word.clone(), context.clone());
+    Ok(PreparedImport {
+        word,
+        normalized_form: normalized,
+        source_title,
+        context,
+        created_at: parse_backup_timestamp(input.saved_at.as_deref()).unwrap_or(now),
+        tags,
+        definition,
+        key,
+    })
+}
+
+fn parse_backup(content: &str) -> Result<Vec<BackupWord>, String> {
+    let value: serde_json::Value =
+        serde_json::from_str(content).map_err(|_| "This file is not valid JSON.".to_string())?;
+    let object = value
+        .as_object()
+        .ok_or_else(|| "This file is not a Sori vocabulary backup.".to_string())?;
+    if object.get("format").and_then(|value| value.as_str()) != Some("sori-vocabulary") {
+        return Err("This file is not a Sori vocabulary backup.".into());
+    }
+    let version = object
+        .get("version")
+        .and_then(|value| value.as_u64())
+        .ok_or_else(|| "The vocabulary backup is missing its version.".to_string())?;
+    if version > 1 {
+        return Err("This backup was created by a newer version of Sori.".into());
+    }
+    if version != 1 {
+        return Err(format!("Unsupported vocabulary backup version {version}."));
+    }
+    let words = object
+        .get("words")
+        .and_then(|value| value.as_array())
+        .ok_or_else(|| "The vocabulary backup is missing its words list.".to_string())?;
+    if words.len() > MAX_BACKUP_WORDS {
+        return Err("The vocabulary backup contains too many words.".into());
+    }
+    words
+        .iter()
+        .enumerate()
+        .map(|(index, raw)| {
+            serde_json::from_value::<BackupWord>(raw.clone())
+                .map_err(|_| format!("Word {} in the backup is malformed.", index + 1))
+        })
+        .collect()
+}
+
+pub fn import_backup_text(
+    database: &Connection,
+    content: &str,
+    now: i64,
+) -> Result<ImportSummary, String> {
+    let words = parse_backup(content)?;
+    let mut prepared = Vec::with_capacity(words.len());
+    for (index, word) in words.into_iter().enumerate() {
+        prepared.push(prepare_backup_word(word, index, now)?);
+    }
+    let mut seen: HashSet<(String, String)> = list(database)?
+        .into_iter()
+        .map(|entry| (backup_text(&entry.word), backup_text(&entry.context)))
+        .collect();
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let mut imported = 0;
+    let mut skipped = 0;
+    for word in prepared {
+        if !seen.insert(word.key) {
+            skipped += 1;
+            continue;
+        }
+        let id: i64 = transaction
+            .query_row(
+                "INSERT INTO vocabulary (word, normalized_form, document_id, source_title, context, created_at)
+                 VALUES (?1, ?2, NULL, ?3, ?4, ?5) RETURNING id",
+                params![
+                    word.word,
+                    word.normalized_form,
+                    word.source_title,
+                    word.context,
+                    word.created_at,
+                ],
+                |row| row.get(0),
+            )
+            .map_err(|error| error.to_string())?;
+        if let Some(definition) = word.definition {
+            transaction
+                .execute(
+                    "INSERT INTO vocabulary_meanings (vocabulary_id, definition_json) VALUES (?1, ?2)",
+                    params![
+                        id,
+                        serde_json::to_string(&definition).map_err(|error| error.to_string())?
+                    ],
+                )
+                .map_err(|error| error.to_string())?;
+        }
+        insert_tags(&transaction, id, &word.tags)?;
+        imported += 1;
+    }
+    transaction.commit().map_err(|error| error.to_string())?;
+    Ok(ImportSummary { imported, skipped })
+}
+
+pub fn import_backup_file(
+    database: &Connection,
+    path: &Path,
+    now: i64,
+) -> Result<ImportSummary, String> {
+    let metadata = std::fs::metadata(path)
+        .map_err(|_| "Choose a readable vocabulary backup file.".to_string())?;
+    if !metadata.is_file() {
+        return Err("Choose a readable vocabulary backup file.".into());
+    }
+    if metadata.len() == 0 {
+        return Err("The vocabulary backup is empty.".into());
+    }
+    if metadata.len() > MAX_BACKUP_BYTES {
+        return Err("The vocabulary backup is larger than 64 MiB.".into());
+    }
+    let content = std::fs::read_to_string(path)
+        .map_err(|_| "Could not read the vocabulary backup as UTF-8 text.".to_string())?;
+    import_backup_text(database, &content, now)
 }
 
 #[cfg(test)]
@@ -2313,5 +2774,421 @@ mod tests {
         remove(&database, saved.id).unwrap();
         remove(&database, saved.id).unwrap();
         assert!(list(&database).unwrap().is_empty());
+    }
+
+    #[test]
+    fn review_settings_default_validate_and_persist() {
+        let database = database();
+        assert_eq!(
+            review_settings(&database).unwrap(),
+            ReviewSettings::default()
+        );
+        assert_eq!(
+            save_review_settings(
+                &database,
+                ReviewSettings {
+                    new_cards_per_day: 3,
+                    session_limit: 25,
+                },
+            )
+            .unwrap(),
+            ReviewSettings {
+                new_cards_per_day: 3,
+                session_limit: 25,
+            }
+        );
+        assert_eq!(
+            review_settings(&database).unwrap(),
+            ReviewSettings {
+                new_cards_per_day: 3,
+                session_limit: 25,
+            }
+        );
+        assert!(save_review_settings(
+            &database,
+            ReviewSettings {
+                new_cards_per_day: -1,
+                session_limit: 0,
+            }
+        )
+        .is_err());
+        assert!(save_review_settings(
+            &database,
+            ReviewSettings {
+                new_cards_per_day: 10,
+                session_limit: 1000,
+            }
+        )
+        .is_err());
+        database
+            .execute(
+                "UPDATE app_settings SET value = 'broken' WHERE key = 'review_new_cards_per_day'",
+                [],
+            )
+            .unwrap();
+        assert_eq!(review_settings(&database).unwrap().new_cards_per_day, 10);
+    }
+
+    #[test]
+    fn daily_new_card_limit_tracks_local_day_and_undo_restores_allowance() {
+        let database = database();
+        let now = 1_700_000_000;
+        let card = |word: &str| {
+            create_card(
+                &database,
+                CreateCard {
+                    word: word.into(),
+                    part_of_speech: "noun".into(),
+                    definition: "meaning".into(),
+                    example_sentence: None,
+                    tags: vec![],
+                    status: CardStatus::New,
+                },
+                now,
+            )
+            .unwrap()
+        };
+        let first = card("하나");
+        let second = card("둘");
+        let third = card("셋");
+        save_review_settings(
+            &database,
+            ReviewSettings {
+                new_cards_per_day: 2,
+                session_limit: 0,
+            },
+        )
+        .unwrap();
+
+        let summary = review_summary(&database, now).unwrap();
+        assert_eq!(
+            (summary.new_words, summary.new_available, summary.due),
+            (3, 2, 2)
+        );
+        let session = review_session(&database, now, None).unwrap();
+        assert_eq!(
+            session.iter().map(|card| card.entry.id).collect::<Vec<_>>(),
+            vec![first.id, second.id]
+        );
+        assert!(session.iter().all(|card| card.is_new));
+
+        let graded = review_grade_at(&database, first.id, Grade::Good, now).unwrap();
+        assert_eq!(graded.introduced_at, Some(now));
+        assert_eq!(review_summary(&database, now).unwrap().new_available, 1);
+        assert_eq!(review_undo(&database).unwrap(), Some(first.id));
+        assert_eq!(review_summary(&database, now).unwrap().new_available, 2);
+
+        review_grade_at(&database, first.id, Grade::Good, now).unwrap();
+        review_grade_at(&database, second.id, Grade::Good, now).unwrap();
+        let summary = review_summary(&database, now).unwrap();
+        assert_eq!(
+            (summary.new_words, summary.new_available, summary.due),
+            (1, 0, 0)
+        );
+        assert!(review_session(&database, now, None).unwrap().is_empty());
+
+        let next_day = now + 2 * DAY_SECONDS;
+        let summary = review_summary(&database, next_day).unwrap();
+        assert_eq!(
+            (
+                summary.due_reviews,
+                summary.new_words,
+                summary.new_available,
+                summary.due
+            ),
+            (2, 1, 1, 3)
+        );
+        let session = review_session(&database, next_day, None).unwrap();
+        assert_eq!(
+            session.iter().map(|card| card.entry.id).collect::<Vec<_>>(),
+            vec![first.id, second.id, third.id]
+        );
+        assert_eq!(
+            session.iter().map(|card| card.is_new).collect::<Vec<_>>(),
+            vec![false, false, true]
+        );
+    }
+
+    #[test]
+    fn session_limit_caps_initial_queue_after_due_cards() {
+        let database = database();
+        let now = 1_700_000_000;
+        let card = |word: &str| {
+            create_card(
+                &database,
+                CreateCard {
+                    word: word.into(),
+                    part_of_speech: "noun".into(),
+                    definition: "meaning".into(),
+                    example_sentence: None,
+                    tags: vec![],
+                    status: CardStatus::New,
+                },
+                now,
+            )
+            .unwrap()
+        };
+        let due_one = card("하나");
+        let due_two = card("둘");
+        let due_three = card("셋");
+        card("넷");
+        card("다섯");
+        let past = now - 2 * DAY_SECONDS;
+        for entry in [&due_one, &due_two, &due_three] {
+            review_grade_at(&database, entry.id, Grade::Good, past).unwrap();
+        }
+        save_review_settings(
+            &database,
+            ReviewSettings {
+                new_cards_per_day: 10,
+                session_limit: 2,
+            },
+        )
+        .unwrap();
+        assert_eq!(review_session(&database, now, None).unwrap().len(), 2);
+
+        save_review_settings(
+            &database,
+            ReviewSettings {
+                new_cards_per_day: 10,
+                session_limit: 5,
+            },
+        )
+        .unwrap();
+        let session = review_session(&database, now, None).unwrap();
+        assert_eq!(
+            session.iter().map(|card| card.is_new).collect::<Vec<_>>(),
+            vec![false, false, false, true, true]
+        );
+        assert_eq!(session[0].entry.id, due_one.id);
+        assert_eq!(session[1].entry.id, due_two.id);
+        assert_eq!(session[2].entry.id, due_three.id);
+
+        save_review_settings(
+            &database,
+            ReviewSettings {
+                new_cards_per_day: 1,
+                session_limit: 0,
+            },
+        )
+        .unwrap();
+        let session = review_session(&database, now, None).unwrap();
+        assert_eq!(session.len(), 4);
+        assert_eq!(
+            session.iter().filter(|card| card.is_new).count(),
+            1,
+            "daily new limit still applies without a session cap"
+        );
+        let deck = create_deck(
+            &database,
+            CreateDeck {
+                name: "All cards".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Definition,
+                        FilterOperator::IsNotEmpty,
+                        None,
+                    )],
+                ),
+            },
+            now,
+        )
+        .unwrap();
+        let deck_session = review_session(&database, now, Some(&deck.key)).unwrap();
+        assert_eq!(deck_session.len(), 4);
+        assert_eq!(
+            deck_session.iter().filter(|card| card.is_new).count(),
+            1,
+            "deck sessions share the global daily new allowance"
+        );
+    }
+
+    #[test]
+    fn vocabulary_import_restores_fields_and_skips_duplicates() {
+        let database = database();
+        let now = 1_700_000_000;
+        let existing = save(&database, selection()).unwrap();
+        let backup = r#"{
+            "format": "sori-vocabulary",
+            "version": 1,
+            "exportedAt": "2026-12-15T01:02:03.000Z",
+            "words": [
+                {
+                    "word": "갔어요",
+                    "normalizedForm": "가다",
+                    "meaning": "went",
+                    "partOfSpeech": "verb",
+                    "hanja": null,
+                    "context": "학교에 갔어요.",
+                    "sourceTitle": "이야기",
+                    "tags": ["reading"],
+                    "note": null,
+                    "savedAt": "2026-12-15T01:02:03.000Z"
+                },
+                {
+                    "word": "개발했다고",
+                    "normalizedForm": "개발하다",
+                    "meaning": "develop; exploit",
+                    "partOfSpeech": "verb",
+                    "hanja": "開發하다",
+                    "context": "새로운 기술을 개발했다고 밝혔다.",
+                    "sourceTitle": "KAIST",
+                    "tags": ["reading", "science", "science"],
+                    "note": "Science vocabulary",
+                    "savedAt": "2026-12-15T01:02:03.000Z"
+                },
+                {
+                    "word": "  개발했다고  ",
+                    "normalizedForm": "개발하다",
+                    "meaning": "duplicate inside the same file",
+                    "partOfSpeech": "verb",
+                    "hanja": null,
+                    "context": "새로운 기술을 개발했다고 밝혔다.",
+                    "sourceTitle": "KAIST",
+                    "tags": [],
+                    "note": null,
+                    "savedAt": "2026-12-15T01:02:03.000Z"
+                },
+                {
+                    "word": "학교",
+                    "normalizedForm": null,
+                    "meaning": null,
+                    "partOfSpeech": "noun",
+                    "hanja": null,
+                    "context": "학교에 가요.",
+                    "sourceTitle": "",
+                    "tags": ["nouns"],
+                    "note": null,
+                    "savedAt": ""
+                }
+            ]
+        }"#;
+        assert_eq!(
+            import_backup_text(&database, backup, now).unwrap(),
+            ImportSummary {
+                imported: 2,
+                skipped: 2
+            }
+        );
+        let entries = list(&database).unwrap();
+        assert_eq!(entries.len(), 3);
+        let imported = entries
+            .iter()
+            .find(|entry| entry.word == "개발했다고")
+            .unwrap();
+        assert_eq!(imported.normalized_form.as_deref(), Some("개발하다"));
+        assert_eq!(imported.source_title, "KAIST");
+        assert_eq!(imported.context, "새로운 기술을 개발했다고 밝혔다.");
+        assert_eq!(imported.tags, vec!["reading", "science"]);
+        assert_eq!(
+            imported.created_at,
+            parse_backup_timestamp(Some("2026-12-15T01:02:03.000Z")).unwrap()
+        );
+        let definition = imported.definition.as_ref().unwrap();
+        assert_eq!(definition.term, "개발하다");
+        assert_eq!(definition.text, "develop; exploit");
+        assert_eq!(definition.part_of_speech, "verb");
+        assert_eq!(definition.hanja.as_deref(), Some("開發하다"));
+        assert_eq!(definition.note.as_deref(), Some("Science vocabulary"));
+        assert!(definition.custom);
+        assert!(definition.source_url.is_empty());
+
+        let plain = entries.iter().find(|entry| entry.word == "학교").unwrap();
+        assert_eq!(plain.context, "학교에 가요.");
+        assert_eq!(plain.tags, vec!["nouns"]);
+        assert!(plain.definition.is_none());
+        assert_eq!(plain.created_at, now);
+        assert!(read_review(&database, imported.id).unwrap().is_none());
+        assert!(read_review(&database, plain.id).unwrap().is_none());
+        assert!(read_review(&database, existing.id).unwrap().is_none());
+        let summary = review_summary(&database, now).unwrap();
+        assert_eq!((summary.new_words, summary.new_available), (3, 3));
+    }
+
+    #[test]
+    fn vocabulary_import_rejects_invalid_backups_atomically() {
+        let database = database();
+        let now = 1_700_000_000;
+        let cases = [
+            ("{", "This file is not valid JSON."),
+            (
+                r#"{"format":"other","version":1,"words":[]}"#,
+                "This file is not a Sori vocabulary backup.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":2,"words":[]}"#,
+                "This backup was created by a newer version of Sori.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":0,"words":[]}"#,
+                "Unsupported vocabulary backup version 0.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":1}"#,
+                "The vocabulary backup is missing its words list.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":1,"words":[123]}"#,
+                "Word 1 in the backup is malformed.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":1,"words":[{"word":"학교","context":"학교에 가요."},{"word":" "}]}"#,
+                "Word 2: The word must contain 1–100 characters.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":1,"words":[{"word":"학교","context":"학교에 가요.","tags":[" "]} ]}"#,
+                "Word 1: Use up to 20 tags, each containing 1–50 characters.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":1,"words":[{"word":"학교","context":"학교에 가요.","note":"orphan note"}]}"#,
+                "Word 1: Enter a meaning to save a note.",
+            ),
+        ];
+        for (content, expected) in cases {
+            assert_eq!(
+                import_backup_text(&database, content, now).unwrap_err(),
+                expected
+            );
+            assert!(list(&database).unwrap().is_empty());
+        }
+        assert_eq!(
+            parse_backup_timestamp(Some("1970-01-01T00:00:00Z")),
+            Some(0)
+        );
+        assert_eq!(
+            parse_backup_timestamp(Some("2000-01-01T00:00:00Z")),
+            Some(946_684_800)
+        );
+        assert_eq!(
+            parse_backup_timestamp(Some("2024-02-29T12:00:00Z")),
+            Some(1_709_208_000)
+        );
+        assert_eq!(parse_backup_timestamp(Some("2023-02-29T12:00:00Z")), None);
+        assert_eq!(parse_backup_timestamp(Some("not-a-date")), None);
+
+        let path = std::env::temp_dir().join(format!(
+            "sori-vocabulary-import-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::write(
+            &path,
+            r#"{"format":"sori-vocabulary","version":1,"words":[{"word":"학교","context":"학교에 가요."}]}"#,
+        )
+        .unwrap();
+        let summary = import_backup_file(&database, &path, now).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(
+            summary,
+            ImportSummary {
+                imported: 1,
+                skipped: 0
+            }
+        );
+        assert_eq!(list(&database).unwrap().len(), 1);
     }
 }

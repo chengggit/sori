@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS vocabulary_review (
     lapses INTEGER NOT NULL DEFAULT 0 CHECK (lapses >= 0),
     due_at INTEGER,
     last_reviewed_at INTEGER,
-    review_count INTEGER NOT NULL DEFAULT 0 CHECK (review_count >= 0)
+    review_count INTEGER NOT NULL DEFAULT 0 CHECK (review_count >= 0),
+    introduced_at INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS vocabulary_review_due_at ON vocabulary_review(due_at);

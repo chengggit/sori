@@ -168,16 +168,36 @@ export function exportVocabulary(format: "json" | "csv", content: string) {
   return platform.invoke<string | null>("vocabulary:export", { format, content });
 }
 
+export function openVocabularyBackup() {
+  return platform.invoke<string | null>("dialog:openVocabulary");
+}
+
+export type VocabularyImportSummary = {
+  imported: number;
+  skipped: number;
+};
+
+export function importVocabulary(path: string) {
+  return platform.invoke<VocabularyImportSummary>("vocabulary:import", { path });
+}
+
 export type ReviewGrade = "again" | "hard" | "good" | "easy";
 
 export type ReviewSessionCard = VocabularyEntry & {
   intervals?: ReviewIntervals;
+  isNew?: boolean;
 };
 
 export type ReviewSummary = {
   due: number;
   dueReviews: number;
   newWords: number;
+  newAvailable: number;
+};
+
+export type ReviewSettings = {
+  newCardsPerDay: number;
+  sessionLimit: number;
 };
 
 export type ReviewState = {
@@ -189,6 +209,7 @@ export type ReviewState = {
   dueAt: number | null;
   lastReviewedAt: number | null;
   reviewCount: number;
+  introducedAt?: number | null;
 };
 
 export type ReviewDeck = {
@@ -226,6 +247,14 @@ export type ReviewOverview = ReviewSummary & {
 
 export function reviewSummary() {
   return platform.invoke<ReviewSummary>("review:summary");
+}
+
+export function reviewSettings() {
+  return platform.invoke<ReviewSettings>("review:settings");
+}
+
+export function saveReviewSettings(input: ReviewSettings) {
+  return platform.invoke<ReviewSettings>("review:saveSettings", input);
 }
 
 export function reviewOverview() {

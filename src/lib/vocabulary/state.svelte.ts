@@ -1,6 +1,5 @@
-import { loadLibraryState, editWord, removeWord, exportVocabulary } from "$lib/library/commands";
+import { loadLibraryState, editWord, removeWord } from "$lib/library/commands";
 import { filterEntries, typeOptions } from "./entries";
-import { vocabularyExport, type VocabularyExportFormat } from "./export";
 import type { VocabularyEntry, WordDraft, WordSort } from "./types";
 export class VocabularyModel {
   entries = $state<VocabularyEntry[]>([]);
@@ -14,9 +13,6 @@ export class VocabularyModel {
   error = $state("");
   editError = $state("");
   removeError = $state("");
-  exporting = $state(false);
-  exportMessage = $state("");
-  exportError = $state("");
   private active = true;
   private generation = 0;
   get types() {
@@ -75,25 +71,6 @@ export class VocabularyModel {
     }
     this.busy = false;
     return true;
-  }
-  async export(format: VocabularyExportFormat) {
-    if (this.exporting) return false;
-    const entries = this.filtered;
-    if (!entries.length) return false;
-    this.exporting = true;
-    this.exportError = "";
-    this.exportMessage = "";
-    const reply = await exportVocabulary(format, vocabularyExport(entries, format));
-    if (!this.active) return false;
-    this.exporting = false;
-    if (!reply.ok) {
-      this.exportError = reply.error || "Could not export vocabulary.";
-      return false;
-    }
-    if (reply.data) {
-      this.exportMessage = `Exported ${entries.length} ${entries.length === 1 ? "word" : "words"} as ${format === "json" ? "JSON" : "CSV"}.`;
-    }
-    return Boolean(reply.data);
   }
   async remove(id: number) {
     if (this.busy) return false;

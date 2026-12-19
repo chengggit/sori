@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { Settings, BookOpen, Trash2 } from "@lucide/svelte";
+  import { Settings, BookOpen, GraduationCap, Trash2 } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Checkbox } from "$lib/components/ui/checkbox";
   import { loadEmbedSettings } from "$lib/dictionary/embed-settings";
@@ -13,6 +13,7 @@
   import { DICTIONARY_PACK_CATALOG } from "$lib/dictionary/pack-catalog";
   import GeneralSettings from "./GeneralSettings.svelte";
   import EmbeddedSettings from "./EmbeddedSettings.svelte";
+  import ReviewSettings from "./ReviewSettings.svelte";
   import ReorderableList from "./ReorderableList.svelte";
   import { SettingsModel } from "./state.svelte";
   import type { SettingsCategory } from "./dialog-context";
@@ -76,6 +77,7 @@
   let category = $state<string>(untrack(() => initialCategory));
   const categories = [
     { id: "general", label: "General", icon: Settings },
+    { id: "review", label: "Review", icon: GraduationCap },
     { id: "dictionaries", label: "Analysis", icon: BookOpen },
   ];
   $effect(() => onBusy(model.dictionary.busy));
@@ -103,6 +105,7 @@
     {/each}
   </nav>
   <div class="category" hidden={category !== "general"}><GeneralSettings /></div>
+  <div class="category" hidden={category !== "review"}><ReviewSettings /></div>
   <div class="category" hidden={category !== "dictionaries"}>
     <section class="settings-form" data-testid="dictionary-settings" aria-label="Dictionaries">
       <h2>Dictionaries</h2>

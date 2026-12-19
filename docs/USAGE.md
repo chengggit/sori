@@ -68,8 +68,8 @@ list. The sidebar badge shows how many cards are ready.
 ### Decks
 
 Today's queue shows how many reviews are due today, how many new words are
-waiting, and how many words are saved; **Study Now** reviews all saved words.
-Create decks from **+ New → New deck** as live filters over your saved words:
+available today, and how many words are saved; **Review Now** reviews all saved
+words. Create decks from **+ New → New deck** as live filters over your saved words:
 combine conditions by word, type, tag, source, definition, example, or SRS
 status, with `All` / `Any` groups nested as needed. Cards can match multiple
 decks, and editing or adding a card updates matching decks automatically.
@@ -82,7 +82,7 @@ Use **+ New → New card** to add a saved word directly with its type, definitio
 optional example sentence, tags, and starting SRS status. Example sentences are
 optional for manually added cards.
 
-Select **Study Now** to review all due words first, then up to 10 new words, or
+Select **Review Now** to review all due words first, then up to today's remaining new words, or
 select a filter deck to review only matching cards. Press Space to reveal the
 answer, then grade with 1 (**Again** — the card returns later this session), 2
 (**Hard**), 3 (**Good**), or 4 (**Easy**); the buttons preview the next interval
@@ -90,15 +90,22 @@ for each rating. U undoes the last grade. Cards rotate between word → meaning,
 meaning → word, and a cloze exercise using the saved sentence.
 Scheduling is fully offline and stored per word.
 
+In **Settings → Review**, you can change **New cards per day** (default 10, 0
+pauses new cards; due reviews still appear) and **Cards per session** (0 means
+no limit; due reviews come first). The daily new-card limit is shared across
+decks and resets at local midnight.
+
 ### Browse
 
 Browse shows your saved words with search, filters, and sorting. Click a word
 to see its details, and use the three-dot menu to edit or remove it. Saved words
 keep their context even if you delete the original document or video.
 
-**Export** saves the words currently shown by your search and filters, in their
-current sort order, as JSON (a versioned backup of all entry fields) or CSV
-(spreadsheet-ready, semicolon-separated tags).
+**Settings → Review → Vocabulary backup** exports all saved words as JSON (a
+versioned backup of all entry fields) or CSV (spreadsheet-ready, semicolon-separated
+tags). **Import JSON** merges a JSON backup back into your library, skipping words
+already saved with the same word and context. Imported words start as new cards
+and do not include review schedules or filter decks. CSV is export-only.
 
 ## Dictionaries
 

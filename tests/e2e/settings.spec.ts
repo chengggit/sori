@@ -1,15 +1,28 @@
 import { expect, test, waitForLayoutAnimations, type Page } from "./fixtures";
 
-async function seed(page: Page, route = "/#/settings", failing = false) {
+async function seed(page: Page, route = "/#/settings", failing = false, vocabEntries: any[] = []) {
   await page.addInitScript(
-    ({ failing }) => {
+    ({ failing, vocabEntries }) => {
       const host = window as any;
       host.settingsCore = { provider: "wiktionary", krdict: "", installedPacks: [] as any[] };
       host.settingsFail = failing;
       host.settingsMutationFail = false;
       host.settingsSlow = false;
       host.settingsCalls = [];
+      host.reviewSettings = { newCardsPerDay: 10, sessionLimit: 0 };
+      host.reviewSettingsFail = failing;
+      host.reviewSaveFail = false;
+      host.settingsVocabulary = structuredClone(vocabEntries);
+      host.settingsExports = [];
+      host.settingsExportFail = false;
+      host.settingsExportCancel = false;
+      host.settingsImportCancel = false;
+      host.settingsImportPath = "/tmp/vocabulary-backup.json";
+      host.settingsImportFail = false;
+      host.settingsImportResult = { imported: 0, skipped: 0 };
+      host.settingsImportEntries = [];
       let listeners: ((payload: any) => void)[] = [];
+      host.emitSettingsLibraryChange = () => listeners.forEach((fn) => fn({ name: "library-changed" }));
       host.sori = {
         onEvent: (_channel: string, fn: (payload: any) => void) => {
           listeners.push(fn);
@@ -92,15 +105,60 @@ async function seed(page: Page, route = "/#/settings", failing = false) {
             return null;
           }
           if (name === "dictionaries:cancelDownload") return null;
+          if (name === "review:settings") {
+            if (host.reviewSettingsFail) return fail("Could not read review limits.");
+            return ok({ ...host.reviewSettings });
+          }
+          if (name === "review:saveSettings") {
+            if (host.reviewSaveFail) return fail("Could not save review limits.");
+            if (
+              !Number.isInteger(input.newCardsPerDay) ||
+              input.newCardsPerDay < 0 ||
+              input.newCardsPerDay > 999 ||
+              !Number.isInteger(input.sessionLimit) ||
+              input.sessionLimit < 0 ||
+              input.sessionLimit > 999
+            )
+              return fail("Enter limits between 0 and 999.");
+            host.reviewSettings = {
+              newCardsPerDay: input.newCardsPerDay,
+              sessionLimit: input.sessionLimit,
+            };
+            host.emitSettingsLibraryChange();
+            return ok({ ...host.reviewSettings });
+          }
+          if (name === "vocabulary:export") {
+            if (host.settingsExportFail) throw new Error("Could not save export file.");
+            if (host.settingsExportCancel) return null;
+            host.settingsExports.push({ format: command.format, content: command.content });
+            return `/tmp/vocabulary.${command.format}`;
+          }
+          if (name === "dialog:openVocabulary") {
+            return host.settingsImportCancel ? null : host.settingsImportPath;
+          }
+          if (name === "vocabulary:import") {
+            if (host.settingsImportFail) return fail("Could not import vocabulary backup.");
+            if (host.settingsImportEntries?.length) {
+              host.settingsVocabulary.push(...structuredClone(host.settingsImportEntries));
+              host.emitSettingsLibraryChange();
+            }
+            return ok(structuredClone(host.settingsImportResult));
+          }
           if (name === "library:state")
-            return ok({ documents: [], videos: [], vocabulary: [], youtubeHistory: [], error: "" });
+            return ok({
+              documents: [],
+              videos: [],
+              vocabulary: structuredClone(host.settingsVocabulary ?? []),
+              youtubeHistory: [],
+              error: "",
+            });
           if (name === "youtube:feed") return ok({ videos: [] });
           if (name === "youtube:subscriptions") return ok([]);
           return ok();
         },
       };
     },
-    { failing },
+    { failing, vocabEntries },
   );
   await page.goto(route);
 }
@@ -235,6 +293,7 @@ test("Settings has no Connections category and keeps dictionary controls", async
   await expect(category(page, "Connections")).toHaveCount(0);
   await expect(dialog.getByLabel("YouTube API key", { exact: true })).toHaveCount(0);
   await expect(category(page, "General")).toHaveAttribute("aria-current", "true");
+  await expect(category(page, "Review")).toBeVisible();
   await expect(category(page, "Analysis")).toBeVisible();
   await category(page, "Analysis").click();
   await expect(dialog.getByTestId("dictionary-settings")).toBeVisible();
@@ -465,4 +524,214 @@ test("Appearance dropdown aligns with trigger and toggles properly when page is 
 
   await chooseAppearance(page, "Dark");
   await expect(page.locator("html")).toHaveClass(/dark/);
+});
+
+test("Review limits load, validate and save through the core", async ({ page }) => {
+  await seed(page);
+  await category(page, "Review").click();
+  const section = page.getByTestId("review-settings");
+  await expect(section).toBeVisible();
+  const newCards = page.getByTestId("review-new-cards");
+  const sessionLimit = page.getByTestId("review-session-limit");
+  await expect(newCards).toHaveValue("10");
+  await expect(sessionLimit).toHaveValue("0");
+  const newCardsBox = (await newCards.boundingBox())!;
+  const sessionLimitBox = (await sessionLimit.boundingBox())!;
+  expect(Math.abs(newCardsBox.y - sessionLimitBox.y)).toBeLessThanOrEqual(1);
+  await expect(page.getByTestId("review-export-json")).toBeDisabled();
+  await expect(page.getByTestId("review-export-csv")).toBeDisabled();
+  await expect(page.getByTestId("review-import")).toBeEnabled();
+
+  await newCards.fill("15");
+  await newCards.press("Tab");
+  await expect(page.getByTestId("review-limits-status")).toHaveText("Review limits saved.");
+  await expect
+    .poll(() => page.evaluate(() => (window as any).reviewSettings))
+    .toEqual({ newCardsPerDay: 15, sessionLimit: 0 });
+
+  await sessionLimit.fill("25");
+  await sessionLimit.press("Tab");
+  await expect
+    .poll(() => page.evaluate(() => (window as any).reviewSettings))
+    .toEqual({ newCardsPerDay: 15, sessionLimit: 25 });
+
+  await newCards.fill("1000");
+  await newCards.press("Tab");
+  await expect(page.getByTestId("review-limits-error")).toHaveText(
+    "Enter a new-card limit between 0 and 999.",
+  );
+  await expect
+    .poll(() => page.evaluate(() => (window as any).reviewSettings))
+    .toEqual({ newCardsPerDay: 15, sessionLimit: 25 });
+
+  await newCards.fill("7");
+  await newCards.press("Tab");
+  await expect(page.getByTestId("review-limits-error")).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => (window as any).reviewSettings))
+    .toEqual({ newCardsPerDay: 7, sessionLimit: 25 });
+
+  await page.evaluate(() => {
+    (window as any).reviewSaveFail = true;
+  });
+  await sessionLimit.fill("9");
+  await sessionLimit.press("Tab");
+  await expect(page.getByTestId("review-limits-error")).toHaveText("Could not save review limits.");
+  await expect
+    .poll(() => page.evaluate(() => (window as any).reviewSettings))
+    .toEqual({ newCardsPerDay: 7, sessionLimit: 25 });
+});
+
+test("Review limits load failures retry independently", async ({ page }) => {
+  await seed(page, "/#/settings", true);
+  await category(page, "Review").click();
+  const section = page.getByTestId("review-settings");
+  await expect(section.getByRole("alert")).toContainText("Could not read review limits.");
+  await page.evaluate(() => {
+    (window as any).reviewSettingsFail = false;
+  });
+  await section.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.getByTestId("review-new-cards")).toHaveValue("10");
+  await expect(page.getByTestId("review-session-limit")).toHaveValue("0");
+});
+
+test("Vocabulary backup exports all saved words and imports JSON with duplicate skip", async ({
+  page,
+}) => {
+  const entries = [
+    {
+      id: 1,
+      word: "개발했다고",
+      normalizedForm: "개발하다",
+      documentId: 1,
+      sourceTitle: "KAIST",
+      context: "새로운 기술을 개발했다고 밝혔다.",
+      createdAt: 1795800000,
+      definition: {
+        term: "개발하다",
+        partOfSpeech: "verb",
+        hanja: "開發하다",
+        text: "develop; exploit",
+        sourceUrl: "https://krdict.korean.go.kr/eng",
+        note: "Science vocabulary",
+      },
+      tags: ["reading", "science"],
+    },
+    {
+      id: 2,
+      word: "학교",
+      normalizedForm: null,
+      documentId: null,
+      sourceTitle: "한국 생활",
+      context: "학교에 갔어요.",
+      createdAt: 1795800020,
+      definition: null,
+      tags: ["nouns"],
+    },
+  ];
+  await seed(page, "/#/settings", false, entries);
+  await category(page, "Review").click();
+  const exportJson = page.getByTestId("review-export-json");
+  const exportCsv = page.getByTestId("review-export-csv");
+  const importButton = page.getByTestId("review-import");
+  await expect(exportJson).toBeEnabled();
+  await expect(exportCsv).toBeEnabled();
+
+  await exportJson.click();
+  await expect(page.getByTestId("review-backup-status")).toHaveText("Exported 2 words as JSON.");
+  const jsonExport = await page.evaluate(() => (window as any).settingsExports.at(-1));
+  expect(jsonExport.format).toBe("json");
+  const parsed = JSON.parse(jsonExport.content);
+  expect(parsed.format).toBe("sori-vocabulary");
+  expect(parsed.version).toBe(1);
+  expect(parsed.words).toHaveLength(2);
+  expect(parsed.words[0]).toMatchObject({
+    word: "개발했다고",
+    normalizedForm: "개발하다",
+    meaning: "develop; exploit",
+    partOfSpeech: "verb",
+    hanja: "開發하다",
+    context: "새로운 기술을 개발했다고 밝혔다.",
+    sourceTitle: "KAIST",
+    tags: ["reading", "science"],
+    note: "Science vocabulary",
+  });
+  expect(Number.isNaN(Date.parse(parsed.words[0].savedAt))).toBe(false);
+
+  await exportCsv.click();
+  await expect(page.getByTestId("review-backup-status")).toHaveText("Exported 2 words as CSV.");
+  const csvExport = await page.evaluate(() => (window as any).settingsExports.at(-1));
+  expect(csvExport.format).toBe("csv");
+  expect(csvExport.content.startsWith("\ufeffWord,Normalized form,Meaning")).toBe(true);
+  expect(csvExport.content).toContain("reading; science");
+
+  await page.evaluate(() => {
+    (window as any).settingsExportCancel = true;
+  });
+  await exportJson.click();
+  await expect(page.getByTestId("review-backup-status")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).settingsExports.length)).toBe(2);
+
+  await page.evaluate(() => {
+    (window as any).settingsExportCancel = false;
+    (window as any).settingsExportFail = true;
+  });
+  await exportCsv.click();
+  await expect(page.getByTestId("review-backup-error")).toHaveText("Could not save export file.");
+  await page.evaluate(() => {
+    (window as any).settingsExportFail = false;
+  });
+
+  await page.evaluate(() => {
+    (window as any).settingsImportCancel = true;
+  });
+  await importButton.click();
+  await expect(page.getByTestId("review-backup-status")).toHaveCount(0);
+  await expect(page.getByTestId("review-backup-error")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as any).settingsCalls.filter((call: any) => call.name === "vocabulary:import").length,
+    ),
+  ).toBe(0);
+
+  await page.evaluate((base) => {
+    const host = window as any;
+    host.settingsImportCancel = false;
+    host.settingsImportResult = { imported: 2, skipped: 1 };
+    host.settingsImportEntries = [
+      { ...base, id: 3, word: "새 단어", context: "새 단어야." },
+      { ...base, id: 4, word: "또 다른", context: "또 다른 단어." },
+    ];
+  }, entries[1]);
+  await importButton.click();
+  await expect(page.getByTestId("review-backup-status")).toHaveText(
+    "Imported 2 words. Skipped 1 word already saved.",
+  );
+  const importCall = await page.evaluate(() =>
+    (window as any).settingsCalls.filter((call: any) => call.name === "vocabulary:import").at(-1),
+  );
+  expect(importCall.input).toEqual({ path: "/tmp/vocabulary-backup.json" });
+
+  await exportJson.click();
+  await expect(page.getByTestId("review-backup-status")).toHaveText("Exported 4 words as JSON.");
+  const mergedExport = await page.evaluate(() => (window as any).settingsExports.at(-1));
+  expect(JSON.parse(mergedExport.content).words).toHaveLength(4);
+
+  await page.evaluate(() => {
+    (window as any).settingsImportResult = { imported: 0, skipped: 2 };
+    (window as any).settingsImportEntries = [];
+  });
+  await importButton.click();
+  await expect(page.getByTestId("review-backup-status")).toHaveText(
+    "No new words imported; skipped 2 words already saved.",
+  );
+
+  await page.evaluate(() => {
+    (window as any).settingsImportFail = true;
+  });
+  await importButton.click();
+  await expect(page.getByTestId("review-backup-error")).toHaveText(
+    "Could not import vocabulary backup.",
+  );
 });

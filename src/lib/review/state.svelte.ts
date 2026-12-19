@@ -21,6 +21,8 @@ export class ReviewModel {
   gradeError = $state("");
   lastGrade = $state<{ entryId: number; requeued: boolean } | null>(null);
   gradedCount = $state(0);
+  sessionDue = $state(0);
+  sessionNew = $state(0);
   private active = true;
   get current(): ReviewCard | null {
     return this.cards[this.index] ?? null;
@@ -47,13 +49,15 @@ export class ReviewModel {
     this.error = "";
     const reply = await reviewSession(deck);
     if (!this.active) return;
-    this.loading = false;
     if (!reply.ok) {
+      this.loading = false;
       this.error = reply.error || "Could not load review cards.";
       return;
     }
     const entries = reply.data ?? [];
     this.cards = buildCards(entries);
+    this.sessionNew = entries.filter((entry) => entry.isNew).length;
+    this.sessionDue = entries.length - this.sessionNew;
     const intervals: Record<number, ReviewIntervals> = {};
     for (const entry of entries) {
       if (entry.intervals) intervals[entry.id] = entry.intervals;
@@ -64,7 +68,8 @@ export class ReviewModel {
     this.lastGrade = null;
     this.gradedCount = 0;
     this.gradeError = "";
-    void this.loadSummary();
+    await this.loadSummary();
+    this.loading = false;
   }
   reveal() {
     if (this.current && !this.revealed) this.revealed = true;

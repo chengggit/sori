@@ -327,9 +327,23 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             library()?.edit_word(id, input)
         })()),
         "vocabulary:create" => bridge::reply((|| library()?.create_card(payload.clone()))()),
+        "vocabulary:import" => bridge::reply((|| {
+            let path = text(payload, "path")?;
+            library()?.import_vocabulary(path)
+        })()),
         "vocabulary:remove" => bridge::reply((|| {
             let id = number(payload, "id")?;
             library()?.remove_word(id)
+        })()),
+        "review:settings" => bridge::reply((|| {
+            let connection = library()?.connection()?;
+            vocabulary::review_settings(&connection)
+        })()),
+        "review:saveSettings" => bridge::reply((|| {
+            let settings: vocabulary::ReviewSettings = serde_json::from_value(payload.clone())
+                .map_err(|_| "Provide valid review limits.".to_string())?;
+            let connection = library()?.connection()?;
+            vocabulary::save_review_settings(&connection, settings)
         })()),
         "review:summary" => bridge::reply((|| {
             let connection = library()?.connection()?;
