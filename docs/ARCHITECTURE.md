@@ -61,21 +61,21 @@ application and a Cargo workspace.
 
 ## Rust services
 
-| Module                                                | Responsibility                                                       |
-| ----------------------------------------------------- | -------------------------------------------------------------------- |
-| `db.rs`, `schema.sql`                                 | SQLite initialization and schema updates                             |
-| `library_service.rs`                                  | library state and domain operations; no UI dependency                |
-| `documents.rs`, `document_import.rs`                  | TXT/PDF import validation and storage                                |
-| `vocabulary.rs`                                       | saved words, meanings, tags, source snapshots, review scheduling     |
-| `review_filter.rs`                                    | saved review-deck filter trees, validation and card matching         |
-| `nlp.rs`                                              | dedicated Kiwi thread with UTF-16 token offsets                      |
-| `progress.rs`                                         | reading positions                                                    |
-| `video_library.rs`                                    | canonical video paths, FFmpeg/FFprobe helpers, checkpoints           |
-| `library_jobs.rs`                                     | background thumbnail and metadata jobs                               |
-| `subtitles.rs`, `video_transcript.rs`                 | subtitle extraction helpers and attached TXT transcripts             |
-| `youtube.rs` + `youtube/*`                            | HTTP, parsing, settings, local store                                 |
-| `dictionary_pack.rs`, `providers.rs`, `dictionary.rs` | Offline pack lookup, provider order settings, shared Definition type |
-| `youtube_transcript.rs`                               | caption validation, attached text, persistent cache                  |
+| Module                                                | Responsibility                                                                             |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `db.rs`, `schema.sql`                                 | SQLite initialization and schema updates                                                   |
+| `library_service.rs`                                  | library state and domain operations; no UI dependency                                      |
+| `documents.rs`, `document_import.rs`                  | TXT/PDF import validation and storage                                                      |
+| `vocabulary.rs`                                       | saved words, meanings, tags, source snapshots, review scheduling, limits and backup import |
+| `review_filter.rs`                                    | saved review-deck filter trees, validation and card matching                               |
+| `nlp.rs`                                              | dedicated Kiwi thread with UTF-16 token offsets                                            |
+| `progress.rs`                                         | reading positions                                                                          |
+| `video_library.rs`                                    | canonical video paths, FFmpeg/FFprobe helpers, checkpoints                                 |
+| `library_jobs.rs`                                     | background thumbnail and metadata jobs                                                     |
+| `subtitles.rs`, `video_transcript.rs`                 | subtitle extraction helpers and attached TXT transcripts                                   |
+| `youtube.rs` + `youtube/*`                            | HTTP, parsing, settings, local store                                                       |
+| `dictionary_pack.rs`, `providers.rs`, `dictionary.rs` | Offline pack lookup, provider order settings, shared Definition type                       |
+| `youtube_transcript.rs`                               | caption validation, attached text, persistent cache                                        |
 
 Renderer-side helpers live in `src/lib`: `reader/{tokens,breakdown,progress}.ts`
 split bounded passages and group tokens; `video/subtitles.ts` parses SRT/VTT;
@@ -96,12 +96,12 @@ Rust keeps only bounded subprocess output.
 
 ## Renderer-owned state
 
-| Area                | Owner                                                                 | Boundary                                                                                                                                                                                                        |
-| ------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Settings / welcome  | `SettingsContent.svelte`, `lib/onboarding`                            | Dictionary provider order/enablement lives in Rust `app_settings`. Only UI preferences are persisted in the renderer. Mutations emit `settings-changed`.                                                        |
-| Analysis            | `AnalysisPanel.svelte`, `analysis/state.svelte.ts`, `WordForm.svelte` | Superseded requests discarded; enabled dictionary providers are tried in priority order until one has a definition. Storage rules stay in Rust.                                                                 |
-| Explore / discovery | Subscriptions and Discovery models                                    | Search results are in-memory; SQLite writes go through Rust commands. Feed ordering and the stored Shuffle/Newest preference live in `lib/youtube/feed.ts` and `feed-order.ts`.                                 |
-| History             | `lib/history`                                                         | Sorts native watch timestamps; display titles and YouTube artwork are derived in the renderer, while Rust lookups enrich duration and local thumbnail presence. Missing local media stays listed with an error. |
+| Area                | Owner                                                                 | Boundary                                                                                                                                                                                                                               |
+| ------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings / welcome  | `SettingsContent.svelte`, `lib/onboarding`                            | Dictionary provider order/enablement, review limits and vocabulary backup live in Rust `app_settings`/SQLite. Only UI preferences are persisted in the renderer. Mutations emit `settings-changed` or `library-changed` notifications. |
+| Analysis            | `AnalysisPanel.svelte`, `analysis/state.svelte.ts`, `WordForm.svelte` | Superseded requests discarded; enabled dictionary providers are tried in priority order until one has a definition. Storage rules stay in Rust.                                                                                        |
+| Explore / discovery | Subscriptions and Discovery models                                    | Search results are in-memory; SQLite writes go through Rust commands. Feed ordering and the stored Shuffle/Newest preference live in `lib/youtube/feed.ts` and `feed-order.ts`.                                                        |
+| History             | `lib/history`                                                         | Sorts native watch timestamps; display titles and YouTube artwork are derived in the renderer, while Rust lookups enrich duration and local thumbnail presence. Missing local media stays listed with an error.                        |
 
 The KRDict website view keeps a separate session; other embedded dictionary
 frames are HTTPS iframes with an Open in browser fallback. IPC and managed

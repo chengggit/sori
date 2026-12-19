@@ -87,13 +87,16 @@
         <p class="queue-summary" data-testid="review-queue-summary">
           <span><strong data-testid="review-queue-due">{overview.dueReviews}</strong> due today</span>
           <span class="dot" aria-hidden="true">·</span>
-          <span><strong data-testid="review-queue-new">{overview.newWords}</strong> new</span>
+          <span><strong data-testid="review-queue-new">{overview.newAvailable}</strong> new today</span>
           <span class="dot" aria-hidden="true">·</span>
           <span class="saved">
             <strong data-testid="review-queue-saved">{overview.savedWords}</strong> saved
             {overview.savedWords === 1 ? "word" : "words"}
           </span>
         </p>
+        {#if overview.newWords > 0 && overview.newAvailable === 0}
+          <p class="queue-hint" data-testid="review-new-limit-hint">Daily new-card limit reached.</p>
+        {/if}
       </div>
       <Button
         data-testid="review-study-now"
@@ -320,6 +323,11 @@
   }
   .saved strong {
     color: var(--foreground);
+  }
+  .queue-hint {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--muted-foreground);
   }
   .deck-section {
     display: flex;

@@ -14,6 +14,7 @@ const commands = Object.freeze([
   "dialog:openImage",
   "dialog:openVideo",
   "dialog:openTranscript",
+  "dialog:openVocabulary",
   "vocabulary:export",
   "video:expose",
   "video:release",

@@ -35,7 +35,7 @@
   >
     <Sheet.Header class="shrink-0 border-b border-border p-5">
       <Sheet.Title class="text-lg">Settings</Sheet.Title><Sheet.Description class="sr-only">
-        Appearance, reading and dictionaries.
+        Appearance, review and dictionaries.
       </Sheet.Description>
     </Sheet.Header>
     {#if contentMounted}<SettingsContent

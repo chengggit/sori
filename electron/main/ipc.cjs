@@ -91,6 +91,19 @@ module.exports = function registerIpc(handle, native) {
     });
     return result.canceled ? null : result.filePaths[0];
   });
+  handle("dialog:openVocabulary", async (event) => {
+    const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
+      title: "Import vocabulary backup",
+      properties: ["openFile"],
+      filters: [{ name: "JSON backup", extensions: ["json"] }],
+    });
+    if (result.canceled) return null;
+    const path = result.filePaths[0];
+    if (!path.toLowerCase().endsWith(".json")) {
+      throw new Error("Choose a .json vocabulary backup.");
+    }
+    return path;
+  });
   handle("dialog:openVideo", async (event) => {
     const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
       title: "Import a video",
@@ -305,7 +318,7 @@ module.exports = function registerIpc(handle, native) {
       }
       if (
         reply.ok &&
-        /^(document:(add|import|update|rename|setThumbnail|removeThumbnail|remove)|video:(import|rename|setThumbnail|removeThumbnail|remove|saveProgress|saveSubtitles)|vocabulary:(save|edit|remove|create)|review:(grade|undo|createDeck|updateDeck|deleteDeck)|progress:saveDocument)$/.test(
+        /^(document:(add|import|update|rename|setThumbnail|removeThumbnail|remove)|video:(import|rename|setThumbnail|removeThumbnail|remove|saveProgress|saveSubtitles)|vocabulary:(save|edit|remove|create|import)|review:(grade|undo|createDeck|updateDeck|deleteDeck|saveSettings)|progress:saveDocument)$/.test(
           command,
         )
       ) {

@@ -93,12 +93,28 @@ fn set_schema_version(connection: &Connection, version: i64) -> Result<(), Strin
         .map_err(|error| error.to_string())
 }
 
+/// Repair a v4 library whose review table predates the introduction timestamp.
+fn ensure_introduced_at_column(connection: &Connection) -> Result<(), String> {
+    if !has_column(connection, "vocabulary_review", "introduced_at")? {
+        connection
+            .execute(
+                "ALTER TABLE vocabulary_review ADD COLUMN introduced_at INTEGER",
+                [],
+            )
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
 fn initialize_schema(connection: &mut Connection) -> Result<(), String> {
     let version = schema_version(connection)?;
     if version > SCHEMA_VERSION {
         return Err(newer_schema_error(version));
     }
     if version == SCHEMA_VERSION {
+        if version == 4 {
+            ensure_introduced_at_column(connection)?;
+        }
         return Ok(());
     }
     let rebuild_vocabulary =
@@ -196,6 +212,7 @@ fn migrate_v3_to_v4(transaction: &rusqlite::Transaction<'_>) -> Result<(), Strin
     transaction
         .execute_batch(include_str!("schema.sql"))
         .map_err(|error| error.to_string())?;
+    ensure_introduced_at_column(transaction)?;
     if vocabulary_has_context_check(transaction)? {
         transaction
             .execute_batch(
@@ -313,6 +330,38 @@ mod tests {
             .unwrap();
         assert_eq!(version, 0);
         assert!(!connection.table_exists(None, "documents").unwrap());
+    }
+
+    #[test]
+    fn repairs_v4_review_table_missing_introduced_at() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE vocabulary_review (
+                     vocabulary_id INTEGER PRIMARY KEY,
+                     ease REAL NOT NULL DEFAULT 2.5,
+                     interval_seconds INTEGER NOT NULL DEFAULT 0,
+                     repetitions INTEGER NOT NULL DEFAULT 0,
+                     lapses INTEGER NOT NULL DEFAULT 0,
+                     due_at INTEGER,
+                     last_reviewed_at INTEGER,
+                     review_count INTEGER NOT NULL DEFAULT 0
+                 );
+                 INSERT INTO vocabulary_review (vocabulary_id, review_count) VALUES (1, 3);
+                 PRAGMA user_version = 4;",
+            )
+            .unwrap();
+        initialize_schema(&mut connection).unwrap();
+        assert_eq!(schema_version(&connection).unwrap(), 4);
+        assert!(has_column(&connection, "vocabulary_review", "introduced_at").unwrap());
+        let row: (i64, Option<i64>) = connection
+            .query_row(
+                "SELECT review_count, introduced_at FROM vocabulary_review WHERE vocabulary_id = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(row, (3, None));
     }
 
     #[test]
@@ -499,6 +548,7 @@ mod tests {
         let connection = database.connect().unwrap();
         assert_eq!(schema_version(&connection).unwrap(), 4);
         assert!(connection.table_exists(None, "review_decks").unwrap());
+        assert!(has_column(&connection, "vocabulary_review", "introduced_at").unwrap());
         for (table, expected) in [
             ("vocabulary_meanings", 1),
             ("vocabulary_tags", 1),

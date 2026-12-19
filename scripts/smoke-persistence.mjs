@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -89,6 +89,50 @@ try {
   state = await call("library:state");
   if (state.vocabulary.length !== 1 || state.vocabulary[0].id !== card.id) {
     throw new Error("Deleting a deck removed its cards.");
+  }
+
+  const savedLimits = await call("review:saveSettings", {
+    newCardsPerDay: 4,
+    sessionLimit: 25,
+  });
+  const limits = await call("review:settings");
+  if (savedLimits.newCardsPerDay !== 4 || limits.newCardsPerDay !== 4 || limits.sessionLimit !== 25) {
+    throw new Error("Review limits were not saved.");
+  }
+  const backupPath = join(directory, "backup.json");
+  writeFileSync(
+    backupPath,
+    JSON.stringify({
+      format: "sori-vocabulary",
+      version: 1,
+      exportedAt: "2026-12-15T00:00:00.000Z",
+      words: [
+        {
+          word: "가방",
+          normalizedForm: null,
+          meaning: "bag",
+          partOfSpeech: "noun",
+          hanja: null,
+          context: "가방을 샀어요.",
+          sourceTitle: "쇼핑",
+          tags: ["reading"],
+          note: null,
+          savedAt: "2026-12-15T00:00:00.000Z",
+        },
+      ],
+    }),
+  );
+  const imported = await call("vocabulary:import", { path: backupPath });
+  const duplicate = await call("vocabulary:import", { path: backupPath });
+  state = await call("library:state");
+  if (
+    imported.imported !== 1 ||
+    imported.skipped !== 0 ||
+    duplicate.imported !== 0 ||
+    duplicate.skipped !== 1 ||
+    state.vocabulary.length !== 2
+  ) {
+    throw new Error("Vocabulary backup import did not persist or skip duplicates.");
   }
 
   console.log("Persistence smoke: OK");

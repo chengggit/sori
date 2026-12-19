@@ -472,6 +472,14 @@ impl LibraryService {
         self.change_vocabulary(|connection| vocabulary::remove(connection, id))
     }
 
+    pub fn import_vocabulary(&mut self, path: String) -> Result<vocabulary::ImportSummary, String> {
+        let connection = self.connection()?;
+        let summary =
+            vocabulary::import_backup_file(&connection, Path::new(&path), vocabulary::now_unix())?;
+        self.refresh_vocabulary()?;
+        Ok(summary)
+    }
+
     pub fn connection(&self) -> Result<Connection, String> {
         self.database
             .as_ref()

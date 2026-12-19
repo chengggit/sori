@@ -18,6 +18,8 @@ async function seed(page: Page, mode: SeedMode = "normal") {
       host.reviewDecks = [];
       host.reviewStates = new Map();
       host.reviewSnapshot = null;
+      host.reviewSettings = { newCardsPerDay: 10, sessionLimit: 0 };
+      host.reviewSettingsFail = false;
       host.reviewEntries =
         mode === "empty"
           ? []
@@ -253,6 +255,13 @@ async function seed(page: Page, mode: SeedMode = "normal") {
         }
         return matchesOperator(candidates, node.operator, node.value);
       };
+      const introducedToday = () =>
+        [...host.reviewStates.values()].filter((state: any) => state.introducedAt != null).length;
+      const newAvailable = (newWords: number) =>
+        Math.min(
+          newWords,
+          Math.max(0, (host.reviewSettings?.newCardsPerDay ?? 10) - introducedToday()),
+        );
       const summary = () => {
         const dueReviews = host.reviewEntries.filter((entry: any) => {
           const state = host.reviewStates.get(entry.id);
@@ -261,7 +270,13 @@ async function seed(page: Page, mode: SeedMode = "normal") {
         const newWords = host.reviewEntries.filter(
           (entry: any) => !host.reviewStates.has(entry.id),
         ).length;
-        return { due: dueReviews + Math.min(newWords, 10), dueReviews, newWords };
+        const available = newAvailable(newWords);
+        return {
+          due: dueReviews + available,
+          dueReviews,
+          newWords,
+          newAvailable: available,
+        };
       };
       const deckRows = () =>
         [...host.reviewDecks]
@@ -308,9 +323,13 @@ async function seed(page: Page, mode: SeedMode = "normal") {
         const fresh = entries
           .filter((entry: any) => !host.reviewStates.has(entry.id))
           .sort((a: any, b: any) => a.createdAt - b.createdAt || a.id - b.id)
-          .slice(0, 10);
-        return [...due, ...fresh].map((entry: any) => ({
+          .slice(0, newAvailable(Number.MAX_SAFE_INTEGER));
+        let combined = [...due, ...fresh];
+        const limit = host.reviewSettings?.sessionLimit ?? 0;
+        if (limit > 0) combined = combined.slice(0, limit);
+        return combined.map((entry: any) => ({
           ...entry,
+          isNew: !host.reviewStates.has(entry.id),
           intervals: intervalsFor(entry),
         }));
       };
@@ -324,6 +343,30 @@ async function seed(page: Page, mode: SeedMode = "normal") {
           const name = channel === "core:invoke" ? command : channel;
           const input = channel === "core:invoke" ? payload : command;
           host.reviewCalls.push({ name, input });
+          if (name === "review:settings") {
+            if (host.reviewSettingsFail)
+              return { ok: false, data: null, error: "Could not read review limits." };
+            return { ok: true, data: { ...host.reviewSettings }, error: "" };
+          }
+          if (name === "review:saveSettings") {
+            if (host.reviewSettingsFail)
+              return { ok: false, data: null, error: "Could not save review limits." };
+            if (
+              !Number.isInteger(input.newCardsPerDay) ||
+              input.newCardsPerDay < 0 ||
+              input.newCardsPerDay > 999 ||
+              !Number.isInteger(input.sessionLimit) ||
+              input.sessionLimit < 0 ||
+              input.sessionLimit > 999
+            )
+              return { ok: false, data: null, error: "Enter limits between 0 and 999." };
+            host.reviewSettings = {
+              newCardsPerDay: input.newCardsPerDay,
+              sessionLimit: input.sessionLimit,
+            };
+            host.emitLibraryChange();
+            return { ok: true, data: { ...host.reviewSettings }, error: "" };
+          }
           if (name === "review:summary") return { ok: true, data: summary(), error: "" };
           if (name === "review:overview") {
             if (host.reviewOverviewFail)
@@ -446,6 +489,7 @@ async function seed(page: Page, mode: SeedMode = "normal") {
               dueAt: now + interval,
               lastReviewedAt: now,
               reviewCount: (previous?.reviewCount ?? 0) + 1,
+              introducedAt: previous ? (previous.introducedAt ?? null) : now,
             };
             host.reviewStates.set(id, state);
             host.emitLibraryChange();
@@ -545,6 +589,7 @@ test("Review Decks starts study sessions and grades keyboard-first across modes"
   await expect(page.getByTestId("review-deck-name")).toHaveText("All Saved Words");
   await expect(page.getByTestId("review-tab-decks")).toHaveCount(0);
   await expect(page.getByRole("progressbar", { name: "Session progress" })).toBeVisible();
+  await expect(page.locator(".progress-meta")).toContainText("0 due · 3 new");
   const headerBounds = await page.evaluate(() => {
     const bounds = (selector: string) =>
       document.querySelector(selector)?.getBoundingClientRect().toJSON();
@@ -924,6 +969,39 @@ test("Review session empty state links back to Browse", async ({ page }) => {
   await page.getByTestId("review-empty-vocabulary").click();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/review/browse");
   await expect(page.getByTestId("vocabulary-page")).toBeVisible();
+});
+
+test("Daily new-card limit and session size change the review queue", async ({ page }) => {
+  await seed(page);
+  await expect(page.getByTestId("review-queue-new")).toHaveText("3");
+  await page.evaluate(() => {
+    const host = window as any;
+    host.reviewSettings = { newCardsPerDay: 0, sessionLimit: 0 };
+    host.emitLibraryChange();
+  });
+  await expect(page.getByTestId("review-queue-new")).toHaveText("0");
+  await expect(page.getByTestId("review-queue-due")).toHaveText("0");
+  await expect(page.getByTestId("review-new-limit-hint")).toHaveText("Daily new-card limit reached.");
+  await expect(page.getByTestId("review-study-now")).toBeDisabled();
+  await expect(page.getByTestId("nav-review-due")).toHaveCount(0);
+
+  await page.evaluate(() => {
+    location.hash = "#/review/session";
+  });
+  await expect(page.getByTestId("review-empty")).toContainText("Daily new-card limit reached");
+  await expect(page.getByTestId("review-empty")).not.toContainText("Nothing due");
+
+  await page.evaluate(() => {
+    const host = window as any;
+    host.reviewSettings = { newCardsPerDay: 10, sessionLimit: 1 };
+    host.emitLibraryChange();
+    location.hash = "#/review";
+  });
+  await expect(page.getByTestId("review-study-now")).toBeEnabled();
+  await expect(page.getByTestId("review-new-limit-hint")).toHaveCount(0);
+  await page.getByTestId("review-study-now").click();
+  await expect(page.getByTestId("review-progress")).toContainText("Card 1 of 1");
+  await expect(page.locator(".progress-meta")).toContainText("0 due · 1 new");
 });
 
 test("Review overview and session load errors have working retries", async ({ page }) => {

@@ -50,7 +50,7 @@ src/
     analysis/       # lookup requests, retained sidebar and content transform motion
     vocabulary/     # Browse list/details state, JSON/CSV export and shared word form
     review/         # filter decks, Review tabs, flashcard sessions and card building (modes, cloze)
-    settings/       # shared settings sheet/route, controls and request state
+    settings/       # shared settings sheet/route, review limits, vocabulary backup and request state
     dictionary/     # lookup helpers, per-document cache, settings and website panels
     library/        # command wrappers, refresh/thumbnail state and media cards
     video/          # playback, subtitles and command wrappers
