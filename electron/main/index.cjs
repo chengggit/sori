@@ -41,7 +41,21 @@ protocol.registerSchemesAsPrivileged([
 const isDev = !app.isPackaged;
 const smoke = process.argv.includes("--smoke");
 const smokeHash = process.env.SORI_SMOKE_HASH;
-const devOrigin = "http://127.0.0.1:5173";
+// --port=<n> selects the Vite dev server port for unpackaged launches
+// (npm run dev:electron passes the default 5173). A second instance can run
+// its own Vite on another port and pass it here; SORI_DEV_PORT is a fallback.
+const portArgIndex = process.argv.indexOf("--port");
+const devPort =
+  process.argv.find((arg) => arg.startsWith("--port="))?.slice("--port=".length) ||
+  (portArgIndex >= 0 ? process.argv[portArgIndex + 1] : null) ||
+  process.env.SORI_DEV_PORT ||
+  null;
+if (isDev && !/^\d+$/.test(devPort ?? "")) {
+  throw new Error(
+    "Development launch needs --port=<n> for the Vite server (see DEVELOPING.md) or use npm run dev.",
+  );
+}
+const devOrigin = devPort ? `http://127.0.0.1:${devPort}` : null;
 const devUrl = `${devOrigin}/`;
 const distRoot = join(app.getAppPath(), "dist");
 const pageUrl = isDev ? devUrl : `${APP_ORIGIN}/index.html`;
@@ -121,7 +135,7 @@ app.whenReady().then(() => {
   protocol.handle("sori-thumbnail", serveThumbnail);
   protocol.handle("sori-pdf", servePdf);
   protocol.handle("sori-media", serveMedia);
-  applyCsp(isDev);
+  applyCsp(isDev, devOrigin);
   applyYouTubeReferrer();
   registerIpc((channel, listener) => handle(pageUrl, channel, listener), native);
   createWindow();

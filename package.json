@@ -16,7 +16,7 @@
     "test:smoke": "npm run test:native && npm run test:persistence && npm run test:migration && npm run test:http-bridge && npm run test:thumbnail",
 
     "dev:vite": "vite --host 127.0.0.1 --port 5173",
-    "dev:electron": "concurrently -k -n vite,electron -c cyan,green \"npm:dev:vite\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "dev:electron": "concurrently -k -n vite,electron -c cyan,green \"npm:dev:vite\" \"wait-on http://127.0.0.1:5173 && electron . --port=5173\"",
 
     "format": "prettier --write .",
     "format:check": "prettier --check .",

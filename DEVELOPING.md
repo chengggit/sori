@@ -176,6 +176,12 @@ unused. Review findings and remediate them deliberately; the scripts do not run
 ## Additional options
 
 - `SORI_DATA_DIR=/path/to/dir` — use a different library directory.
+- `--port=<n>` (Electron launch flag, e.g. `electron . --port=5174`) — load
+  the dev renderer from a Vite server on a non-default localhost port, so two
+  dev instances can run side by side; `npm run dev:electron` passes the
+  default `--port=5173`. The second server must be started separately, e.g.
+  `npx vite --host 127.0.0.1 --port 5174`. `SORI_DEV_PORT` is accepted as a
+  fallback when the flag is absent.
 - `SORI_SMOKE_HASH=<route>` — internal harness for packaged smoke checks.
 - `KIWI_DESTINATION=/path/to/kiwi` — override the setup resource directory.
 - `SORI_ALLOW_DOWNLOADS=OFF` — require already prepared Kiwi resources; setup
