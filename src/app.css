@@ -44,6 +44,104 @@
   --font-sans: var(--font-ui);
 }
 
+/* Type roles from docs/DESIGN.md: one utility per role. Set a role on the
+   element that owns the text, never on a wrapper. */
+@utility type-display {
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+@utility type-prompt {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+@utility type-heading {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+@utility type-title {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+@utility type-card-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+@utility type-body-lg {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  color: var(--foreground);
+}
+
+@utility type-body {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--foreground);
+}
+
+/* Latin runs at 500; Korean runs (lang="ko") at 600. */
+@utility type-media-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--foreground);
+
+  &:lang(ko) {
+    font-weight: 600;
+  }
+
+  & :lang(ko) {
+    font-weight: 600;
+  }
+}
+
+@utility type-label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+@utility type-meta {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+/* On --hero surfaces, pair with text-foreground (e.g. Home "CONTINUE WATCHING"). */
+@utility type-eyebrow {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* Color is per badge; the badge element sets its own text color token. */
+@utility type-micro {
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
 * {
   box-sizing: border-box;
 }

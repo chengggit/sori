@@ -18,7 +18,7 @@
   } = $props();
 </script>
 
-<label class={cn("sori-checkbox", className)}>
+<label class={cn("sori-checkbox type-label", className)}>
   <input
     type="checkbox"
     bind:checked
@@ -34,7 +34,6 @@
     align-items: center;
     gap: 10px;
     min-width: 0;
-    font-size: 12px;
     cursor: pointer;
   }
   .sori-checkbox input {

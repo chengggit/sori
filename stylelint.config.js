@@ -21,8 +21,10 @@ export default {
   rules: {
     // :global() is Svelte syntax, not a CSS pseudo-class.
     "selector-pseudo-class-no-unknown": [true, { ignorePseudoClasses: ["global"] }],
-    // Tailwind v4 directives used in src/app.css.
-    "at-rule-no-unknown": [true, { ignoreAtRules: ["theme", "custom-variant"] }],
+    // Tailwind v4 directives used in src/app.css. @utility also provides the
+    // scoping root for nesting selectors inside it (the utility class itself).
+    "at-rule-no-unknown": [true, { ignoreAtRules: ["theme", "custom-variant", "utility"] }],
+    "nesting-selector-no-missing-scoping-root": [true, { ignoreAtRules: ["utility"] }],
     // Component styles deliberately order base rules before state variants.
     "no-descending-specificity": null,
     // Design-system scales are even pixels; 999px is the full-pill radius.
