@@ -42,12 +42,11 @@ fn pack_file_name(id: &str) -> Option<String> {
 
 fn resolve_pack(id: &str) -> Result<PathBuf, String> {
     let file = pack_file_name(id).ok_or_else(|| format!("Unknown dictionary pack: {id}"))?;
-    let directory = BUNDLED_DICTIONARIES
-        .get()
-        .ok_or_else(|| "Dictionaries were not initialized.".to_string())?;
-    let candidate = directory.join(&file);
-    if candidate.exists() {
-        return Ok(candidate);
+    if let Some(directory) = BUNDLED_DICTIONARIES.get() {
+        let candidate = directory.join(&file);
+        if candidate.exists() {
+            return Ok(candidate);
+        }
     }
     Err(format!("Offline dictionary pack '{id}' is not installed."))
 }
