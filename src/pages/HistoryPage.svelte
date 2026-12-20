@@ -81,7 +81,7 @@
     </ul>
   {:else if !history.loading && !history.error}<div class="empty-history">
       <History size={32} aria-hidden="true" />
-      <h2 class="type-card-title">No watch history yet</h2>
+      <h2 class="type-content-card-title">No watch history yet</h2>
       <p class="type-body text-muted-foreground">Videos you play in Sori will appear here.</p>
     </div>{/if}
 </section>

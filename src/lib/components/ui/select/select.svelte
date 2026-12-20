@@ -62,7 +62,7 @@
           value={option.value}
           label={option.label}
           disabled={option.disabled}
-          class="sori-select-item type-label"
+          class="sori-select-item type-button"
         >
           {option.label}
         </SelectPrimitive.Item>

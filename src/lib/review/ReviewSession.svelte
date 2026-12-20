@@ -95,7 +95,7 @@
   {:else if model.error}
     <div class="state-stage">
       <div class="state-card" role="alert">
-        <h2 class="type-heading">Couldn’t load cards</h2>
+        <h2 class="type-content-heading">Couldn’t load cards</h2>
         <p class="type-body text-muted-foreground">{model.error}</p>
         <Button
           variant="outline"
@@ -112,13 +112,13 @@
       <div class="state-card" data-testid="review-empty">
         <span class="state-icon"><BookOpen size={24} aria-hidden="true" /></span>
         {#if deckKey === null && model.summary && model.summary.newWords > 0 && model.summary.newAvailable === 0}
-          <h2 class="type-heading">Daily new-card limit reached</h2>
+          <h2 class="type-content-heading">Daily new-card limit reached</h2>
           <p class="type-body text-muted-foreground">
             You’ve introduced today’s new cards. Due reviews still appear here, or come back tomorrow
             for more new words.
           </p>
         {:else}
-          <h2 class="type-heading">Nothing due</h2>
+          <h2 class="type-content-heading">Nothing due</h2>
           <p class="type-body text-muted-foreground">
             No saved words are due for review right now. New words join review gradually as you save
             them.
@@ -133,7 +133,7 @@
     <div class="state-stage">
       <div class="state-card" data-testid="review-complete">
         <span class="state-icon"><Check size={24} aria-hidden="true" /></span>
-        <h2 class="type-heading">Session complete</h2>
+        <h2 class="type-content-heading">Session complete</h2>
         <p class="type-body text-muted-foreground">{model.gradedCount} reviewed this session.</p>
         {#if deckKey === null && model.summary}<p class="muted type-body text-muted-foreground">
             {model.summary.due} due remaining

@@ -77,7 +77,7 @@
           class="z-50 min-w-36 rounded-md bg-card p-1 text-foreground shadow-md outline-none"
         >
           <DropdownMenu.Item
-            class="vocabulary-menu-item type-label"
+            class="vocabulary-menu-item type-button"
             onSelect={() => {
               handingOff = true;
               onEdit(trigger);
@@ -86,7 +86,7 @@
             <Pencil size={14} />Edit
           </DropdownMenu.Item>
           <DropdownMenu.Item
-            class="vocabulary-menu-item type-label text-destructive"
+            class="vocabulary-menu-item type-button text-destructive"
             onSelect={() => {
               handingOff = true;
               onRemove(trigger);

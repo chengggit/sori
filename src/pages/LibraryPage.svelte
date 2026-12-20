@@ -236,7 +236,7 @@
     </p>{:else}
     {#if !search || documents.length}
       <section aria-labelledby="texts-title">
-        <h2 id="texts-title" class="shelf-title type-title" data-testid="text-count">
+        <h2 id="texts-title" class="shelf-title type-content-title" data-testid="text-count">
           Documents <span class="type-meta">{documents.length}</span>
         </h2>
         {#if documents.length}
@@ -255,7 +255,7 @@
           </ul>
         {:else}<div class="empty-state" data-testid="empty-texts">
             <FileText size={32} aria-hidden="true" />
-            <h3 class="type-card-title">No documents yet</h3>
+            <h3 class="type-content-card-title">No documents yet</h3>
             <p class="type-body text-muted-foreground">
               Import a TXT or PDF file, or paste text to start reading.
             </p>
@@ -264,7 +264,7 @@
     {/if}
     {#if !search || videos.length}
       <section aria-labelledby="videos-title">
-        <h2 id="videos-title" class="shelf-title type-title">
+        <h2 id="videos-title" class="shelf-title type-content-title">
           Videos <span class="type-meta">{videos.length}</span>
         </h2>
         {#if videos.length}
@@ -283,7 +283,7 @@
           </ul>
         {:else}<div class="empty-state" data-testid="empty-videos">
             <Film size={32} aria-hidden="true" />
-            <h3 class="type-card-title">No videos yet</h3>
+            <h3 class="type-content-card-title">No videos yet</h3>
             <p class="type-body text-muted-foreground">Import a local video to start watching.</p>
           </div>{/if}
       </section>

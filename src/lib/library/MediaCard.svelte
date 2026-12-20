@@ -141,7 +141,7 @@
                 openingDialog = true;
                 onRename?.();
               }}
-              class="menu-item type-label"
+              class="menu-item type-button"
             >
               <PenLine size={14} />Rename
             </DropdownMenu.Item>{/if}
@@ -151,21 +151,21 @@
                 openingDialog = true;
                 onEdit?.();
               }}
-              class="menu-item type-label"
+              class="menu-item type-button"
             >
               <Pencil size={14} />Edit
             </DropdownMenu.Item>{/if}
           {#if onSetThumbnail}<DropdownMenu.Item
               disabled={busy}
               onSelect={() => onSetThumbnail?.()}
-              class="menu-item type-label"
+              class="menu-item type-button"
             >
               <ImagePlus size={14} />{item.thumbnailUrl ? "Change thumbnail" : "Add thumbnail"}
             </DropdownMenu.Item>{/if}
           {#if onRemoveThumbnail && item.thumbnailUrl?.includes("custom-")}<DropdownMenu.Item
               disabled={busy}
               onSelect={() => onRemoveThumbnail?.()}
-              class="menu-item type-label"
+              class="menu-item type-button"
             >
               <ImageOff size={14} />Remove thumbnail
             </DropdownMenu.Item>{/if}
@@ -175,7 +175,7 @@
               openingDialog = true;
               onRemove();
             }}
-            class="menu-item type-label text-destructive"
+            class="menu-item type-button text-destructive"
           >
             <Trash2 size={14} />{video ? "Remove" : "Delete"}
           </DropdownMenu.Item>

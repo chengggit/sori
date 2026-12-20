@@ -140,7 +140,7 @@
     <div>
       <p class="mb-1 type-eyebrow">DISCOVER</p>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 id="discover-heading" class="type-heading">
+        <h2 id="discover-heading" class="type-content-heading">
           {discovery.query ? `Results for “${discovery.query}”` : "Videos on YouTube"}
         </h2>
         {#if !discovery.query}<Button

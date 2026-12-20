@@ -109,7 +109,7 @@
   <div class="category" hidden={category !== "review"}><ReviewSettings /></div>
   <div class="category" hidden={category !== "dictionaries"}>
     <section class="settings-form" data-testid="dictionary-settings" aria-label="Dictionaries">
-      <h2 class="type-card-title">Dictionaries</h2>
+      <h2 class="type-content-card-title">Dictionaries</h2>
       <div class="field">
         <ReorderableList
           items={model.order}

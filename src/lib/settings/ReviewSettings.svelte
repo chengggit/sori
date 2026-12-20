@@ -64,7 +64,7 @@
   data-testid="review-settings"
   aria-label="Review settings"
 >
-  <h2 class="type-card-title">Review limits</h2>
+  <h2 class="type-content-card-title">Review limits</h2>
   {#if model.limitsLoading}
     <p class="hint type-micro font-normal text-muted-foreground" role="status">
       Loading review limits…
@@ -126,7 +126,7 @@
   {/if}
 
   <section class="backup-section" aria-labelledby="vocabulary-backup-heading">
-    <h2 class="type-card-title" id="vocabulary-backup-heading">Vocabulary backup</h2>
+    <h2 class="type-content-card-title" id="vocabulary-backup-heading">Vocabulary backup</h2>
     <div class="backup-actions">
       <DropdownMenu.Root>
         <DropdownMenu.Trigger>
@@ -151,7 +151,7 @@
           >
             <DropdownMenu.Item
               data-testid="review-export-json"
-              class="export-item type-label"
+              class="export-item type-button"
               disabled={model.backupBusy || model.savedWords === 0}
               onSelect={() => void model.export("json")}
             >
@@ -159,7 +159,7 @@
             </DropdownMenu.Item>
             <DropdownMenu.Item
               data-testid="review-export-csv"
-              class="export-item type-label"
+              class="export-item type-button"
               disabled={model.backupBusy || model.savedWords === 0}
               onSelect={() => void model.export("csv")}
             >

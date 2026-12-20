@@ -118,7 +118,7 @@
 
     <section class="deck-section" aria-labelledby="decks-heading">
       <div class="deck-toolbar">
-        <h2 id="decks-heading" class="type-title">Decks</h2>
+        <h2 id="decks-heading" class="type-content-title">Decks</h2>
         <DropdownMenu.Root bind:open={menuOpen}>
           <DropdownMenu.Trigger>
             {#snippet child({ props })}<Button
@@ -143,7 +143,7 @@
             >
               <DropdownMenu.Item
                 data-testid="new-card-item"
-                class="new-menu-item type-label"
+                class="new-menu-item type-button"
                 onSelect={() => {
                   openingDialog = true;
                   cardOpen = true;
@@ -153,7 +153,7 @@
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 data-testid="new-deck-item"
-                class="new-menu-item type-label"
+                class="new-menu-item type-button"
                 onSelect={() => {
                   openingDialog = true;
                   editingDeck = null;
@@ -248,14 +248,14 @@
                       >
                         <DropdownMenu.Item
                           data-testid="edit-deck-item"
-                          class="new-menu-item type-label"
+                          class="new-menu-item type-button"
                           onSelect={() => editDeck(deck)}
                         >
                           <Pencil size={14} aria-hidden="true" />Edit deck
                         </DropdownMenu.Item>
                         <DropdownMenu.Item
                           data-testid="delete-deck-item"
-                          class="new-menu-item type-label"
+                          class="new-menu-item type-button"
                           data-destructive="true"
                           onSelect={() => requestDelete(deck)}
                         >

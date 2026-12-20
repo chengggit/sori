@@ -67,7 +67,7 @@
   data-testid="embed-settings"
   aria-label="Embedded lookup tabs"
 >
-  <h3 class="type-card-title">Embedded lookup tabs</h3>
+  <h3 class="type-content-card-title">Embedded lookup tabs</h3>
   <ReorderableList items={rows} itemLabel={label} onReorder={reorder}>
     {#snippet children({ id }: { id: string; index: number; dragging: boolean })}
       {@const enabled = $embedSettings.enabled.includes(id)}

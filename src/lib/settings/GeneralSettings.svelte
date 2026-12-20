@@ -5,7 +5,7 @@
 </script>
 
 <section class="settings-form" data-testid="appearance-settings" aria-label="General settings">
-  <h2 class="type-card-title">Appearance</h2>
+  <h2 class="type-content-card-title">Appearance</h2>
   <Select
     label="Appearance"
     value={ui.appearance}

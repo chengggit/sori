@@ -60,22 +60,9 @@
   color: var(--foreground);
 }
 
-@utility type-heading {
-  font-size: 24px;
-  line-height: 32px;
-  font-weight: 600;
-  color: var(--foreground);
-}
-
+/* Header divider: the page title and dialog titles. */
 @utility type-title {
   font-size: 18px;
-  line-height: 24px;
-  font-weight: 600;
-  color: var(--foreground);
-}
-
-@utility type-card-title {
-  font-size: 16px;
   line-height: 24px;
   font-weight: 600;
   color: var(--foreground);
@@ -95,7 +82,7 @@
   color: var(--foreground);
 }
 
-/* Content-title counterparts of the header roles above, at weight 500. */
+/* Section headings and content titles, at weight 500. */
 @utility type-content-display {
   font-size: 32px;
   line-height: 40px;
@@ -133,6 +120,14 @@
 
 /* Compact inputs (settings number fields, embedded-tab add row). */
 @utility type-input-sm {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--foreground);
+}
+
+/* Button and menu item label text. */
+@utility type-button {
   font-size: 12px;
   line-height: 16px;
   font-weight: 400;

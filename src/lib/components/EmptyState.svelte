@@ -17,7 +17,7 @@
 
 <div class="empty-state" role="status">
   {@render icon()}
-  <h2 class="type-card-title">{normalizeDisplayText(title)}</h2>
+  <h2 class="type-content-card-title">{normalizeDisplayText(title)}</h2>
   <p class="type-meta">{description}</p>
   {@render children?.()}
 </div>
