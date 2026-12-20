@@ -607,10 +607,15 @@ test("Review Decks starts study sessions and grades keyboard-first across modes"
 
   const cardBox = (await page.getByTestId("review-card").boundingBox())!;
   const promptBox = (await page.getByTestId("review-prompt").boundingBox())!;
-  expect(Math.abs(promptBox.x + promptBox.width / 2 - (cardBox.x + cardBox.width / 2))).toBeLessThan(1);
-  expect(Math.abs(promptBox.y + promptBox.height / 2 - (cardBox.y + cardBox.height / 2))).toBeLessThan(
-    1,
+  const hanjaBox = await page.getByTestId("review-prompt-hanja").boundingBox();
+  await expect(page.getByTestId("review-prompt-hanja")).toHaveText("開發하다");
+  const groupTop = Math.min(promptBox.y, hanjaBox?.y ?? promptBox.y);
+  const groupBottom = Math.max(
+    promptBox.y + promptBox.height,
+    hanjaBox ? hanjaBox.y + hanjaBox.height : promptBox.y + promptBox.height,
   );
+  expect(Math.abs(promptBox.x + promptBox.width / 2 - (cardBox.x + cardBox.width / 2))).toBeLessThan(1);
+  expect(Math.abs((groupTop + groupBottom) / 2 - (cardBox.y + cardBox.height / 2))).toBeLessThan(1);
   const cardTop = cardBox.y;
   const prompt = page.getByTestId("review-prompt");
   await expect(prompt).toHaveText("개발하다");
