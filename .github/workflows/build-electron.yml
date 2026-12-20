@@ -185,7 +185,6 @@ jobs:
         run: |
           mkdir -p release
           cp artifacts/*/release/Sori-* release/
-          for f in artifacts/*/resources/dictionaries/en-wiktionary.sqlite3; do cp -n "$f" release/; done
           node scripts/checksums.mjs
       - name: Create or update draft release
         env:
@@ -194,7 +193,7 @@ jobs:
           tag="$GITHUB_REF_NAME"
           version="${tag#v}"
           notes=".github/releases/${tag}.md"
-          assets=(release/Sori-* release/SHA256SUMS.txt release/en-wiktionary.sqlite3)
+          assets=(release/Sori-* release/SHA256SUMS.txt)
           existing="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)"
           if [ "$existing" = "true" ]; then
             gh release upload "$tag" "${assets[@]}" --clobber

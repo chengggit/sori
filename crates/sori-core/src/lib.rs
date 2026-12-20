@@ -47,11 +47,10 @@ pub fn init(resources: PathBuf) -> Result<(), String> {
         .map_err(|_| "Korean analyzer was already initialized.".to_string())
 }
 
-/// Point the offline dictionary lookup at the bundled packs directory and
-/// the user-downloaded packs directory (see
-/// `scripts/build-dictionary-pack.mjs`). Safe to call again after success.
-pub fn init_dictionaries(bundled: PathBuf, user: PathBuf) -> Result<(), String> {
-    dictionary_pack::init(bundled, user)
+/// Point the offline dictionary lookup at the bundled packs directory
+/// (see `scripts/build-dictionary-pack.mjs`). Safe to call again after success.
+pub fn init_dictionaries(bundled: PathBuf) -> Result<(), String> {
+    dictionary_pack::init(bundled)
 }
 
 /// Open (and migrate) the library database in `directory`. Safe to call again.

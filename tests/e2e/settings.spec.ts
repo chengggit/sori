@@ -78,33 +78,6 @@ async function seed(page: Page, route = "/#/settings", failing = false, vocabEnt
             return ok();
           }
           if (name === "dictionary:packs") return ok(state.installedPacks ?? []);
-          if (name === "dictionaries:download") {
-            const packId = input.packId;
-            listeners.forEach((fn) =>
-              fn({
-                name: "dictionary-download",
-                payload: { packId, received: 3600000, total: 7217152 },
-              }),
-            );
-            state.installedPacks = [
-              {
-                id: packId,
-                version: "2026-10",
-                entries: 53216,
-                source: "English Wiktionary via kaikki.org",
-                license: "CC BY-SA 4.0",
-                bundled: false,
-              },
-            ];
-            return { packId, bytes: 7217152 };
-          }
-          if (name === "dictionaries:remove") {
-            state.installedPacks = (state.installedPacks ?? []).filter(
-              (pack: any) => pack.id !== input.packId,
-            );
-            return null;
-          }
-          if (name === "dictionaries:cancelDownload") return null;
           if (name === "review:settings") {
             if (host.reviewSettingsFail) return fail("Could not read review limits.");
             return ok({ ...host.reviewSettings });

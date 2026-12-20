@@ -11,12 +11,10 @@ pub fn init(resources_dir: String) -> Result<()> {
     sori_core::init(PathBuf::from(resources_dir)).map_err(Error::from_reason)
 }
 
-/// Point the offline dictionary lookup at the bundled packs directory and
-/// the user-downloaded packs directory.
+/// Point the offline dictionary lookup at the bundled packs directory.
 #[napi]
-pub fn init_dictionaries(bundled: String, user: String) -> Result<()> {
-    sori_core::init_dictionaries(PathBuf::from(bundled), PathBuf::from(user))
-        .map_err(Error::from_reason)
+pub fn init_dictionaries(bundled: String) -> Result<()> {
+    sori_core::init_dictionaries(PathBuf::from(bundled)).map_err(Error::from_reason)
 }
 
 /// Open and migrate the local library database at startup.
