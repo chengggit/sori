@@ -103,7 +103,7 @@
             </span>
           </div>
           <div class="mt-1 flex flex-wrap items-center gap-x-2">
-            <span class="type-body text-muted-foreground">
+            <span class="type-meta">
               {recent.youtubeId ? normalizeDisplayText(recent.channel || "YouTube") : "Local video"}
             </span>
           </div>
@@ -116,7 +116,7 @@
           </div>
         {/if}
         <div class="mt-1 flex justify-between gap-3">
-          <span class="type-body text-muted-foreground">
+          <span class="type-meta">
             {formatTime(recent.seconds)}{recent.duration > 0
               ? ` / ${formatTime(recent.duration)}`
               : " watched"}

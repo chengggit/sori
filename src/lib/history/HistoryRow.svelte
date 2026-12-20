@@ -109,7 +109,7 @@
       <MediaTitle text={title} />
     </h2>
     <div class="channel flex flex-wrap items-center gap-x-2">
-      <span class="type-body text-muted-foreground max-[480px]:type-meta">
+      <span class="type-meta">
         {normalizeDisplayText(entry.channel || (entry.kind === "local" ? "Local video" : "YouTube"))}
       </span>
       <VideoStats details={displayDetails} />
