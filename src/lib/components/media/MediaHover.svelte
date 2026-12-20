@@ -55,7 +55,7 @@
     inset: 0;
     display: grid;
     place-items: center;
-    background: color-mix(in oklch, black 38%, transparent);
+    background: linear-gradient(to bottom, color-mix(in oklch, black 35%, transparent), transparent);
     opacity: 0;
     transition: opacity 200ms ease;
     pointer-events: none;

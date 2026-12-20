@@ -121,6 +121,7 @@ workspace; it is not a general-purpose heading size.
 
 | Radius | Use                                               |
 | ------ | ------------------------------------------------- |
+| 8px    | Media duration badges on covers                   |
 | 10px   | Buttons, select triggers, menus, menu items       |
 | 12px   | Inputs, textareas, nav items, media covers, cards |
 | 20px   | Highlight/hero panels, dialogs, sheets            |

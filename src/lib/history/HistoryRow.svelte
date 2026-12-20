@@ -147,7 +147,7 @@
     right: 4px;
     bottom: 8px;
     padding: 2px 4px;
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
     background: #000c;
     color: white;
     font-variant-numeric: tabular-nums;
