@@ -151,7 +151,9 @@
   {:else if !vocabulary.loading && !vocabulary.error}<div class="empty" data-testid="empty-vocabulary">
       {#if !vocabulary.entries.length}<Bookmark size={32} />
         <h2 class="type-card-title">No saved words yet</h2>
-        <p class="type-body text-muted-foreground">Save a word from Reader or a video to see it here.</p>{:else}<Search size={32} />
+        <p class="type-body text-muted-foreground">
+          Save a word from Reader or a video to see it here.
+        </p>{:else}<Search size={32} />
         <h2 class="type-card-title">No words match your search and filters.</h2>
         <Button
           variant="secondary"

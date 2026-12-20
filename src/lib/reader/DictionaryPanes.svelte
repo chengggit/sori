@@ -64,11 +64,7 @@
     data-testid={`embed-frame-${id}`}
   >
     <div class="browser-link">
-      <button
-        type="button"
-        class="type-meta underline"
-        onclick={() => void openExternal(url(id))}
-      >
+      <button type="button" class="type-meta underline" onclick={() => void openExternal(url(id))}>
         Open in browser
       </button>
     </div>

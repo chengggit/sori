@@ -44,9 +44,19 @@
       <p role="status" class="type-body text-muted-foreground">Looking up meaning…</p>
     </div>
   {/if}
-  {#if model.error}<p role="alert" data-testid="dictionary-error" class="mb-3 type-body text-destructive">
+  {#if model.error}<p
+      role="alert"
+      data-testid="dictionary-error"
+      class="mb-3 type-body text-destructive"
+    >
       {model.error}
-      <button type="button" class="type-body font-medium text-destructive underline" onclick={() => model.lookup()}>Retry</button>
+      <button
+        type="button"
+        class="type-body font-medium text-destructive underline"
+        onclick={() => model.lookup()}
+      >
+        Retry
+      </button>
     </p>{/if}
   {#if !model.loading && displayedDefinitions.length}
     <DictionaryPanel
@@ -76,12 +86,14 @@
       <h3 class="mb-3 type-meta">Word breakdown</h3>
       <ol class="grid gap-3">
         {#each parts as part, index (index)}<li>
-            <span class="type-body-lg font-[family-name:var(--font-korean)]" lang="ko">
+            <span class="font-[family-name:var(--font-korean)] type-body-lg" lang="ko">
               {normalizeDisplayText(part.term)}
             </span><span class="ml-2 type-meta">
               {partOfSpeechLabel(part.tag)}
             </span>{#if model.partMeanings[part.term]?.length}
-              <p class="mt-1 type-body">{normalizeDisplayText(model.partMeanings[part.term][0].text)}</p>
+              <p class="mt-1 type-body">
+                {normalizeDisplayText(model.partMeanings[part.term][0].text)}
+              </p>
             {:else if model.partErrors[part.term]}
               <p class="mt-1 type-meta">{model.partErrors[part.term]}</p>
             {:else if model.partsLoading}

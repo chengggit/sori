@@ -111,7 +111,9 @@
     </p>
   {/if}
   {#if model.limitsMessage}
-    <p class="status type-meta" role="status" data-testid="review-limits-status">{model.limitsMessage}</p>
+    <p class="status type-meta" role="status" data-testid="review-limits-status">
+      {model.limitsMessage}
+    </p>
   {/if}
 
   <section class="backup-section" aria-labelledby="vocabulary-backup-heading">
@@ -150,10 +152,14 @@
       </Button>
     </div>
     {#if model.backupMessage}
-      <p class="status type-meta" role="status" data-testid="review-backup-status">{model.backupMessage}</p>
+      <p class="status type-meta" role="status" data-testid="review-backup-status">
+        {model.backupMessage}
+      </p>
     {/if}
     {#if model.backupError}
-      <p class="error type-meta text-destructive" role="alert" data-testid="review-backup-error">{model.backupError}</p>
+      <p class="error type-meta text-destructive" role="alert" data-testid="review-backup-error">
+        {model.backupError}
+      </p>
     {/if}
   </section>
 </section>

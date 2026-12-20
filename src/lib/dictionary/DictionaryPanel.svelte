@@ -32,7 +32,9 @@
             selected?.sourceUrl === definition.sourceUrl}
           onclick={() => onSelect(definition)}
         >
-          <span class="hanja type-meta">{normalizeDisplayText(definition.hanja || definition.term)}</span><span>
+          <span class="hanja type-meta">
+            {normalizeDisplayText(definition.hanja || definition.term)}
+          </span><span>
             {normalizeDisplayText(definition.text)}
           </span>
         </button>

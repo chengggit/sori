@@ -84,7 +84,9 @@
         Retry caption list
       </Button>
     {/if}
-    {#if session.trackLoading}<p role="status" class="type-meta text-foreground">Loading subtitles…</p>{/if}
+    {#if session.trackLoading}<p role="status" class="type-meta text-foreground">
+        Loading subtitles…
+      </p>{/if}
     {#if session.trackError}<p role="alert" class="type-meta text-destructive">
         {session.trackError}
       </p>{/if}

@@ -101,7 +101,9 @@
       </span>{/if}
   </div>
   <div class="details">
-    <h2 {title} lang="ko" class="type-card-title max-[480px]:type-media-title"><MediaTitle text={title} /></h2>
+    <h2 {title} lang="ko" class="type-card-title max-[480px]:type-media-title">
+      <MediaTitle text={title} />
+    </h2>
     <div class="channel flex flex-wrap items-center gap-x-2">
       <span class="type-body text-muted-foreground max-[480px]:type-meta">
         {normalizeDisplayText(entry.channel || (entry.kind === "local" ? "Local video" : "YouTube"))}

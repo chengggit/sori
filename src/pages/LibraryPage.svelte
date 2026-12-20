@@ -223,7 +223,13 @@
       role="alert"
     >
       {library.error}
-      <button type="button" class="type-body font-medium text-destructive underline" onclick={() => library.load()}>Retry</button>
+      <button
+        type="button"
+        class="type-body font-medium text-destructive underline"
+        onclick={() => library.load()}
+      >
+        Retry
+      </button>
     </p>{/if}
   {#if library.loading}<p role="status" class="type-body text-muted-foreground">
       Loading library…
@@ -250,13 +256,17 @@
         {:else}<div class="empty-state" data-testid="empty-texts">
             <FileText size={32} aria-hidden="true" />
             <h3 class="type-card-title">No documents yet</h3>
-            <p class="type-body text-muted-foreground">Import a TXT or PDF file, or paste text to start reading.</p>
+            <p class="type-body text-muted-foreground">
+              Import a TXT or PDF file, or paste text to start reading.
+            </p>
           </div>{/if}
       </section>
     {/if}
     {#if !search || videos.length}
       <section aria-labelledby="videos-title">
-        <h2 id="videos-title" class="shelf-title type-title">Videos <span class="type-meta">{videos.length}</span></h2>
+        <h2 id="videos-title" class="shelf-title type-title">
+          Videos <span class="type-meta">{videos.length}</span>
+        </h2>
         {#if videos.length}
           <ul class="video-shelf" data-testid="video-list">
             {#each videos as item (item.id)}<li>
@@ -278,7 +288,10 @@
           </div>{/if}
       </section>
     {/if}
-    {#if search && !documents.length && !videos.length}<p role="status" class="empty-shelf type-body text-muted-foreground">
+    {#if search && !documents.length && !videos.length}<p
+        role="status"
+        class="empty-shelf type-body text-muted-foreground"
+      >
         No matching items. Try another title.
       </p>{/if}
   {/if}

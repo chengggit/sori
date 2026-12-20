@@ -186,13 +186,16 @@
     </p>{/if}
   {#if discovery.channelsError}<div role="alert">
       <p class="type-body text-destructive">{discovery.channelsError}</p>
-      <Button variant="outline" size="sm" class="text-foreground" onclick={() => void model.reloadConfiguration()}>
+      <Button
+        variant="outline"
+        size="sm"
+        class="text-foreground"
+        onclick={() => void model.reloadConfiguration()}
+      >
         Retry subscriptions
       </Button>
     </div>{/if}
-  {#if model.profileError}<div
-      class="flex items-center justify-between gap-2"
-    >
+  {#if model.profileError}<div class="flex items-center justify-between gap-2">
       <p class="type-meta">{model.profileError}</p>
       <Button
         variant="ghost"

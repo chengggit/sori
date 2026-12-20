@@ -478,12 +478,7 @@
       >
         <Minus size={16} />
       </Button>
-      <button
-        type="button"
-        class="type-meta"
-        aria-label="Reset PDF zoom"
-        onclick={() => setZoom(1)}
-      >
+      <button type="button" class="type-meta" aria-label="Reset PDF zoom" onclick={() => setZoom(1)}>
         {Math.round(zoom * 100)}%
       </button>
       <Button

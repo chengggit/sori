@@ -162,7 +162,9 @@
       {#if model.dictionary.error}<p role="alert" class="settings-error type-meta text-destructive">
           {model.dictionary.error}
         </p>{/if}
-      {#if model.dictionary.message}<p role="status" class="hint type-meta">{model.dictionary.message}</p>{/if}
+      {#if model.dictionary.message}<p role="status" class="hint type-meta">
+          {model.dictionary.message}
+        </p>{/if}
     </section>
     <EmbeddedSettings />
   </div>

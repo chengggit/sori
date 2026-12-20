@@ -253,7 +253,11 @@
           />
         </div>
       </div>
-      {#if cardError}<p class="form-error type-meta text-destructive" role="alert" data-testid="new-card-error">
+      {#if cardError}<p
+          class="form-error type-meta text-destructive"
+          role="alert"
+          data-testid="new-card-error"
+        >
           {cardError}
         </p>{/if}
       <div class="actions">
@@ -308,7 +312,11 @@
         <span class="field-label type-body">Filter</span>
         <ReviewFilterBuilder bind:group={deckFilter} />
       </div>
-      {#if deckError}<p class="form-error type-meta text-destructive" role="alert" data-testid="new-deck-error">
+      {#if deckError}<p
+          class="form-error type-meta text-destructive"
+          role="alert"
+          data-testid="new-deck-error"
+        >
           {deckError}
         </p>{/if}
       <div class="actions">

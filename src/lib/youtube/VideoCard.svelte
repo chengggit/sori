@@ -67,7 +67,9 @@
           }}
         />{:else}<Film size={30} aria-hidden="true" />{/if}
     </MediaHover>
-    {#if duration}<span class="duration-badge type-micro" data-testid="video-duration">{duration}</span>{/if}
+    {#if duration}<span class="duration-badge type-micro" data-testid="video-duration">
+        {duration}
+      </span>{/if}
   </div>
   <div class="mt-3 flex items-start gap-3">
     <MediaChannel

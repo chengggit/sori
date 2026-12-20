@@ -172,9 +172,7 @@
                 model.documentOpen = true;
               }}
             >
-              <FileText size={24} /><span>Import a document</span><span
-                class="type-meta"
-              >
+              <FileText size={24} /><span>Import a document</span><span class="type-meta">
                 Read a TXT or PDF, or paste text.
               </span>
             </Button>
@@ -184,9 +182,7 @@
               disabled={model.busy || moving}
               onclick={() => model.importContent("video")}
             >
-              <Film size={24} /><span>Import a video</span><span
-                class="type-meta"
-              >
+              <Film size={24} /><span>Import a video</span><span class="type-meta">
                 Watch a video from your computer.
               </span>
             </Button>

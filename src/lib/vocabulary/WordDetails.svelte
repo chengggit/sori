@@ -118,7 +118,9 @@
       <p class="definition type-body" class:empty={!entry.definition?.text}>
         {normalizeDisplayText(entry.definition?.text || "No definition saved.")}
       </p>
-      {#if entry.definition?.note}<p class="note type-meta">{normalizeDisplayText(entry.definition.note)}</p>{/if}
+      {#if entry.definition?.note}<p class="note type-meta">
+          {normalizeDisplayText(entry.definition.note)}
+        </p>{/if}
       {#if entry.definition?.sourceUrl?.startsWith("https://") && !entry.definition.custom}<button
           type="button"
           class="mt-3 type-meta underline"
@@ -134,17 +136,23 @@
     {#if entry.tags.length}<section>
         <h3 class="type-label">Tags</h3>
         <ul class="tags">
-          {#each entry.tags as tag, index (index)}<li class="type-meta text-foreground">{tag}</li>{/each}
+          {#each entry.tags as tag, index (index)}<li class="type-meta text-foreground">
+              {tag}
+            </li>{/each}
         </ul>
       </section>{/if}
     <section>
       <h3 class="type-label">Source</h3>
       <p class="source">
-        {#if entry.documentId != null}<BookOpen size={16} />{:else}<Bookmark size={16} />{/if}<span class="type-body">
+        {#if entry.documentId != null}<BookOpen size={16} />{:else}<Bookmark size={16} />{/if}<span
+          class="type-body"
+        >
           {normalizeDisplayText(entry.sourceTitle || "Saved word")}
         </span>
       </p>
-      {#if savedDate(entry.createdAt)}<p class="date type-meta">Saved {savedDate(entry.createdAt)}</p>{/if}
+      {#if savedDate(entry.createdAt)}<p class="date type-meta">
+          Saved {savedDate(entry.createdAt)}
+        </p>{/if}
     </section>
     {#if error}<p class="type-body text-destructive" role="alert">{error}</p>{/if}
   </div>

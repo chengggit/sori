@@ -119,10 +119,7 @@
               : " watched"}
           </span>
           {#if recent.duration > 0}
-            <span
-              class="shrink-0 whitespace-nowrap type-meta"
-              data-testid="resume-remaining"
-            >
+            <span class="shrink-0 type-meta whitespace-nowrap" data-testid="resume-remaining">
               {formatTime(Math.max(0, recent.duration - recent.seconds))} left
             </span>{/if}
         </div>

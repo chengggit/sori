@@ -57,7 +57,13 @@
       </Sheet.Description>
     </Sheet.Header>
     <div class="delete-body">
-      {#if error}<p class="form-error type-meta text-destructive" role="alert" data-testid="delete-deck-error">{error}</p>{/if}
+      {#if error}<p
+          class="form-error type-meta text-destructive"
+          role="alert"
+          data-testid="delete-deck-error"
+        >
+          {error}
+        </p>{/if}
       <div class="actions">
         <Button
           type="button"

@@ -87,9 +87,7 @@
       maxlength={1100}
       placeholder="e.g. reading, verbs, science"
       class="rounded-xl"
-    />{#if mode === "panel"}<span class="type-meta">
-        Separate tags with commas.
-      </span>{/if}
+    />{#if mode === "panel"}<span class="type-meta"> Separate tags with commas. </span>{/if}
   </label>
   {#snippet noteField()}
     <textarea

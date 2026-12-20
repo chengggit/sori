@@ -97,7 +97,9 @@
         {topic.label}
       </Button>{/each}
   </nav>
-  {#if !discovery.configured}<p class="status type-body text-muted-foreground" role="status">Loading Explore…</p>
+  {#if !discovery.configured}<p class="status type-body text-muted-foreground" role="status">
+      Loading Explore…
+    </p>
   {:else if showEmptySubscriptions}
     <EmptyState
       title="No subscriptions yet"

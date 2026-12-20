@@ -83,7 +83,9 @@
 
   {#if model.loading}
     <div class="state-stage">
-      <p class="status type-body text-muted-foreground" role="status" data-testid="review-loading">Loading review cards…</p>
+      <p class="status type-body text-muted-foreground" role="status" data-testid="review-loading">
+        Loading review cards…
+      </p>
     </div>
   {:else if model.error}
     <div class="state-stage">
@@ -131,7 +133,9 @@
         {#if deckKey === null && model.summary}<p class="muted type-body text-muted-foreground">
             {model.summary.due} due remaining
           </p>{/if}
-        {#if model.gradeError}<p class="grade-error type-body text-destructive" role="alert">{model.gradeError}</p>{/if}
+        {#if model.gradeError}<p class="grade-error type-body text-destructive" role="alert">
+            {model.gradeError}
+          </p>{/if}
         <div class="state-actions">
           <Button data-testid="review-again-session" onclick={() => void model.loadSession(deckKey)}>
             Review again
@@ -193,7 +197,9 @@
                 {#if current.meaning}<p class="answer-meaning type-body-lg">
                     {normalizeDisplayText(current.meaning)}
                   </p>{/if}
-                {#if current.entry.definition?.note}<p class="answer-note type-body text-muted-foreground">
+                {#if current.entry.definition?.note}<p
+                    class="answer-note type-body text-muted-foreground"
+                  >
                     {normalizeDisplayText(current.entry.definition.note)}
                   </p>{/if}
               </section>
@@ -201,11 +207,15 @@
             {#if current.entry.context}
               <section class="answer-section context-section">
                 <h3 class="type-eyebrow">Example in context</h3>
-                <p class="context type-body-lg" lang="ko">{normalizeDisplayText(current.entry.context)}</p>
+                <p class="context type-body-lg" lang="ko">
+                  {normalizeDisplayText(current.entry.context)}
+                </p>
               </section>
             {/if}
             {#if current.entry.sourceTitle}<div class="card-meta">
-                <span class="source type-meta">Source: {normalizeDisplayText(current.entry.sourceTitle)}</span>
+                <span class="source type-meta">
+                  Source: {normalizeDisplayText(current.entry.sourceTitle)}
+                </span>
               </div>{/if}
           </div>
         {/if}
@@ -216,7 +226,9 @@
           <Button size="lg" data-testid="review-reveal" onclick={() => model.reveal()}>
             <Eye size={16} aria-hidden="true" />Show answer
           </Button>
-          <p class="hint type-meta"><kbd class="type-meta font-medium">Space</kbd><span>to reveal</span></p>
+          <p class="hint type-meta">
+            <kbd class="type-meta font-medium">Space</kbd><span>to reveal</span>
+          </p>
         </div>
       {:else}
         <div class="grade-row">
@@ -230,7 +242,11 @@
             {#if currentIntervals}<span class="grade-interval type-label">
                 {formatInterval(currentIntervals.again)}
               </span>{/if}
-            <span class="grade-label type-media-title font-semibold">Again</span><kbd class="type-meta font-medium">1</kbd>
+            <span class="grade-label type-media-title font-semibold">Again</span><kbd
+              class="type-meta font-medium"
+            >
+              1
+            </kbd>
           </button>
           <button
             type="button"
@@ -242,7 +258,11 @@
             {#if currentIntervals}<span class="grade-interval type-label">
                 {formatInterval(currentIntervals.hard)}
               </span>{/if}
-            <span class="grade-label type-media-title font-semibold">Hard</span><kbd class="type-meta font-medium">2</kbd>
+            <span class="grade-label type-media-title font-semibold">Hard</span><kbd
+              class="type-meta font-medium"
+            >
+              2
+            </kbd>
           </button>
           <button
             type="button"
@@ -254,7 +274,11 @@
             {#if currentIntervals}<span class="grade-interval type-label">
                 {formatInterval(currentIntervals.good)}
               </span>{/if}
-            <span class="grade-label type-media-title font-semibold">Good</span><kbd class="type-meta font-medium">3</kbd>
+            <span class="grade-label type-media-title font-semibold">Good</span><kbd
+              class="type-meta font-medium"
+            >
+              3
+            </kbd>
           </button>
           <button
             type="button"
@@ -266,10 +290,16 @@
             {#if currentIntervals}<span class="grade-interval type-label">
                 {formatInterval(currentIntervals.easy)}
               </span>{/if}
-            <span class="grade-label type-media-title font-semibold">Easy</span><kbd class="type-meta font-medium">4</kbd>
+            <span class="grade-label type-media-title font-semibold">Easy</span><kbd
+              class="type-meta font-medium"
+            >
+              4
+            </kbd>
           </button>
         </div>
-        {#if model.gradeError}<p class="grade-error type-meta text-destructive" role="alert">{model.gradeError}</p>{/if}
+        {#if model.gradeError}<p class="grade-error type-meta text-destructive" role="alert">
+            {model.gradeError}
+          </p>{/if}
       {/if}
     </div>
   {/if}

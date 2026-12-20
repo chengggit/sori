@@ -38,20 +38,20 @@ together, and components use the role utility instead of picking values.
 
 ### Roles
 
-| Role                | Utility               | Size / line height | Weight | Color                                           |
-| ------------------- | --------------------- | ------------------ | ------ | ----------------------------------------------- |
-| Display prompt      | `type-display`        | 32 / 40            | 600    | `--foreground`                                  |
-| Large prompt        | `type-prompt`         | 28 / 36            | 600    | `--foreground`                                  |
-| Detail heading      | `type-heading`        | 24 / 32            | 600    | `--foreground`                                  |
-| Page / section title | `type-title`         | 18 / 24            | 600    | `--foreground`                                  |
-| Card title          | `type-card-title`     | 16 / 24            | 600    | `--foreground`                                  |
-| Emphasised body     | `type-body-lg`        | 16 / 24            | 400    | `--foreground`                                  |
-| Body                | `type-body`           | 14 / 20            | 400    | `--foreground`                                  |
-| Media title         | `type-media-title`    | 14 / 20            | 500 (Latin) / 600 (Korean) | `--foreground`              |
-| Label (button, nav) | `type-label`          | 12 / 16            | 500    | `--foreground`                                  |
-| Meta / helper       | `type-meta`           | 12 / 16            | 400    | `--muted-foreground`                            |
-| Eyebrow             | `type-eyebrow`        | 12 / 16, uppercase, tracking 0.1em | 600 | `--muted-foreground` (`--foreground` on `--hero`) |
-| Micro badge         | `type-micro`          | 10 / 16            | 600    | per badge                                       |
+| Role                 | Utility            | Size / line height                 | Weight                     | Color                                             |
+| -------------------- | ------------------ | ---------------------------------- | -------------------------- | ------------------------------------------------- |
+| Display prompt       | `type-display`     | 32 / 40                            | 600                        | `--foreground`                                    |
+| Large prompt         | `type-prompt`      | 28 / 36                            | 600                        | `--foreground`                                    |
+| Detail heading       | `type-heading`     | 24 / 32                            | 600                        | `--foreground`                                    |
+| Page / section title | `type-title`       | 18 / 24                            | 600                        | `--foreground`                                    |
+| Card title           | `type-card-title`  | 16 / 24                            | 600                        | `--foreground`                                    |
+| Emphasised body      | `type-body-lg`     | 16 / 24                            | 400                        | `--foreground`                                    |
+| Body                 | `type-body`        | 14 / 20                            | 400                        | `--foreground`                                    |
+| Media title          | `type-media-title` | 14 / 20                            | 500 (Latin) / 600 (Korean) | `--foreground`                                    |
+| Label (button, nav)  | `type-label`       | 12 / 16                            | 500                        | `--foreground`                                    |
+| Meta / helper        | `type-meta`        | 12 / 16                            | 400                        | `--muted-foreground`                              |
+| Eyebrow              | `type-eyebrow`     | 12 / 16, uppercase, tracking 0.1em | 600                        | `--muted-foreground` (`--foreground` on `--hero`) |
+| Micro badge          | `type-micro`       | 10 / 16                            | 600                        | per badge                                         |
 
 Input text is `type-body` on desktop and `type-body-lg` on touch widths.
 The brand wordmark is the only text at weight 700.

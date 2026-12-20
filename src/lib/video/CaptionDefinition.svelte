@@ -49,7 +49,9 @@
   </header>
   <div class="definition-body">
     {#if model.loading}<p class="type-meta text-foreground" role="status">Looking up…</p>{/if}
-    {#each model.definitions.slice(0, 3) as definition (definition.sourceUrl + definition.text)}<p class="type-meta text-foreground">
+    {#each model.definitions.slice(0, 3) as definition (definition.sourceUrl + definition.text)}<p
+        class="type-meta text-foreground"
+      >
         {normalizeDisplayText(definition.text)}
       </p>{/each}
     {#if !model.loading && !model.definitions.length}<p class="type-meta text-foreground">

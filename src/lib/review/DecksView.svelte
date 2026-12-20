@@ -55,7 +55,9 @@
 
 <div class="decks-view" data-testid="review-decks-view">
   {#if model.loading && !overview}
-    <p class="status type-body text-muted-foreground" role="status" data-testid="review-decks-loading">Loading review decks…</p>
+    <p class="status type-body text-muted-foreground" role="status" data-testid="review-decks-loading">
+      Loading review decks…
+    </p>
   {:else if model.error && !overview}
     <div class="load-error" role="alert">
       <p class="type-body text-destructive">{model.error}</p>
@@ -85,17 +87,30 @@
       <div class="queue-copy">
         <h2 class="type-eyebrow" id="today-queue-heading">TODAY'S QUEUE</h2>
         <p class="queue-summary type-media-title" data-testid="review-queue-summary">
-          <span><strong class="font-semibold tabular-nums" data-testid="review-queue-due">{overview.dueReviews}</strong> due today</span>
+          <span>
+            <strong class="font-semibold tabular-nums" data-testid="review-queue-due">
+              {overview.dueReviews}
+            </strong> due today
+          </span>
           <span class="dot type-media-title text-muted-foreground" aria-hidden="true">·</span>
-          <span><strong class="font-semibold tabular-nums" data-testid="review-queue-new">{overview.newAvailable}</strong> new today</span>
+          <span>
+            <strong class="font-semibold tabular-nums" data-testid="review-queue-new">
+              {overview.newAvailable}
+            </strong> new today
+          </span>
           <span class="dot type-media-title text-muted-foreground" aria-hidden="true">·</span>
           <span class="saved type-media-title text-muted-foreground">
-            <strong class="font-semibold tabular-nums text-foreground" data-testid="review-queue-saved">{overview.savedWords}</strong> saved
+            <strong class="font-semibold text-foreground tabular-nums" data-testid="review-queue-saved">
+              {overview.savedWords}
+            </strong>
+            saved
             {overview.savedWords === 1 ? "word" : "words"}
           </span>
         </p>
         {#if overview.newWords > 0 && overview.newAvailable === 0}
-          <p class="queue-hint type-meta" data-testid="review-new-limit-hint">Daily new-card limit reached.</p>
+          <p class="queue-hint type-meta" data-testid="review-new-limit-hint">
+            Daily new-card limit reached.
+          </p>
         {/if}
       </div>
       <Button
@@ -199,9 +214,24 @@
                         )}
                       </span>
                     </span>
-                    <span class="count type-media-title font-semibold tabular-nums" data-testid="deck-new">{deckCount(deck.newWords)}</span>
-                    <span class="count type-media-title font-semibold tabular-nums" data-testid="deck-learn">{deckCount(deck.learningWords)}</span>
-                    <span class="count type-media-title font-semibold tabular-nums" data-testid="deck-due">{deckCount(deck.dueReviews)}</span>
+                    <span
+                      class="count type-media-title font-semibold tabular-nums"
+                      data-testid="deck-new"
+                    >
+                      {deckCount(deck.newWords)}
+                    </span>
+                    <span
+                      class="count type-media-title font-semibold tabular-nums"
+                      data-testid="deck-learn"
+                    >
+                      {deckCount(deck.learningWords)}
+                    </span>
+                    <span
+                      class="count type-media-title font-semibold tabular-nums"
+                      data-testid="deck-due"
+                    >
+                      {deckCount(deck.dueReviews)}
+                    </span>
                   </button>
                   <DropdownMenu.Root
                     bind:open={
