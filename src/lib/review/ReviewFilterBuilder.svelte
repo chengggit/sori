@@ -139,7 +139,7 @@
     <div class="group-actions">
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="sm"
         data-testid={level === 0 ? "add-filter" : "add-group-filter"}
         onclick={() => node.conditions.push(createFilterCondition())}

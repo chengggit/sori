@@ -139,28 +139,28 @@
                   openingDialog = false;
                 }
               }}
-              class="z-50 min-w-44 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+              class="z-50 min-w-36 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
             >
               <DropdownMenu.Item
                 data-testid="new-card-item"
-                class="new-menu-item type-body"
+                class="new-menu-item type-label"
                 onSelect={() => {
                   openingDialog = true;
                   cardOpen = true;
                 }}
               >
-                <CreditCard size={16} aria-hidden="true" />New card
+                <CreditCard size={14} aria-hidden="true" />New card
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 data-testid="new-deck-item"
-                class="new-menu-item type-body"
+                class="new-menu-item type-label"
                 onSelect={() => {
                   openingDialog = true;
                   editingDeck = null;
                   deckOpen = true;
                 }}
               >
-                <Folder size={16} aria-hidden="true" />New deck
+                <Folder size={14} aria-hidden="true" />New deck
               </DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
@@ -244,22 +244,22 @@
                       <DropdownMenu.Content
                         align="end"
                         sideOffset={8}
-                        class="z-50 min-w-40 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+                        class="z-50 min-w-36 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
                       >
                         <DropdownMenu.Item
                           data-testid="edit-deck-item"
-                          class="new-menu-item type-body"
+                          class="new-menu-item type-label"
                           onSelect={() => editDeck(deck)}
                         >
-                          <Pencil size={16} aria-hidden="true" />Edit deck
+                          <Pencil size={14} aria-hidden="true" />Edit deck
                         </DropdownMenu.Item>
                         <DropdownMenu.Item
                           data-testid="delete-deck-item"
-                          class="new-menu-item type-body"
+                          class="new-menu-item type-label"
                           data-destructive="true"
                           onSelect={() => requestDelete(deck)}
                         >
-                          <Trash2 size={16} aria-hidden="true" />Delete deck
+                          <Trash2 size={14} aria-hidden="true" />Delete deck
                         </DropdownMenu.Item>
                       </DropdownMenu.Content>
                     </DropdownMenu.Portal>
@@ -325,8 +325,8 @@
   :global(.new-menu-item) {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 8px 12px;
+    gap: 8px;
+    padding: 6px 10px;
     border-radius: 10px;
     cursor: pointer;
     outline: none;

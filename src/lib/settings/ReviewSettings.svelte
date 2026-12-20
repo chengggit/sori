@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Braces, FileSpreadsheet, Upload } from "@lucide/svelte";
+  import { Braces, ChevronDown, Download, FileSpreadsheet, Upload } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
+  import { DropdownMenu } from "bits-ui";
   import { Input } from "$lib/components/ui/input";
   import { ReviewSettingsModel } from "./review-settings.svelte";
 
@@ -65,7 +66,9 @@
 >
   <h2 class="type-card-title">Review limits</h2>
   {#if model.limitsLoading}
-    <p class="hint type-micro text-muted-foreground" role="status">Loading review limits…</p>
+    <p class="hint type-micro font-normal text-muted-foreground" role="status">
+      Loading review limits…
+    </p>
   {:else if !model.limitsReady}
     <div class="load-error" role="alert">
       <p class="type-meta text-destructive">{model.limitsError || "Could not read review limits."}</p>
@@ -87,7 +90,7 @@
           bind:value={newCards}
           onchange={commitLimits}
         />
-        <span class="hint type-micro text-muted-foreground">
+        <span class="hint type-micro font-normal text-muted-foreground">
           0 pauses new cards; due reviews still appear.
         </span>
       </label>
@@ -105,7 +108,7 @@
           bind:value={sessionLimit}
           onchange={commitLimits}
         />
-        <span class="hint type-micro text-muted-foreground">
+        <span class="hint type-micro font-normal text-muted-foreground">
           0 means no limit. Due reviews come first.
         </span>
       </label>
@@ -125,24 +128,46 @@
   <section class="backup-section" aria-labelledby="vocabulary-backup-heading">
     <h2 class="type-card-title" id="vocabulary-backup-heading">Vocabulary backup</h2>
     <div class="backup-actions">
-      <Button
-        variant="outline"
-        size="sm"
-        data-testid="review-export-json"
-        disabled={model.backupBusy || model.savedWords === 0}
-        onclick={() => void model.export("json")}
-      >
-        <Braces size={14} aria-hidden="true" />Export JSON
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        data-testid="review-export-csv"
-        disabled={model.backupBusy || model.savedWords === 0}
-        onclick={() => void model.export("csv")}
-      >
-        <FileSpreadsheet size={14} aria-hidden="true" />Export CSV
-      </Button>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger>
+          {#snippet child({ props })}<Button
+              {...props}
+              variant="outline"
+              size="sm"
+              data-testid="review-export"
+              disabled={model.backupBusy || model.savedWords === 0}
+            >
+              <Download size={14} aria-hidden="true" />Export<ChevronDown
+                size={14}
+                aria-hidden="true"
+              />
+            </Button>{/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            align="start"
+            sideOffset={4}
+            class="z-50 min-w-36 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+          >
+            <DropdownMenu.Item
+              data-testid="review-export-json"
+              class="export-item type-label"
+              disabled={model.backupBusy || model.savedWords === 0}
+              onSelect={() => void model.export("json")}
+            >
+              <Braces size={14} aria-hidden="true" />Export JSON
+            </DropdownMenu.Item>
+            <DropdownMenu.Item
+              data-testid="review-export-csv"
+              class="export-item type-label"
+              disabled={model.backupBusy || model.savedWords === 0}
+              onSelect={() => void model.export("csv")}
+            >
+              <FileSpreadsheet size={14} aria-hidden="true" />Export CSV
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
       <Button
         variant="outline"
         size="sm"
@@ -176,12 +201,24 @@
   .backup-section {
     display: grid;
     gap: 8px;
-    margin-top: 24px;
+    margin-top: 10px;
   }
   .backup-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+  :global(.export-item) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    outline: none;
+  }
+  :global(.export-item[data-highlighted]) {
+    background: var(--neutral-hover);
   }
   .load-error {
     display: flex;

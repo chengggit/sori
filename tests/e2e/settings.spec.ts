@@ -538,8 +538,7 @@ test("Review limits load, validate and save through the core", async ({ page }) 
   const newCardsBox = (await newCards.boundingBox())!;
   const sessionLimitBox = (await sessionLimit.boundingBox())!;
   expect(Math.abs(newCardsBox.y - sessionLimitBox.y)).toBeLessThanOrEqual(1);
-  await expect(page.getByTestId("review-export-json")).toBeDisabled();
-  await expect(page.getByTestId("review-export-csv")).toBeDisabled();
+  await expect(page.getByTestId("review-export")).toBeDisabled();
   await expect(page.getByTestId("review-import")).toBeEnabled();
 
   await newCards.fill("15");
@@ -631,12 +630,13 @@ test("Vocabulary backup exports all saved words and imports JSON with duplicate 
   ];
   await seed(page, "/#/settings", false, entries);
   await category(page, "Review").click();
+  const exportTrigger = page.getByTestId("review-export");
   const exportJson = page.getByTestId("review-export-json");
   const exportCsv = page.getByTestId("review-export-csv");
   const importButton = page.getByTestId("review-import");
-  await expect(exportJson).toBeEnabled();
-  await expect(exportCsv).toBeEnabled();
+  await expect(exportTrigger).toBeEnabled();
 
+  await exportTrigger.click();
   await exportJson.click();
   await expect(page.getByTestId("review-backup-status")).toHaveText("Exported 2 words as JSON.");
   const jsonExport = await page.evaluate(() => (window as any).settingsExports.at(-1));
@@ -658,6 +658,7 @@ test("Vocabulary backup exports all saved words and imports JSON with duplicate 
   });
   expect(Number.isNaN(Date.parse(parsed.words[0].savedAt))).toBe(false);
 
+  await exportTrigger.click();
   await exportCsv.click();
   await expect(page.getByTestId("review-backup-status")).toHaveText("Exported 2 words as CSV.");
   const csvExport = await page.evaluate(() => (window as any).settingsExports.at(-1));
@@ -668,6 +669,7 @@ test("Vocabulary backup exports all saved words and imports JSON with duplicate 
   await page.evaluate(() => {
     (window as any).settingsExportCancel = true;
   });
+  await exportTrigger.click();
   await exportJson.click();
   await expect(page.getByTestId("review-backup-status")).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).settingsExports.length)).toBe(2);
@@ -676,6 +678,7 @@ test("Vocabulary backup exports all saved words and imports JSON with duplicate 
     (window as any).settingsExportCancel = false;
     (window as any).settingsExportFail = true;
   });
+  await exportTrigger.click();
   await exportCsv.click();
   await expect(page.getByTestId("review-backup-error")).toHaveText("Could not save export file.");
   await page.evaluate(() => {
@@ -713,6 +716,7 @@ test("Vocabulary backup exports all saved words and imports JSON with duplicate 
   );
   expect(importCall.input).toEqual({ path: "/tmp/vocabulary-backup.json" });
 
+  await exportTrigger.click();
   await exportJson.click();
   await expect(page.getByTestId("review-backup-status")).toHaveText("Exported 4 words as JSON.");
   const mergedExport = await page.evaluate(() => (window as any).settingsExports.at(-1));

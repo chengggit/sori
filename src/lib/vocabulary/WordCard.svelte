@@ -77,22 +77,22 @@
           class="z-50 min-w-36 rounded-md bg-card p-1 text-foreground shadow-md outline-none"
         >
           <DropdownMenu.Item
-            class="vocabulary-menu-item type-body"
+            class="vocabulary-menu-item type-label"
             onSelect={() => {
               handingOff = true;
               onEdit(trigger);
             }}
           >
-            <Pencil size={16} />Edit
+            <Pencil size={14} />Edit
           </DropdownMenu.Item>
           <DropdownMenu.Item
-            class="vocabulary-menu-item type-body text-destructive"
+            class="vocabulary-menu-item type-label text-destructive"
             onSelect={() => {
               handingOff = true;
               onRemove(trigger);
             }}
           >
-            <Trash2 size={16} />Remove
+            <Trash2 size={14} />Remove
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

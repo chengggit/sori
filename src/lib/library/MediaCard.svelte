@@ -143,7 +143,7 @@
               }}
               class="menu-item type-label"
             >
-              <PenLine size={16} />Rename
+              <PenLine size={14} />Rename
             </DropdownMenu.Item>{/if}
           {#if onEdit}<DropdownMenu.Item
               disabled={busy}
@@ -153,21 +153,21 @@
               }}
               class="menu-item type-label"
             >
-              <Pencil size={16} />Edit
+              <Pencil size={14} />Edit
             </DropdownMenu.Item>{/if}
           {#if onSetThumbnail}<DropdownMenu.Item
               disabled={busy}
               onSelect={() => onSetThumbnail?.()}
               class="menu-item type-label"
             >
-              <ImagePlus size={16} />{item.thumbnailUrl ? "Change thumbnail" : "Add thumbnail"}
+              <ImagePlus size={14} />{item.thumbnailUrl ? "Change thumbnail" : "Add thumbnail"}
             </DropdownMenu.Item>{/if}
           {#if onRemoveThumbnail && item.thumbnailUrl?.includes("custom-")}<DropdownMenu.Item
               disabled={busy}
               onSelect={() => onRemoveThumbnail?.()}
               class="menu-item type-label"
             >
-              <ImageOff size={16} />Remove thumbnail
+              <ImageOff size={14} />Remove thumbnail
             </DropdownMenu.Item>{/if}
           <DropdownMenu.Item
             disabled={busy}
@@ -177,7 +177,7 @@
             }}
             class="menu-item type-label text-destructive"
           >
-            <Trash2 size={16} />{video ? "Remove" : "Delete"}
+            <Trash2 size={14} />{video ? "Remove" : "Delete"}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -276,7 +276,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px;
+    padding: 6px 10px;
     border-radius: 10px;
     cursor: pointer;
     outline: none;

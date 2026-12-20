@@ -124,7 +124,7 @@
     outline: none;
   }
   :global(.sori-select-item) {
-    padding: 8px 10px;
+    padding: 6px 10px;
     border-radius: 10px;
     cursor: pointer;
     outline: none;

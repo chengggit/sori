@@ -154,7 +154,7 @@
   }
   :global(.transcript-options button) {
     text-align: left;
-    padding: 8px 12px;
+    padding: 6px 10px;
     border-radius: 10px;
   }
   :global(.transcript-options button:hover) {
