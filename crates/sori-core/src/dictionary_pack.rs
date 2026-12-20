@@ -10,19 +10,14 @@ use serde::Serialize;
 use crate::dictionary::Definition;
 
 static BUNDLED_DICTIONARIES: OnceLock<PathBuf> = OnceLock::new();
-static USER_DICTIONARIES: OnceLock<PathBuf> = OnceLock::new();
 
-/// Directories holding dictionary packs: the bundled (read-only) packs and
-/// downloaded user packs. Set once at startup. User packs win on id clashes.
-pub fn init(bundled: PathBuf, user: PathBuf) -> Result<(), String> {
+/// Directory holding the bundled dictionary packs. Set once at startup.
+pub fn init(bundled: PathBuf) -> Result<(), String> {
     if BUNDLED_DICTIONARIES.get().is_some() {
         return Ok(());
     }
     BUNDLED_DICTIONARIES
         .set(bundled)
-        .map_err(|_| "Dictionaries were already initialized.".to_string())?;
-    USER_DICTIONARIES
-        .set(user)
         .map_err(|_| "Dictionaries were already initialized.".to_string())
 }
 
@@ -36,7 +31,6 @@ pub struct PackInfo {
     pub entries: Option<i64>,
     pub source: Option<String>,
     pub license: Option<String>,
-    pub bundled: bool,
 }
 
 fn pack_file_name(id: &str) -> Option<String> {
@@ -48,11 +42,8 @@ fn pack_file_name(id: &str) -> Option<String> {
 
 fn resolve_pack(id: &str) -> Result<PathBuf, String> {
     let file = pack_file_name(id).ok_or_else(|| format!("Unknown dictionary pack: {id}"))?;
-    let candidates = [
-        USER_DICTIONARIES.get().map(|dir| dir.join(&file)),
-        BUNDLED_DICTIONARIES.get().map(|dir| dir.join(&file)),
-    ];
-    for candidate in candidates.into_iter().flatten() {
+    if let Some(directory) = BUNDLED_DICTIONARIES.get() {
+        let candidate = directory.join(&file);
         if candidate.exists() {
             return Ok(candidate);
         }
@@ -61,7 +52,7 @@ fn resolve_pack(id: &str) -> Result<PathBuf, String> {
 }
 
 /// Look up a term by provider id: `offline` (built-in pack) or
-/// `offline:<pack-id>` (a downloaded pack).
+/// `offline:<pack-id>` (another bundled pack).
 pub fn lookup_provider(provider: &str, term: &str) -> Result<Vec<Definition>, String> {
     let id = if provider == "offline" {
         DEFAULT_PACK_ID
@@ -96,7 +87,7 @@ fn read_meta(path: &Path) -> BTreeMap<String, String> {
     meta
 }
 
-fn scan_packs_in(directory: &Path, bundled: bool, into: &mut BTreeMap<String, PackInfo>) {
+fn scan_packs_in(directory: &Path, into: &mut BTreeMap<String, PackInfo>) {
     let Ok(entries) = std::fs::read_dir(directory) else {
         return;
     };
@@ -120,31 +111,23 @@ fn scan_packs_in(directory: &Path, bundled: bool, into: &mut BTreeMap<String, Pa
                 version: meta.get("version").cloned(),
                 source: meta.get("source").cloned(),
                 license: meta.get("license").cloned(),
-                bundled,
                 id,
             },
         );
     }
 }
 
-fn installed_packs_in(bundled: Option<&Path>, user: Option<&Path>) -> Vec<PackInfo> {
+fn installed_packs_in(bundled: Option<&Path>) -> Vec<PackInfo> {
     let mut packs = BTreeMap::new();
-    // Bundled first so user copies win on duplicate ids.
     if let Some(directory) = bundled {
-        scan_packs_in(directory, true, &mut packs);
-    }
-    if let Some(directory) = user {
-        scan_packs_in(directory, false, &mut packs);
+        scan_packs_in(directory, &mut packs);
     }
     packs.into_values().collect()
 }
 
-/// All installed packs (bundled plus downloaded), sorted by pack id.
+/// All bundled packs, sorted by pack id.
 pub fn installed_packs() -> Vec<PackInfo> {
-    installed_packs_in(
-        BUNDLED_DICTIONARIES.get().map(PathBuf::as_path),
-        USER_DICTIONARIES.get().map(PathBuf::as_path),
-    )
+    installed_packs_in(BUNDLED_DICTIONARIES.get().map(PathBuf::as_path))
 }
 
 /// Version and entry count of the bundled pack, from its manifest, when the
@@ -359,7 +342,7 @@ mod tests {
     }
 
     #[test]
-    fn installed_packs_lists_bundled_and_user_packs_with_user_winning() {
+    fn installed_packs_lists_bundled_packs() {
         let directory = std::env::temp_dir().join(format!(
             "sori-dict-packs-test-{}-{}",
             std::process::id(),
@@ -368,10 +351,7 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ));
-        let bundled_dir = directory.join("bundled");
-        let user_dir = directory.join("user");
-        std::fs::create_dir_all(&bundled_dir).unwrap();
-        std::fs::create_dir_all(&user_dir).unwrap();
+        std::fs::create_dir_all(&directory).unwrap();
         let make_pack = |path: &Path, version: &str, entries: i64| {
             let connection = Connection::open(path).unwrap();
             connection
@@ -394,25 +374,19 @@ mod tests {
                     .unwrap();
             }
         };
-        make_pack(&bundled_dir.join("krdict-basic.sqlite3"), "2026-11", 54134);
-        make_pack(&user_dir.join("en-wiktionary.sqlite3"), "2026-10", 53216);
-        make_pack(&user_dir.join("krdict-basic.sqlite3"), "2099-01", 1);
+        make_pack(&directory.join("krdict-basic.sqlite3"), "2026-11", 54134);
+        make_pack(&directory.join("en-wiktionary.sqlite3"), "2026-10", 53216);
 
-        let packs = installed_packs_in(Some(&bundled_dir), Some(&user_dir));
+        let packs = installed_packs_in(Some(&directory));
         assert_eq!(packs.len(), 2);
-        let downloaded = &packs[0];
-        assert_eq!(downloaded.id, "en-wiktionary");
-        assert_eq!(downloaded.version.as_deref(), Some("2026-10"));
-        assert_eq!(downloaded.entries, Some(53216));
-        assert!(!downloaded.bundled);
-        let overridden = &packs[1];
-        assert_eq!(overridden.id, "krdict-basic");
-        assert_eq!(
-            overridden.version.as_deref(),
-            Some("2099-01"),
-            "user copy wins"
-        );
-        assert!(!overridden.bundled);
+        let wiktionary = &packs[0];
+        assert_eq!(wiktionary.id, "en-wiktionary");
+        assert_eq!(wiktionary.version.as_deref(), Some("2026-10"));
+        assert_eq!(wiktionary.entries, Some(53216));
+        let krdict = &packs[1];
+        assert_eq!(krdict.id, "krdict-basic");
+        assert_eq!(krdict.version.as_deref(), Some("2026-11"));
+        assert_eq!(krdict.entries, Some(54134));
 
         std::fs::remove_dir_all(directory).unwrap();
     }

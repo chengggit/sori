@@ -1,15 +1,10 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { Settings, BookOpen, GraduationCap, Trash2 } from "@lucide/svelte";
+  import { Settings, BookOpen, GraduationCap } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Checkbox } from "$lib/components/ui/checkbox";
   import { loadEmbedSettings } from "$lib/dictionary/embed-settings";
-  import {
-    dictionaryPacks,
-    removeDictionaryPack,
-    type DictionaryProvider,
-    type InstalledPack,
-  } from "$lib/dictionary/lookup";
+  import { dictionaryPacks, type DictionaryProvider, type InstalledPack } from "$lib/dictionary/lookup";
   import { DICTIONARY_PACK_CATALOG } from "$lib/dictionary/pack-catalog";
   import GeneralSettings from "./GeneralSettings.svelte";
   import EmbeddedSettings from "./EmbeddedSettings.svelte";
@@ -53,18 +48,6 @@
       return installed?.version ? `${installed.version} snapshot` : "";
     }
     return "";
-  }
-  async function removePack(packId: string) {
-    const providerId = `offline:${packId}` as DictionaryProvider;
-    await removeDictionaryPack(packId);
-    if (model.order.includes(providerId)) {
-      await model.saveOrder(
-        model.order.filter((entry) => entry !== providerId),
-        model.enabled.filter((entry) => entry !== providerId),
-      );
-    }
-    await loadInstalledPacks();
-    await model.loadDictionary();
   }
   function toggleProvider(id: string) {
     const provider = id as DictionaryProvider;
@@ -118,10 +101,6 @@
           onReorder={(order) => void model.saveOrder(order as DictionaryProvider[], model.enabled)}
         >
           {#snippet children({ id }: { id: string; index: number; dragging: boolean })}
-            {@const packId = id.startsWith("offline:") ? id.slice("offline:".length) : null}
-            {@const catalogEntry = packId
-              ? DICTIONARY_PACK_CATALOG.find((entry) => entry.id === packId)
-              : undefined}
             <Checkbox
               label={providerLabel(id)}
               showLabel={false}
@@ -136,18 +115,6 @@
               </span>
               <span class="block type-meta">{providerDetail(id)}</span>
             </span>
-            {#if packId && catalogEntry && installedPacks.some((pack) => pack.id === packId && !pack.bundled)}
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                disabled={model.dictionary.busy}
-                aria-label="Remove download"
-                title="Remove download"
-                onclick={() => void removePack(packId)}
-              >
-                <Trash2 size={14} />
-              </Button>
-            {/if}
           {/snippet}
         </ReorderableList>
         <p class="hint type-hint">Dictionaries are tried in this order until one has a definition.</p>

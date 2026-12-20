@@ -167,16 +167,11 @@ export type InstalledPack = {
   entries: number | null;
   source: string | null;
   license: string | null;
-  bundled: boolean;
 };
 
 export async function dictionaryPacks() {
   const reply = await platform.invoke<InstalledPack[]>("dictionary:packs");
   return reply.ok && Array.isArray(reply.data) ? reply : { ...reply, data: [] };
-}
-
-export function removeDictionaryPack(packId: string) {
-  return platform.invoke<null>("dictionaries:remove", { packId });
 }
 
 export function saveDictionaryOrder(order: DictionaryProvider[], enabled: DictionaryProvider[]) {
