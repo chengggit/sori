@@ -79,6 +79,7 @@
       href={watchLink(recent)}
       aria-label={recent.seconds > 0 ? "Resume" : "Watch again"}
       aria-describedby="resume-title"
+      draggable={false}
     >
       <div class="resume-thumbnail">
         <MediaHover>
@@ -256,6 +257,10 @@
     padding-right: 20px;
     background: color-mix(in oklch, var(--card) 75%, transparent);
     border-radius: 12px;
+    -webkit-user-drag: none;
+  }
+  .resume-card img {
+    -webkit-user-drag: none;
   }
   .resume-card:hover,
   .resume-card:focus-visible {
