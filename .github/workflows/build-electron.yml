@@ -185,7 +185,7 @@ jobs:
         run: |
           mkdir -p release
           cp artifacts/*/release/Sori-* release/
-          cp artifacts/*/resources/dictionaries/en-wiktionary.sqlite3 release/
+          for f in artifacts/*/resources/dictionaries/en-wiktionary.sqlite3; do cp -n "$f" release/; done
           node scripts/checksums.mjs
       - name: Create or update draft release
         env:
