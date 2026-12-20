@@ -221,9 +221,7 @@
           </Button>
         </li>{/each}
     </ul>
-  {:else if !discovery.channelsError}<p class="type-body text-muted-foreground">
-      No subscriptions yet.
-    </p>{/if}
+  {:else if !discovery.channelsError}<p class="type-meta">No subscriptions yet.</p>{/if}
 </div>
 
 <style>
@@ -232,7 +230,7 @@
     display: grid;
     align-content: start;
     gap: 16px;
-    padding: 0 16px 20px;
+    padding: 0 24px 20px;
   }
   .channel-search {
     position: relative;

@@ -198,7 +198,7 @@
         {/if}
       </div>
     </div>
-    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border p-6">
       <Button variant="ghost" disabled={model.busy || moving} onclick={finish}>Skip setup</Button>
       <div class="flex gap-2">
         {#if model.step > 1 || model.documentOpen}<Button
