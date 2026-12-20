@@ -184,8 +184,8 @@ jobs:
       - name: Assemble combined checksums
         run: |
           mkdir -p release
-          cp artifacts/*/Sori-* release/
-          cp artifacts/*/en-wiktionary.sqlite3 release/
+          cp artifacts/*/release/Sori-* release/
+          cp artifacts/*/resources/dictionaries/en-wiktionary.sqlite3 release/
           node scripts/checksums.mjs
       - name: Create or update draft release
         env:
