@@ -190,6 +190,13 @@
               <p data-testid="review-prompt" class="prompt word-prompt type-content-display" lang="ko">
                 {normalizeDisplayText(current.prompt)}
               </p>
+              {#if current.entry.definition?.hanja}<p
+                  class="prompt-hanja type-body-lg text-muted-foreground"
+                  lang="ko"
+                  data-testid="review-prompt-hanja"
+                >
+                  {normalizeDisplayText(current.entry.definition.hanja)}
+                </p>{/if}
             {/if}
           </div>
         {:else}
@@ -197,6 +204,13 @@
             <p class="answer-word type-content-display" lang="ko">
               {normalizeDisplayText(current.word)}
             </p>
+            {#if current.entry.definition?.hanja}<p
+                class="answer-hanja type-body-lg text-muted-foreground"
+                lang="ko"
+                data-testid="review-answer-hanja"
+              >
+                {normalizeDisplayText(current.entry.definition.hanja)}
+              </p>{/if}
             <div class="answer-divider" aria-hidden="true"></div>
             {#if current.meaning || current.entry.definition?.note}
               <section class="answer-section definition-section">
@@ -425,6 +439,9 @@
   .word-prompt {
     font-family: var(--font-korean);
   }
+  .prompt-hanja {
+    font-family: var(--font-mixed);
+  }
   .cloze {
     font-family: var(--font-korean);
   }
@@ -439,6 +456,12 @@
   .answer-word {
     font-family: var(--font-korean);
     text-align: center;
+  }
+  .answer-hanja {
+    margin-top: -8px;
+    font-family: var(--font-mixed);
+    text-align: center;
+    align-self: center;
   }
   .answer-divider {
     margin-block: 8px;
