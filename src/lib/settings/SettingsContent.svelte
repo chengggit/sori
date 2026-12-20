@@ -131,7 +131,9 @@
               onchange={() => toggleProvider(id)}
             />
             <span class="min-w-0 flex-1">
-              <span class="block type-meta">{providerLabel(id)}</span>
+              <span class="block font-[family-name:var(--font-mixed)] type-meta">
+                {providerLabel(id)}
+              </span>
               <span class="block type-micro text-muted-foreground">{providerDetail(id)}</span>
             </span>
             {#if packId && catalogEntry && installedPacks.some((pack) => pack.id === packId && !pack.bundled)}
@@ -199,7 +201,7 @@
   nav button[aria-current] {
     background: var(--accent-soft);
     color: var(--foreground);
-    font-weight: 600;
+    font-weight: 500;
   }
   .category {
     flex: 1;

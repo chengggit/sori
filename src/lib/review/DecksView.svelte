@@ -88,19 +88,19 @@
         <h2 class="type-eyebrow" id="today-queue-heading">TODAY'S QUEUE</h2>
         <p class="queue-summary type-media-title" data-testid="review-queue-summary">
           <span>
-            <strong class="font-semibold tabular-nums" data-testid="review-queue-due">
+            <strong class="tabular-nums" data-testid="review-queue-due">
               {overview.dueReviews}
             </strong> due today
           </span>
           <span class="dot type-media-title text-muted-foreground" aria-hidden="true">·</span>
           <span>
-            <strong class="font-semibold tabular-nums" data-testid="review-queue-new">
+            <strong class="tabular-nums" data-testid="review-queue-new">
               {overview.newAvailable}
             </strong> new today
           </span>
           <span class="dot type-media-title text-muted-foreground" aria-hidden="true">·</span>
           <span class="saved type-media-title text-muted-foreground">
-            <strong class="font-semibold text-foreground tabular-nums" data-testid="review-queue-saved">
+            <strong class="text-foreground tabular-nums" data-testid="review-queue-saved">
               {overview.savedWords}
             </strong>
             saved
@@ -207,29 +207,22 @@
                     onclick={() => onStudy(deck.key, normalizeDisplayText(deck.name))}
                   >
                     <span class="deck-info">
-                      <span class="deck-name type-media-title">{normalizeDisplayText(deck.name)}</span>
+                      <span class="deck-name font-[family-name:var(--font-mixed)] type-media-title">
+                        {normalizeDisplayText(deck.name)}
+                      </span>
                       <span class="deck-meta type-meta">
                         {normalizeDisplayText(
                           `${deck.totalWords} ${deck.totalWords === 1 ? "word" : "words"} · ${describeFilter(deck.filter)}`,
                         )}
                       </span>
                     </span>
-                    <span
-                      class="count type-media-title font-semibold tabular-nums"
-                      data-testid="deck-new"
-                    >
+                    <span class="count type-media-title tabular-nums" data-testid="deck-new">
                       {deckCount(deck.newWords)}
                     </span>
-                    <span
-                      class="count type-media-title font-semibold tabular-nums"
-                      data-testid="deck-learn"
-                    >
+                    <span class="count type-media-title tabular-nums" data-testid="deck-learn">
                       {deckCount(deck.learningWords)}
                     </span>
-                    <span
-                      class="count type-media-title font-semibold tabular-nums"
-                      data-testid="deck-due"
-                    >
+                    <span class="count type-media-title tabular-nums" data-testid="deck-due">
                       {deckCount(deck.dueReviews)}
                     </span>
                   </button>

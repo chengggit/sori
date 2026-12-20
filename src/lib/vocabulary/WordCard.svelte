@@ -31,9 +31,11 @@
     onclick={onDetails}
   >
     <span class="heading">
-      <span class="word type-card-title" lang="ko">
+      <span class="word type-content-card-title" lang="ko">
         {displayWord(entry)}
-      </span>{#if entry.definition?.hanja}<span class="hanja type-meta">
+      </span>{#if entry.definition?.hanja}<span
+          class="hanja font-[family-name:var(--font-mixed)] type-meta"
+        >
           {normalizeDisplayText(entry.definition.hanja)}
         </span>{/if}{#if partOfSpeech(entry)}<span class="type type-meta">
           {partOfSpeech(entry)}
@@ -44,7 +46,7 @@
       </span>{:else if entry.context}<span class="meaning context type-meta" lang="ko">
         {entry.context.normalize("NFC")}
       </span>{/if}
-    {#if entry.definition?.note}<span class="note type-meta">
+    {#if entry.definition?.note}<span class="note font-[family-name:var(--font-mixed)] type-meta">
         {normalizeDisplayText(entry.definition.note)}
       </span>{/if}
   </button>

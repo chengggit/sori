@@ -28,7 +28,9 @@
 
 <section class="definition" aria-label="Subtitle definition" data-testid="caption-definition">
   <header class="flex items-center gap-2">
-    <h3 class="mr-auto type-card-title" lang="ko">{normalizeDisplayText(analysis.word)}</h3>
+    <h3 class="mr-auto font-[family-name:var(--font-korean)] type-content-card-title" lang="ko">
+      {normalizeDisplayText(analysis.word)}
+    </h3>
     <Button
       variant="ghost"
       size="icon-sm"

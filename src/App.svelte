@@ -115,7 +115,9 @@
           <a href="#/library" class="flex shrink-0 items-center gap-2 type-body text-muted-foreground">
             <ArrowLeft size={16} /> Library
           </a>
-          <span class="truncate type-card-title" lang="ko">{normalizeDisplayText(readerTitle)}</span>
+          <span class="truncate font-[family-name:var(--font-mixed)] type-content-card-title" lang="ko">
+            {normalizeDisplayText(readerTitle)}
+          </span>
         {/if}
         {#if page === "home"}<HomeSearch
             onSearch={(query: string) => {

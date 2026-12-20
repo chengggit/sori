@@ -77,7 +77,8 @@
       maxlength={8000}
       rows="3"
       placeholder="Add a meaning (optional)"
-      class="rounded-xl border border-border bg-input p-3 type-body"></textarea>
+      class="rounded-xl border border-border bg-input p-3 font-[family-name:var(--font-mixed)] type-body"
+    ></textarea>
   </label>
   <label class="grid gap-2 type-body">
     Tags<Input
@@ -96,7 +97,8 @@
       disabled={saving}
       maxlength={4000}
       rows="2"
-      class="w-full rounded-xl border border-border bg-input p-3 type-body"></textarea>
+      class="w-full rounded-xl border border-border bg-input p-3 font-[family-name:var(--font-mixed)] type-body"
+    ></textarea>
   {/snippet}
   {#if mode === "edit"}
     <label class="grid gap-2 type-body">Note{@render noteField()}</label>

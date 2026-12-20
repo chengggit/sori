@@ -217,7 +217,7 @@
           disabled={cardSaving}
           placeholder="Meaning or KRDict definition…"
           bind:value={definition}
-          class="text-field type-body"></textarea>
+          class="text-field font-[family-name:var(--font-mixed)] type-body"></textarea>
       </label>
       <label class="field">
         <span class="field-label type-body">Example Sentence (Korean)</span>

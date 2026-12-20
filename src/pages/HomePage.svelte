@@ -92,7 +92,10 @@
       <div class="min-w-0 flex-1 py-3">
         <div class="min-w-0">
           <div class="resume-title-row">
-            <h3 id="resume-title" class="min-w-0 truncate type-card-title">
+            <h3
+              id="resume-title"
+              class="min-w-0 truncate font-[family-name:var(--font-mixed)] type-content-card-title"
+            >
               <MediaTitle text={recent.youtubeId ? recent.title : displayTitle(recent.title)} />
             </h3>
             <span class="resume-cue type-meta" aria-hidden="true">

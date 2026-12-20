@@ -70,7 +70,12 @@
         >
           Undo<kbd class="type-meta font-medium">U</kbd>
         </Button>{/if}
-      <span class="deck-name type-meta" data-testid="review-deck-name">{deckName}</span>
+      <span
+        class="deck-name font-[family-name:var(--font-mixed)] type-meta"
+        data-testid="review-deck-name"
+      >
+        {deckName}
+      </span>
     </div>
   </header>
 
@@ -174,22 +179,24 @@
         {#if !model.revealed}
           <div class="prompt-stage">
             {#if current.mode === "cloze"}
-              <p data-testid="review-prompt" class="prompt cloze type-heading" lang="ko">
+              <p data-testid="review-prompt" class="prompt cloze type-content-heading" lang="ko">
                 {normalizeDisplayText(current.prompt)}
               </p>
             {:else if current.mode === "meaning-word"}
-              <p data-testid="review-prompt" class="prompt meaning-prompt type-heading">
+              <p data-testid="review-prompt" class="prompt meaning-prompt type-content-heading">
                 {normalizeDisplayText(current.prompt)}
               </p>
             {:else}
-              <p data-testid="review-prompt" class="prompt word-prompt type-display" lang="ko">
+              <p data-testid="review-prompt" class="prompt word-prompt type-content-display" lang="ko">
                 {normalizeDisplayText(current.prompt)}
               </p>
             {/if}
           </div>
         {:else}
           <div class="answer" data-testid="review-answer">
-            <p class="answer-word type-display" lang="ko">{normalizeDisplayText(current.word)}</p>
+            <p class="answer-word type-content-display" lang="ko">
+              {normalizeDisplayText(current.word)}
+            </p>
             <div class="answer-divider" aria-hidden="true"></div>
             {#if current.meaning || current.entry.definition?.note}
               <section class="answer-section definition-section">
@@ -242,9 +249,7 @@
             {#if currentIntervals}<span class="grade-interval type-label">
                 {formatInterval(currentIntervals.again)}
               </span>{/if}
-            <span class="grade-label type-media-title font-semibold">Again</span><kbd
-              class="type-meta font-medium"
-            >
+            <span class="grade-label type-media-title">Again</span><kbd class="type-meta font-medium">
               1
             </kbd>
           </button>
@@ -258,9 +263,7 @@
             {#if currentIntervals}<span class="grade-interval type-label">
                 {formatInterval(currentIntervals.hard)}
               </span>{/if}
-            <span class="grade-label type-media-title font-semibold">Hard</span><kbd
-              class="type-meta font-medium"
-            >
+            <span class="grade-label type-media-title">Hard</span><kbd class="type-meta font-medium">
               2
             </kbd>
           </button>
@@ -274,9 +277,7 @@
             {#if currentIntervals}<span class="grade-interval type-label">
                 {formatInterval(currentIntervals.good)}
               </span>{/if}
-            <span class="grade-label type-media-title font-semibold">Good</span><kbd
-              class="type-meta font-medium"
-            >
+            <span class="grade-label type-media-title">Good</span><kbd class="type-meta font-medium">
               3
             </kbd>
           </button>
@@ -290,9 +291,7 @@
             {#if currentIntervals}<span class="grade-interval type-label">
                 {formatInterval(currentIntervals.easy)}
               </span>{/if}
-            <span class="grade-label type-media-title font-semibold">Easy</span><kbd
-              class="type-meta font-medium"
-            >
+            <span class="grade-label type-media-title">Easy</span><kbd class="type-meta font-medium">
               4
             </kbd>
           </button>

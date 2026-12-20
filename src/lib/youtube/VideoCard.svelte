@@ -82,7 +82,11 @@
       onDetails={(value: VideoDisplayDetails | null) => (displayDetails = value)}
     />
     <div class="min-w-0 flex-1">
-      <h3 class="line-clamp-2 type-media-title" title={video.title} lang="ko">
+      <h3
+        class="line-clamp-2 font-[family-name:var(--font-mixed)] type-media-title"
+        title={video.title}
+        lang="ko"
+      >
         <MediaTitle text={video.title} />
       </h3>
       <div class="mt-1 flex flex-wrap items-center gap-x-2">

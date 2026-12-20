@@ -68,7 +68,7 @@
         Saved meaning · available offline
       </p>{/if}
     <p class="mt-3 border-b border-border pb-3 type-meta">
-      Dictionary form · <span lang="ko">
+      Dictionary form · <span lang="ko" class="font-[family-name:var(--font-korean)]">
         {normalizeDisplayText(
           model.matchedTerm || model.saved?.normalizedForm || terms[1] || analysis.word,
         )}

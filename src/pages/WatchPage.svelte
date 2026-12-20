@@ -393,7 +393,7 @@
           testId="watch-analysis"
         />{/if}
     </div>
-    <h1 class="video-title" data-testid="watch-title">
+    <h1 class="video-title font-[family-name:var(--font-mixed)]" data-testid="watch-title">
       <MediaTitle text={session.title || "Video"} />
     </h1>
     <TranscriptPanel
