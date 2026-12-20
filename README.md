@@ -99,6 +99,8 @@ Huge thanks to these projects and the people behind them:
 - [Electron](https://www.electronjs.org/) & [Svelte](https://svelte.dev/): cross-platform desktop runtime and frontend UI framework.
 - [FFmpeg](https://ffmpeg.org) (ffmpeg & ffprobe): reads video metadata, extracts embedded subtitle tracks, and generates thumbnails for local videos.
 - [YouTube Transcript Plus](https://github.com/ericmmartin/youtube-transcript-plus): YouTube caption and transcript extraction.
+- [Wiktionary](https://www.wiktionary.org/): dictionary definitions and example sentences, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- [KRDict](https://krdict.korean.go.kr/eng) (Basic Korean Dictionary, National Institute of Korean Language): Korean dictionary definitions, licensed under [CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/).
 - [Lute](https://github.com/LuteOrg/lute-v3): the inspiration behind Sori.
 
 The following typefaces and icons are used in Sori: [Inter](https://rsms.me/inter/), [Noto Sans KR](https://fonts.google.com/noto/specimen/Noto+Sans+KR), [Lucide](https://lucide.dev/).
