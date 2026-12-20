@@ -5,10 +5,11 @@ const { ipcMain, session } = require("electron");
 const cspBase =
   "default-src 'self'; script-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: sori-thumbnail: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; font-src 'self' data:; media-src 'self' sori-media:; frame-src https:";
 const productionCsp = `${cspBase}; connect-src sori-pdf: sori-media:`;
-const developmentCsp = `${cspBase}; connect-src 'self' sori-pdf: sori-media: ws://127.0.0.1:5173`;
-
-function applyCsp(isDev) {
-  const csp = isDev ? developmentCsp : productionCsp;
+function applyCsp(isDev, devOrigin) {
+  const devHost = isDev ? devOrigin.replace(/^https?:\/\//, "").split("/")[0] : "";
+  const csp = isDev
+    ? `${cspBase}; connect-src 'self' sori-pdf: sori-media: ws://${devHost}`
+    : productionCsp;
 
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     // Never overwrite a third-party dictionary's own script/frame policy.

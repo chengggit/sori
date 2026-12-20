@@ -23,7 +23,7 @@
   }}
 >
   <Sheet.Content
-    class="h-[560px] max-h-[calc(var(--app-height)-2rem)] max-w-[720px] gap-0 overflow-hidden rounded-2xl border-0 p-0"
+    class="h-dialog max-h-[calc(var(--app-height)-2rem)] max-w-[720px] gap-0 overflow-hidden rounded-2xl border-0 p-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
     showCloseButton={!busy}
     onEscapeKeydown={(event: Event) => {
@@ -34,8 +34,8 @@
     }}
   >
     <Sheet.Header class="shrink-0 border-b border-border p-5">
-      <Sheet.Title class="text-lg">Settings</Sheet.Title><Sheet.Description class="sr-only">
-        Appearance, reading and dictionaries.
+      <Sheet.Title>Settings</Sheet.Title><Sheet.Description class="sr-only">
+        Appearance, review and dictionaries.
       </Sheet.Description>
     </Sheet.Header>
     {#if contentMounted}<SettingsContent

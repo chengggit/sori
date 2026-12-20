@@ -3,6 +3,7 @@
   import TokenPassage from "$lib/reader/TokenPassage.svelte";
   import { readingPassages, type TokenBlock } from "$lib/reader/tokens";
   import { trackReadingProgress } from "$lib/reader/progress";
+  import { sentenceContext } from "$lib/text";
   import { saveTextPosition, type TextTranscript } from "./commands";
   import type { WordSource } from "$lib/analysis/state.svelte";
   import { ui } from "$lib/ui-state.svelte";
@@ -46,7 +47,8 @@
       start={passage.start}
       {root}
       selectedStart={undefined}
-      onToken={(block: TokenBlock) => onAnalyze(block, passage.text)}
+      onToken={(block: TokenBlock) =>
+        onAnalyze(block, sentenceContext(text.content ?? "", block.start, block.end))}
     />{/each}
 </div>
 

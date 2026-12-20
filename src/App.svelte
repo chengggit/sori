@@ -3,6 +3,7 @@
   import { ArrowLeft } from "@lucide/svelte";
   import { normalizeDisplayText } from "$lib/text";
   import { onMount, onDestroy, untrack } from "svelte";
+  import { SvelteURLSearchParams } from "svelte/reactivity";
   import { Discovery } from "$lib/home/discovery.svelte";
   import HomePage from "./pages/HomePage.svelte";
   import HomeSearch from "$lib/home/HomeSearch.svelte";
@@ -12,12 +13,13 @@
   import HistoryPage from "./pages/HistoryPage.svelte";
   import LibraryPage from "./pages/LibraryPage.svelte";
   import ReaderPage from "./pages/ReaderPage.svelte";
+  import ReviewPage from "./pages/ReviewPage.svelte";
   import SettingsPage from "./pages/SettingsPage.svelte";
-  import VocabularyPage from "./pages/VocabularyPage.svelte";
   import WatchPage from "./pages/WatchPage.svelte";
   import ExplorePage from "./pages/ExplorePage.svelte";
   import { persistUi, ui } from "$lib/ui-state.svelte";
   import { startAutoHideScrollbars } from "$lib/scrollbars";
+  import ReviewTabs from "$lib/review/ReviewTabs.svelte";
 
   let homeRequest = $state({ query: "", sequence: 0 });
   const homeDiscovery = new Discovery();
@@ -28,15 +30,24 @@
   });
   let route = $state(location.hash);
   let readerTitle = $state("");
+  let savedCount = $state<number | null>(null);
   let systemDark = $state(window.matchMedia("(prefers-color-scheme: dark)").matches);
 
   const dark = $derived(ui.appearance === "dark" || (ui.appearance === "system" && systemDark));
   const path = $derived(route.replace(/^#\/?/, "").split("?")[0]);
-  const page = $derived(path.split("/")[0] || "home");
-  const readerId = $derived(Number(new URLSearchParams(route.split("?")[1] ?? "").get("id")) || 0);
+  const pathParts = $derived(path.split("/"));
+  const page = $derived(pathParts[0] || "home");
+  const shellPage = $derived(page === "vocabulary" ? "review" : page);
+  const routeQuery = $derived(new SvelteURLSearchParams(route.split("?")[1] ?? ""));
+  const reviewTab = $derived<"decks" | "browse">(
+    page === "vocabulary" || pathParts[1] === "browse" ? "browse" : "decks",
+  );
+  const reviewSessionActive = $derived(page === "review" && pathParts[1] === "session");
+  const reviewDeckKey = $derived(routeQuery.has("deck") ? (routeQuery.get("deck") ?? "") : null);
+  const readerId = $derived(Number(routeQuery.get("id")) || 0);
   const watchId = $derived(readerId);
-  const watchOrigin = $derived(new URLSearchParams(route.split("?")[1] ?? "").get("from"));
-  const watchYouTubeId = $derived(new URLSearchParams(route.split("?")[1] ?? "").get("v") ?? "");
+  const watchOrigin = $derived(routeQuery.get("from"));
+  const watchYouTubeId = $derived(routeQuery.get("v") ?? "");
 
   $effect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -48,6 +59,15 @@
   function goTo(next: string) {
     location.hash = `#/${next}`;
     route = location.hash;
+  }
+
+  function selectReviewTab(next: "decks" | "browse") {
+    goTo(next === "browse" ? "review/browse" : "review");
+  }
+
+  function studyDeck(deckKey: string | null) {
+    const query = deckKey === null ? "" : `?deck=${encodeURIComponent(deckKey)}`;
+    goTo(`review/session${query}`);
   }
 
   onMount(() => {
@@ -78,7 +98,7 @@
     <AnalysisPage />
   {:else}
     <AppShell
-      {page}
+      page={shellPage}
       discovery={homeDiscovery}
       pageScale={ui.pageScale}
       onScale={(value: number) => (ui.pageScale = value)}
@@ -92,15 +112,22 @@
     >
       {#snippet header()}
         {#if page === "reader"}
-          <a href="#/library" class="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
+          <a href="#/library" class="flex shrink-0 items-center gap-2 type-body text-muted-foreground">
             <ArrowLeft size={16} /> Library
           </a>
-          <span class="truncate font-semibold" lang="ko">{normalizeDisplayText(readerTitle)}</span>
+          <span class="truncate font-[family-name:var(--font-mixed)] type-content-card-title" lang="ko">
+            {normalizeDisplayText(readerTitle)}
+          </span>
         {/if}
         {#if page === "home"}<HomeSearch
             onSearch={(query: string) => {
               homeRequest = { query, sequence: homeRequest.sequence + 1 };
             }}
+          />{/if}
+        {#if shellPage === "review" && !reviewSessionActive}<ReviewTabs
+            tab={reviewTab}
+            count={savedCount}
+            onSelect={selectReviewTab}
           />{/if}
       {/snippet}
       {#if page === "home"}
@@ -112,8 +139,16 @@
             documentId={readerId}
             onTitle={(title: string) => (readerTitle = title)}
           />{/key}
-      {:else if page === "vocabulary"}
-        <VocabularyPage />
+      {:else if shellPage === "review"}
+        <ReviewPage
+          tab={reviewTab}
+          sessionActive={reviewSessionActive}
+          deckKey={reviewDeckKey}
+          onCount={(count: number | null) => (savedCount = count)}
+          onBrowse={() => goTo("review/browse")}
+          onStudy={studyDeck}
+          onBack={() => goTo("review")}
+        />
       {:else if page === "watch"}
         {#key `${watchId}:${watchYouTubeId}`}<WatchPage
             videoId={watchId}

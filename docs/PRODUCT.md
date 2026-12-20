@@ -14,30 +14,33 @@ vocabulary with its original context.
 
 ## Current scope
 
-| Area       | Capabilities                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------------ |
-| Library    | Import, organize, inspect, resume, and remove supported local media                              |
-| Reading    | Read TXT/PDF content, select Korean words, and retain reading progress                           |
-| Watching   | Play local videos with interactive subtitles and retain playback progress                        |
-| Analysis   | Analyze Korean words and morphemes locally with Kiwi                                             |
-| Vocabulary | Save words and selected meanings, browse/edit entries, review source context, and remove entries |
-| Storage    | Persist library, vocabulary, and progress locally                                                |
+| Area     | Capabilities                                                                                                                                                                                   |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Library  | Import, organize, inspect, resume, and remove supported local media                                                                                                                            |
+| Reading  | Read TXT/PDF content, select Korean words, and retain reading progress                                                                                                                         |
+| Watching | Play local videos with interactive subtitles and retain playback progress                                                                                                                      |
+| Analysis | Analyze Korean words and morphemes locally with Kiwi                                                                                                                                           |
+| Review   | Save words and selected meanings; browse/edit/remove entries; import or export JSON/CSV vocabulary; configure review limits; study filter decks with scheduled flashcards and repetition state |
+| Storage  | Persist library, vocabulary, and progress locally                                                                                                                                              |
 
 ## Dictionaries
 
-- Wiktionary provides online Korean-to-English definitions without an API key.
-- KRDict is an alternative API provider requiring a key. Empty results and errors fall back
-  to Wiktionary; if the fallback also fails, its error remains visible.
+- The built-in Basic Korean Dictionary pack provides Korean-to-English definitions
+  offline and is the default provider. (The same dictionary was previously available
+  online through the KRDict API; the bundled pack replaces that provider.)
+- Providers form a user-ordered priority list: lookups try each enabled dictionary in
+  order until one has a definition. If every provider fails, the last error remains
+  visible.
 - Saved meanings and attribution remain available offline.
 - Full entries open in the browser. Embedded tabs support Naver, KRDict, Papago,
   and custom lookup URLs, with a saved, user-controlled order.
 - The KRDict tab loads its mobile website in an isolated Electron browser view
-  without an API key. Other dictionary tabs use iframes. The Analysis provider
-  remains a separate API-backed lookup requiring a key when KRDict is selected.
+  without an API key. Other dictionary tabs use iframes.
 
-Online definitions are separate from local morphological analysis. Breakdown
+Dictionary definitions are separate from local morphological analysis. Breakdown
 segments come from Kiwi, while meanings for stems/endings/particles come from the
-selected dictionary and its fallback; there are no handwritten grammar notes.
+first dictionary in the priority order that has them; there are no handwritten
+grammar notes.
 Recent lookup results are cached only for the open document session.
 
 ## YouTube

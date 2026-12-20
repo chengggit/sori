@@ -89,7 +89,7 @@
           }}
         />{:else}<Film size={28} aria-hidden="true" />{/if}
     </MediaHover>
-    {#if entry.duration > 0}<span class="duration">{formatTime(entry.duration)}</span><span
+    {#if entry.duration > 0}<span class="duration type-meta">{formatTime(entry.duration)}</span><span
         class="progress"
         role="progressbar"
         aria-label={`Progress for ${title}`}
@@ -101,19 +101,25 @@
       </span>{/if}
   </div>
   <div class="details">
-    <h2 {title} lang="ko"><MediaTitle text={title} /></h2>
+    <h2
+      {title}
+      lang="ko"
+      class="font-[family-name:var(--font-mixed)] type-content-card-title max-[480px]:type-media-title"
+    >
+      <MediaTitle text={title} />
+    </h2>
     <div class="channel flex flex-wrap items-center gap-x-2">
-      <span>
+      <span class="type-meta">
         {normalizeDisplayText(entry.channel || (entry.kind === "local" ? "Local video" : "YouTube"))}
       </span>
       <VideoStats details={displayDetails} />
     </div>
-    <p class:sr-only={entry.duration > 0} class="position">
+    <p class:sr-only={entry.duration > 0} class="position type-meta">
       {entry.seconds > 0
         ? `${formatTime(entry.seconds)}${entry.duration > 0 ? ` / ${formatTime(entry.duration)}` : " watched"}`
         : "Watched"}
     </p>
-    {#if opening}<p class="position" role="status">Opening video…</p>{/if}
+    {#if opening}<p class="position type-meta" role="status">Opening video…</p>{/if}
   </div>
 </a>
 
@@ -122,7 +128,7 @@
     display: flex;
     align-items: flex-start;
     gap: 16px;
-    border-radius: 8px;
+    border-radius: 10px;
     min-width: 0;
   }
   .thumbnail {
@@ -132,7 +138,7 @@
     position: relative;
     flex-shrink: 0;
     overflow: hidden;
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--chip);
     color: var(--muted-foreground);
   }
@@ -140,12 +146,10 @@
     position: absolute;
     right: 4px;
     bottom: 8px;
-    padding: 1px 4px;
-    border-radius: 4px;
+    padding: 2px 4px;
+    border-radius: var(--radius-sm);
     background: #000c;
     color: white;
-    font-size: 12px;
-    line-height: 16px;
     font-variant-numeric: tabular-nums;
   }
   .progress {
@@ -167,9 +171,6 @@
     padding-top: 2px;
   }
   h2 {
-    font-size: 16px;
-    line-height: 22px;
-    font-weight: 500;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -183,28 +184,19 @@
   }
   .channel {
     margin-top: 6px;
-    color: var(--muted-foreground);
-    font-size: 14px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: normal;
   }
   .position {
     margin-top: 4px;
-    font-size: 12px;
-    color: var(--muted-foreground);
     font-variant-numeric: tabular-nums;
   }
   @media (max-width: 480px) {
     .history-row {
       gap: 12px;
     }
-    h2 {
-      font-size: 14px;
-      line-height: 20px;
-    }
     .channel {
-      font-size: 12px;
       margin-top: 4px;
     }
   }

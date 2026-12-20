@@ -29,6 +29,8 @@
     icon?: Snippet;
     "data-testid"?: string;
   } = $props();
+
+  const selectedOption = $derived(options.find((option) => option.value === value));
 </script>
 
 <SelectPrimitive.Root
@@ -39,17 +41,17 @@
   onValueChange={(next) => onValueChange(next)}
 >
   <SelectPrimitive.Trigger
-    class={cn("sori-select-trigger", className)}
+    class={cn("sori-select-trigger type-label", className)}
     {style}
     {disabled}
     aria-label={label}
     data-testid={dataTestId}
   >
     {#if icon}<span class="sori-select-icon">{@render icon()}</span>{/if}
-    <span class="sori-select-label">
-      {options.find((option) => option.value === value)?.label ?? placeholder}
+    <span class={cn("sori-select-label", !selectedOption && "type-meta")}>
+      {selectedOption?.label ?? placeholder}
     </span>
-    <ChevronDown size={15} class="sori-select-chevron" />
+    <ChevronDown size={16} class="sori-select-chevron" />
   </SelectPrimitive.Trigger>
   <SelectPrimitive.Portal
     to={document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : undefined}
@@ -60,7 +62,7 @@
           value={option.value}
           label={option.label}
           disabled={option.disabled}
-          class="sori-select-item"
+          class="sori-select-item type-button"
         >
           {option.label}
         </SelectPrimitive.Item>
@@ -75,12 +77,11 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    height: 38px;
+    height: 36px;
     padding: 0 12px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--card);
-    font-size: 12px;
     text-align: left;
     cursor: pointer;
   }
@@ -123,9 +124,8 @@
     outline: none;
   }
   :global(.sori-select-item) {
-    padding: 8px 10px;
-    border-radius: 6px;
-    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: 10px;
     cursor: pointer;
     outline: none;
   }

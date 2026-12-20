@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { normalizeDisplayText } from "$lib/text";
 
   let {
     title,
@@ -16,8 +17,8 @@
 
 <div class="empty-state" role="status">
   {@render icon()}
-  <h2>{title}</h2>
-  <p>{description}</p>
+  <h2 class="type-content-card-title">{normalizeDisplayText(title)}</h2>
+  <p class="type-meta">{description}</p>
   {@render children?.()}
 </div>
 
@@ -32,12 +33,5 @@
     min-height: 288px;
     padding: 24px;
     color: var(--muted-foreground);
-  }
-  h2 {
-    font-weight: 600;
-    color: var(--foreground);
-  }
-  p {
-    font-size: 14px;
   }
 </style>

@@ -16,6 +16,7 @@
   import type { Analysis } from "$lib/reader/analysis";
   import type { TokenBlock } from "$lib/reader/tokens";
   import type { PlaybackControls } from "$lib/video/playback";
+  import { sentenceContext } from "$lib/text";
   import { youtubeEmbedSettings } from "$lib/youtube/commands";
 
   let {
@@ -152,7 +153,7 @@
     compact = caption;
   }
   function analyzeCaption(cue: SubtitleCue, block: TokenBlock) {
-    analyze(block, cue.text, true);
+    analyze(block, sentenceContext(cue.text, block.start, block.end), true);
     selectedCaption = { cue, start: block.start };
   }
   function onKey(event: KeyboardEvent) {
@@ -256,7 +257,7 @@
 <div bind:this={workspace} class="watch-workspace" class:analysis-open={!!selected && !compact}>
   <div class="watch-column">
     <Button variant="ghost" class="back" onclick={onBack}><ArrowLeft size={16} /> Back</Button>
-    {#if session.error}<p class="text-sm text-destructive" role="alert" data-testid="watch-error">
+    {#if session.error}<p class="type-body text-destructive" role="alert" data-testid="watch-error">
         {session.error}
       </p>{/if}
     <div
@@ -392,7 +393,7 @@
           testId="watch-analysis"
         />{/if}
     </div>
-    <h1 class="video-title" data-testid="watch-title">
+    <h1 class="video-title font-[family-name:var(--font-mixed)]" data-testid="watch-title">
       <MediaTitle text={session.title || "Video"} />
     </h1>
     <TranscriptPanel
@@ -443,7 +444,7 @@
     width: 100%;
     aspect-ratio: 16/9;
     background: black;
-    border-radius: 14px;
+    border-radius: 12px;
     overflow: hidden;
   }
   .stage.controls-visible {
@@ -498,7 +499,7 @@
       min-height: 550px;
     }
     .video-title {
-      font-size: 17px;
+      font-size: 16px;
     }
   }
 </style>

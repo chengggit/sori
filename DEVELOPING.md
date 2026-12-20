@@ -102,7 +102,27 @@ change. The OpenCode Knip MCP server is configured in `.opencode/opencode.json`.
 Stylelint uses `stylelint-config-recommended` for correctness only; Prettier
 owns formatting. `stylelint.config.js` parses Svelte `<style>` blocks with
 `postcss-html` and allows Svelte `:global()` plus the Tailwind v4 directives
-used in `src/app.css`.
+used in `src/app.css`. Its `declaration-property-value-disallowed-list` rejects
+odd-integer and fractional px values on scale properties while leaving
+hairline borders, outlines, shadows and the `999px` full-radius alias alone.
+
+ESLint runs the local `sori/no-arbitrary-tailwind-values` rule
+(`eslint-rules/no-arbitrary-tailwind-values.js`) over `src`. It rejects
+arbitrary bracket values on scale properties (except values containing `var()`
+or `calc()`) and the off-scale spacing steps 1.5, 2.5 and 3.5 on
+p/px/py/pt/pb/pl/pr, m/mx/my and gap (`0.5`, the 2px step, is allowed); `-px`
+utilities and bracket variants such as `data-[state=open]:` and `min-[761px]:`
+are allowed. Both lint configs carry file overrides for geometry that is not a
+UI scale value: the tooltip arrow in ESLint and the checkbox tick in Stylelint.
+
+ESLint also runs the local `sori/require-display-normalization` rule
+(`eslint-rules/require-display-normalization.js`) over Svelte templates. It
+rejects raw rendered text fields such as `title`, `name`, `word`, `context`,
+`sourceTitle` and `text` unless they are wrapped in `normalizeDisplayText()`,
+`displayWord()`, `displayTitle()` or `.normalize("NFC")`. The Playwright
+fixture additionally scans visible page text after every e2e test and fails if
+decomposed Hangul jamo remain, so display normalization is checked at runtime
+as well.
 
 Prettier uses `prettier-plugin-svelte` and `prettier-plugin-tailwindcss`. The
 Tailwind plugin sorts utility classes in `class` attributes and inside `cn()` and
@@ -156,6 +176,13 @@ unused. Review findings and remediate them deliberately; the scripts do not run
 ## Additional options
 
 - `SORI_DATA_DIR=/path/to/dir` — use a different library directory.
+- `--port=<n>` (Electron launch flag, e.g. `electron . --port=5174`) — load
+  the dev renderer from a Vite server on a non-default localhost port, so two
+  dev instances can run side by side; `npm run dev:electron` passes the
+  default `--port=5173`. The second server must be started separately, e.g.
+  `npx vite --host 127.0.0.1 --port 5174 --bypass-lock` (`--bypass-lock` keeps
+  Vite's per-project dev-server lock from blocking the other instance).
+  `SORI_DEV_PORT` is accepted as a fallback when the flag is absent.
 - `SORI_SMOKE_HASH=<route>` — internal harness for packaged smoke checks.
 - `KIWI_DESTINATION=/path/to/kiwi` — override the setup resource directory.
 - `SORI_ALLOW_DOWNLOADS=OFF` — require already prepared Kiwi resources; setup

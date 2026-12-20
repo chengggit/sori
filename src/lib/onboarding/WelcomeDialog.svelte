@@ -116,10 +116,10 @@
     <div class="welcome-viewport" bind:this={viewport}>
       <div bind:this={content} inert={moving} data-testid="welcome-step">
         <Sheet.Header class="p-6 pb-4">
-          <p class="mb-2 text-xs text-muted-foreground">
+          <p class="mb-2 type-meta">
             Step {model.step} of 2 · {model.step === 1 ? "Your content" : "Subscriptions · Optional"}
           </p>
-          <Sheet.Title class="text-2xl">
+          <Sheet.Title size="lg">
             {model.step === 1 ? "Welcome to Sori" : "Build your video feed"}
           </Sheet.Title>
           <Sheet.Description>
@@ -144,17 +144,17 @@
             >
               Choose a text or PDF file
             </Button>
-            <label class="grid gap-2">
+            <label class="grid gap-2 type-body">
               Title<Input bind:value={model.title} disabled={model.busy || moving} />
             </label>
-            <label class="grid gap-2">
+            <label class="grid gap-2 type-body">
               Text<textarea
-                class="min-h-36 rounded-xl border border-border bg-input p-3"
+                class="min-h-36 rounded-xl border border-border bg-input p-3 type-body"
                 placeholder="Paste or type Korean text"
                 bind:value={model.text}
                 disabled={model.busy || moving}></textarea>
             </label>
-            {#if model.importError}<p role="alert" class="text-sm text-destructive">
+            {#if model.importError}<p role="alert" class="type-body text-destructive">
                 {model.importError}
               </p>{/if}
             <Button type="submit" disabled={model.busy || !model.text.trim()}>
@@ -172,9 +172,7 @@
                 model.documentOpen = true;
               }}
             >
-              <FileText size={24} /><span>Import a document</span><span
-                class="text-xs font-normal text-muted-foreground"
-              >
+              <FileText size={24} /><span>Import a document</span><span class="type-meta">
                 Read a TXT or PDF, or paste text.
               </span>
             </Button>
@@ -184,17 +182,15 @@
               disabled={model.busy || moving}
               onclick={() => model.importContent("video")}
             >
-              <Film size={24} /><span>Import a video</span><span
-                class="text-xs font-normal text-muted-foreground"
-              >
+              <Film size={24} /><span>Import a video</span><span class="type-meta">
                 Watch a video from your computer.
               </span>
             </Button>
           </div>
-          {#if model.importError}<p role="alert" class="px-6 pb-4 text-sm text-destructive">
+          {#if model.importError}<p role="alert" class="px-6 pb-4 type-body text-destructive">
               {model.importError}
             </p>{/if}
-          {#if model.importMessage}<p role="status" class="px-6 pb-4 text-sm text-muted-foreground">
+          {#if model.importMessage}<p role="status" class="px-6 pb-4 type-body text-muted-foreground">
               {model.importMessage}
             </p>{/if}
         {:else}
@@ -202,7 +198,7 @@
         {/if}
       </div>
     </div>
-    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border p-6">
       <Button variant="ghost" disabled={model.busy || moving} onclick={finish}>Skip setup</Button>
       <div class="flex gap-2">
         {#if model.step > 1 || model.documentOpen}<Button
@@ -219,7 +215,7 @@
             disabled={model.busy || moving}
             onclick={() => changeStep(2)}
           >
-            Next<ArrowRight size={15} />
+            Next<ArrowRight size={16} />
           </Button>
         {:else}<Button
             disabled={model.busy || moving}

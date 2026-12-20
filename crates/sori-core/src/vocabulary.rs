@@ -1,6 +1,11 @@
+use std::collections::HashMap;
+
 use crate::dictionary::Definition;
+use crate::review_filter::{compose_hangul, matches_filter, validate_filter, FilterGroup};
 use rusqlite::{params, Connection, OptionalExtension, Row, TransactionBehavior};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+use std::path::Path;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -41,7 +46,7 @@ pub struct EditVocabulary {
     pub tags: Vec<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VocabularyEntry {
     pub id: i64,
@@ -290,6 +295,12 @@ pub fn edit(
             note: None,
         });
         definition.custom |= definition.text != meaning;
+        if definition.custom {
+            // Manually typed text is not the dictionary's wording: drop its
+            // source link so the entry is not presented as dictionary-sourced
+            // (also normalizes legacy rows that kept a URL after a manual edit).
+            definition.source_url.clear();
+        }
         definition.text = meaning.to_string();
         definition.note = (!note.is_empty()).then(|| note.to_string());
         Some(definition)
@@ -349,8 +360,10 @@ fn validate_definition(definition: Option<&Definition>) -> Result<(), String> {
         || definition.text.len() > 32_768
         || definition.term.trim().is_empty()
         || definition.term.chars().count() > 100
+        || (definition.custom && !definition.source_url.is_empty())
         || (definition.source_url != crate::dictionary::source_url(&definition.term)
-            && !crate::krdict::is_source_url(&definition.source_url)
+            && definition.source_url != crate::dictionary::krdict_search_url(&definition.term)
+            && !crate::providers::is_source_url(&definition.source_url)
             && !(definition.custom && definition.source_url.is_empty()))
         || definition
             .note
@@ -406,9 +419,1261 @@ pub fn remove(database: &Connection, id: i64) -> Result<(), String> {
     Ok(())
 }
 
+/// Default new words introduced per local calendar day, so a large saved-word
+/// backlog drips in gradually instead of flooding the first session.
+pub const DEFAULT_NEW_CARDS_PER_DAY: i64 = 10;
+const MAX_REVIEW_LIMIT: i64 = 999;
+const NEW_CARDS_PER_DAY_SETTING: &str = "review_new_cards_per_day";
+const SESSION_LIMIT_SETTING: &str = "review_session_limit";
+
+const DAY_SECONDS: i64 = 86_400;
+const HARD_SECONDS: i64 = 12 * 3_600;
+const RELEARN_SECONDS: i64 = 600;
+const LAST_GRADE_SETTING: &str = "review_last_grade";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSettings {
+    pub new_cards_per_day: i64,
+    pub session_limit: i64,
+}
+
+impl Default for ReviewSettings {
+    fn default() -> Self {
+        Self {
+            new_cards_per_day: DEFAULT_NEW_CARDS_PER_DAY,
+            session_limit: 0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Grade {
+    Again,
+    Hard,
+    Good,
+    Easy,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewIntervals {
+    pub again: i64,
+    pub hard: i64,
+    pub good: i64,
+    pub easy: i64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSessionCard {
+    #[serde(flatten)]
+    pub entry: VocabularyEntry,
+    pub intervals: ReviewIntervals,
+    pub is_new: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewState {
+    pub vocabulary_id: i64,
+    pub ease: f64,
+    pub interval_seconds: i64,
+    pub repetitions: i64,
+    pub lapses: i64,
+    pub due_at: Option<i64>,
+    pub last_reviewed_at: Option<i64>,
+    pub review_count: i64,
+    #[serde(default)]
+    pub introduced_at: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSummary {
+    /// Cards actionable now: due reviews plus new words still available today.
+    pub due: i64,
+    pub due_reviews: i64,
+    /// Total never-reviewed words, including ones beyond today's limit.
+    pub new_words: i64,
+    /// Never-reviewed words that may be introduced today.
+    pub new_available: i64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewDeck {
+    /// Opaque route and session filter key.
+    pub key: String,
+    pub name: String,
+    pub filter: FilterGroup,
+    pub total_words: i64,
+    pub new_words: i64,
+    pub learning_words: i64,
+    pub due_reviews: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewOverview {
+    pub due: i64,
+    pub due_reviews: i64,
+    pub new_words: i64,
+    pub new_available: i64,
+    pub saved_words: i64,
+    pub decks: Vec<ReviewDeck>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum CardStatus {
+    New,
+    Learning,
+    Due,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateCard {
+    pub word: String,
+    pub part_of_speech: String,
+    pub definition: String,
+    #[serde(default)]
+    pub example_sentence: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    pub status: CardStatus,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateDeck {
+    pub name: String,
+    pub filter: FilterGroup,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateDeck {
+    pub key: String,
+    pub name: String,
+    pub filter: FilterGroup,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LastGrade {
+    vocabulary_id: i64,
+    previous: Option<ReviewState>,
+}
+
+/// Next scheduling state for a grade. A deliberately simple SM-2 variant:
+/// Again lapses back to a short relearn step, Good grows the interval by
+/// the ease factor, Easy grows it faster and raises the ease. The stored
+/// state (ease/interval/repetitions/lapses/due) is enough for a better
+/// algorithm to replace this later without a schema redesign.
+fn schedule(
+    vocabulary_id: i64,
+    previous: Option<&ReviewState>,
+    grade: Grade,
+    now: i64,
+) -> ReviewState {
+    let introduced_at = match previous {
+        Some(state) => state.introduced_at,
+        None => Some(now),
+    };
+    let (mut ease, previous_interval, mut repetitions, mut lapses, review_count) = match previous {
+        Some(state) => (
+            state.ease,
+            state.interval_seconds,
+            state.repetitions,
+            state.lapses,
+            state.review_count,
+        ),
+        None => (2.5, 0, 0, 0, 0),
+    };
+    let interval_seconds = match grade {
+        Grade::Again => {
+            repetitions = 0;
+            lapses += 1;
+            ease = (ease - 0.2).max(1.3);
+            RELEARN_SECONDS
+        }
+        Grade::Hard => {
+            repetitions += 1;
+            ease = (ease - 0.15).max(1.3);
+            if previous_interval < DAY_SECONDS {
+                HARD_SECONDS
+            } else {
+                ((previous_interval as f64 * ease * 0.8).round() as i64).max(HARD_SECONDS)
+            }
+        }
+        Grade::Good => {
+            repetitions += 1;
+            if previous_interval < DAY_SECONDS {
+                DAY_SECONDS
+            } else {
+                (previous_interval as f64 * ease).round() as i64
+            }
+        }
+        Grade::Easy => {
+            repetitions += 1;
+            ease = (ease + 0.15).min(2.8);
+            if previous_interval < DAY_SECONDS {
+                4 * DAY_SECONDS
+            } else {
+                ((previous_interval as f64 * ease * 1.3).round() as i64).max(4 * DAY_SECONDS)
+            }
+        }
+    };
+    ReviewState {
+        vocabulary_id,
+        ease,
+        interval_seconds,
+        repetitions,
+        lapses,
+        due_at: Some(now + interval_seconds),
+        last_reviewed_at: Some(now),
+        review_count: review_count + 1,
+        introduced_at,
+    }
+}
+
+fn preview_intervals(previous: Option<&ReviewState>, now: i64) -> ReviewIntervals {
+    let interval = |grade| schedule(0, previous, grade, now).interval_seconds;
+    ReviewIntervals {
+        again: interval(Grade::Again),
+        hard: interval(Grade::Hard),
+        good: interval(Grade::Good),
+        easy: interval(Grade::Easy),
+    }
+}
+
+pub(crate) fn now_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn read_setting(database: &Connection, key: &str) -> Result<Option<String>, String> {
+    database
+        .query_row(
+            "SELECT value FROM app_settings WHERE key = ?1",
+            [key],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| error.to_string())
+}
+
+fn read_review_limit(database: &Connection, key: &str, fallback: i64) -> Result<i64, String> {
+    Ok(read_setting(database, key)?
+        .and_then(|value| value.parse::<i64>().ok())
+        .filter(|value| (0..=MAX_REVIEW_LIMIT).contains(value))
+        .unwrap_or(fallback))
+}
+
+pub fn review_settings(database: &Connection) -> Result<ReviewSettings, String> {
+    Ok(ReviewSettings {
+        new_cards_per_day: read_review_limit(
+            database,
+            NEW_CARDS_PER_DAY_SETTING,
+            DEFAULT_NEW_CARDS_PER_DAY,
+        )?,
+        session_limit: read_review_limit(database, SESSION_LIMIT_SETTING, 0)?,
+    })
+}
+
+pub fn save_review_settings(
+    database: &Connection,
+    settings: ReviewSettings,
+) -> Result<ReviewSettings, String> {
+    if !(0..=MAX_REVIEW_LIMIT).contains(&settings.new_cards_per_day) {
+        return Err("Enter a new-card limit between 0 and 999.".into());
+    }
+    if !(0..=MAX_REVIEW_LIMIT).contains(&settings.session_limit) {
+        return Err("Enter a session limit between 0 and 999.".into());
+    }
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    for (key, value) in [
+        (NEW_CARDS_PER_DAY_SETTING, settings.new_cards_per_day),
+        (SESSION_LIMIT_SETTING, settings.session_limit),
+    ] {
+        transaction
+            .execute(
+                "INSERT INTO app_settings (key, value) VALUES (?1, ?2)
+                 ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                params![key, value.to_string()],
+            )
+            .map_err(|error| error.to_string())?;
+    }
+    transaction.commit().map_err(|error| error.to_string())?;
+    Ok(settings)
+}
+
+fn introduced_today(database: &Connection, now: i64) -> Result<i64, String> {
+    database
+        .query_row(
+            "SELECT count(*) FROM vocabulary_review
+             WHERE introduced_at IS NOT NULL
+               AND date(introduced_at, 'unixepoch', 'localtime')
+                 = date(?1, 'unixepoch', 'localtime')",
+            [now],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())
+}
+
+fn remaining_new_today(
+    database: &Connection,
+    settings: &ReviewSettings,
+    now: i64,
+) -> Result<i64, String> {
+    Ok((settings.new_cards_per_day - introduced_today(database, now)?).max(0))
+}
+
+fn read_review(database: &Connection, vocabulary_id: i64) -> Result<Option<ReviewState>, String> {
+    database
+        .query_row(
+            "SELECT vocabulary_id, ease, interval_seconds, repetitions, lapses, due_at,
+             last_reviewed_at, review_count, introduced_at FROM vocabulary_review WHERE vocabulary_id = ?1",
+            [vocabulary_id],
+            |row| {
+                Ok(ReviewState {
+                    vocabulary_id: row.get(0)?,
+                    ease: row.get(1)?,
+                    interval_seconds: row.get(2)?,
+                    repetitions: row.get(3)?,
+                    lapses: row.get(4)?,
+                    due_at: row.get(5)?,
+                    last_reviewed_at: row.get(6)?,
+                    review_count: row.get(7)?,
+                    introduced_at: row.get(8)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(|error| error.to_string())
+}
+
+fn write_review(database: &Connection, state: &ReviewState) -> Result<(), String> {
+    database
+        .execute(
+            "INSERT INTO vocabulary_review
+             (vocabulary_id, ease, interval_seconds, repetitions, lapses, due_at, last_reviewed_at, review_count, introduced_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             ON CONFLICT (vocabulary_id) DO UPDATE SET
+             ease = excluded.ease, interval_seconds = excluded.interval_seconds,
+             repetitions = excluded.repetitions, lapses = excluded.lapses,
+             due_at = excluded.due_at, last_reviewed_at = excluded.last_reviewed_at,
+             review_count = excluded.review_count, introduced_at = excluded.introduced_at",
+            params![
+                state.vocabulary_id,
+                state.ease,
+                state.interval_seconds,
+                state.repetitions,
+                state.lapses,
+                state.due_at,
+                state.last_reviewed_at,
+                state.review_count,
+                state.introduced_at,
+            ],
+        )
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+pub fn review_summary(database: &Connection, now: i64) -> Result<ReviewSummary, String> {
+    let due_reviews: i64 = database
+        .query_row(
+            "SELECT count(*) FROM vocabulary_review WHERE due_at IS NOT NULL AND due_at <= ?1",
+            [now],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())?;
+    let new_words: i64 = database
+        .query_row(
+            "SELECT count(*) FROM vocabulary v
+             LEFT JOIN vocabulary_review r ON r.vocabulary_id = v.id
+             WHERE r.vocabulary_id IS NULL",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())?;
+    let settings = review_settings(database)?;
+    let new_available = new_words.min(remaining_new_today(database, &settings, now)?);
+    Ok(ReviewSummary {
+        due: due_reviews + new_available,
+        due_reviews,
+        new_words,
+        new_available,
+    })
+}
+
+fn all_reviews(database: &Connection) -> Result<HashMap<i64, ReviewState>, String> {
+    let mut statement = database
+        .prepare(
+            "SELECT vocabulary_id, ease, interval_seconds, repetitions, lapses, due_at,
+                    last_reviewed_at, review_count, introduced_at FROM vocabulary_review",
+        )
+        .map_err(|error| error.to_string())?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(ReviewState {
+                vocabulary_id: row.get(0)?,
+                ease: row.get(1)?,
+                interval_seconds: row.get(2)?,
+                repetitions: row.get(3)?,
+                lapses: row.get(4)?,
+                due_at: row.get(5)?,
+                last_reviewed_at: row.get(6)?,
+                review_count: row.get(7)?,
+                introduced_at: row.get(8)?,
+            })
+        })
+        .map_err(|error| error.to_string())?;
+    let mut reviews = HashMap::new();
+    for row in rows {
+        let state = row.map_err(|error| error.to_string())?;
+        reviews.insert(state.vocabulary_id, state);
+    }
+    Ok(reviews)
+}
+
+fn stored_decks(database: &Connection) -> Result<Vec<(String, String, FilterGroup)>, String> {
+    let mut statement = database
+        .prepare(
+            "SELECT key, name, filter_json FROM review_decks
+             ORDER BY created_at DESC, id DESC",
+        )
+        .map_err(|error| error.to_string())?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })
+        .map_err(|error| error.to_string())?;
+    let mut decks = Vec::new();
+    for row in rows {
+        let (key, name, filter_json) = row.map_err(|error| error.to_string())?;
+        let filter: FilterGroup = serde_json::from_str(&filter_json)
+            .map_err(|_| "Stored deck filter is invalid.".to_string())?;
+        validate_filter(&filter)?;
+        decks.push((key, name, filter));
+    }
+    Ok(decks)
+}
+
+/// Deck overview for the Review hub: the overall queue summary plus one live
+/// summary per saved filter deck. Cards can match multiple decks, and new,
+/// learning, and due counts follow the same due-first classification as sessions.
+pub fn review_overview(database: &Connection, now: i64) -> Result<ReviewOverview, String> {
+    let summary = review_summary(database, now)?;
+    let entries = list(database)?;
+    let reviews = all_reviews(database)?;
+    let mut decks = Vec::new();
+    for (key, name, filter) in stored_decks(database)? {
+        let matched: Vec<&VocabularyEntry> = entries
+            .iter()
+            .filter(|entry| matches_filter(&filter, entry, reviews.get(&entry.id), now))
+            .collect();
+        let new_words = matched
+            .iter()
+            .filter(|entry| !reviews.contains_key(&entry.id))
+            .count() as i64;
+        let due_reviews = matched
+            .iter()
+            .filter(|entry| {
+                reviews
+                    .get(&entry.id)
+                    .is_some_and(|state| state.due_at.is_some_and(|due_at| due_at <= now))
+            })
+            .count() as i64;
+        let learning_words = matched
+            .iter()
+            .filter(|entry| {
+                reviews.get(&entry.id).is_some_and(|state| {
+                    state.repetitions == 0 && !state.due_at.is_some_and(|due_at| due_at <= now)
+                })
+            })
+            .count() as i64;
+        decks.push(ReviewDeck {
+            key,
+            name,
+            filter,
+            total_words: matched.len() as i64,
+            new_words,
+            learning_words,
+            due_reviews,
+        });
+    }
+    Ok(ReviewOverview {
+        due: summary.due,
+        due_reviews: summary.due_reviews,
+        new_words: summary.new_words,
+        new_available: summary.new_available,
+        saved_words: entries.len() as i64,
+        decks,
+    })
+}
+
+/// Cards for one session: everything due (oldest first), then never-reviewed
+/// words up to today's remaining new-card allowance (oldest saved first). An
+/// optional deck key applies the saved deck filter to both queues. A non-zero
+/// session limit caps the initial queue; Again requeues stay in the session.
+pub fn review_session(
+    database: &Connection,
+    now: i64,
+    deck: Option<&str>,
+) -> Result<Vec<ReviewSessionCard>, String> {
+    let entries = list(database)?;
+    let reviews = all_reviews(database)?;
+    let settings = review_settings(database)?;
+    let remaining_new = remaining_new_today(database, &settings, now)?;
+    let candidates: Vec<VocabularyEntry> = match deck {
+        None => entries,
+        Some(key) => {
+            let Some((_, _, filter)) = stored_decks(database)?
+                .into_iter()
+                .find(|(stored_key, _, _)| stored_key == key)
+            else {
+                return Ok(Vec::new());
+            };
+            entries
+                .into_iter()
+                .filter(|entry| matches_filter(&filter, entry, reviews.get(&entry.id), now))
+                .collect()
+        }
+    };
+    let mut due: Vec<VocabularyEntry> = candidates
+        .iter()
+        .filter(|entry| {
+            reviews
+                .get(&entry.id)
+                .is_some_and(|state| state.due_at.is_some_and(|due_at| due_at <= now))
+        })
+        .cloned()
+        .collect();
+    due.sort_by_key(|entry| (reviews[&entry.id].due_at.unwrap_or(i64::MAX), entry.id));
+    let mut fresh: Vec<VocabularyEntry> = candidates
+        .into_iter()
+        .filter(|entry| !reviews.contains_key(&entry.id))
+        .collect();
+    fresh.sort_by_key(|entry| (entry.created_at, entry.id));
+    fresh.truncate(remaining_new as usize);
+    due.extend(fresh);
+    if settings.session_limit > 0 {
+        due.truncate(settings.session_limit as usize);
+    }
+    Ok(due
+        .into_iter()
+        .map(|entry| {
+            let existing = reviews.get(&entry.id);
+            let intervals = preview_intervals(existing, now);
+            let is_new = existing.is_none();
+            ReviewSessionCard {
+                intervals,
+                is_new,
+                entry,
+            }
+        })
+        .collect())
+}
+
+fn validated_deck_name(name: &str) -> Result<String, String> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
+        return Err("Enter a deck name up to 100 characters.".into());
+    }
+    Ok(name.to_string())
+}
+
+fn deck_name_exists(
+    database: &Connection,
+    exclude_key: Option<&str>,
+    name: &str,
+) -> Result<bool, String> {
+    let mut statement = database
+        .prepare("SELECT key, name FROM review_decks")
+        .map_err(|error| error.to_string())?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(|error| error.to_string())?;
+    for row in rows {
+        let (key, existing) = row.map_err(|error| error.to_string())?;
+        if exclude_key == Some(key.as_str()) {
+            continue;
+        }
+        if existing.trim().to_lowercase() == name.to_lowercase() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn deck_snapshot(
+    database: &Connection,
+    key: String,
+    name: String,
+    filter: FilterGroup,
+    now: i64,
+) -> Result<ReviewDeck, String> {
+    let entries = list(database)?;
+    let reviews = all_reviews(database)?;
+    let matched: Vec<&VocabularyEntry> = entries
+        .iter()
+        .filter(|entry| matches_filter(&filter, entry, reviews.get(&entry.id), now))
+        .collect();
+    let new_words = matched
+        .iter()
+        .filter(|entry| !reviews.contains_key(&entry.id))
+        .count() as i64;
+    let due_reviews = matched
+        .iter()
+        .filter(|entry| {
+            reviews
+                .get(&entry.id)
+                .is_some_and(|state| state.due_at.is_some_and(|due_at| due_at <= now))
+        })
+        .count() as i64;
+    let learning_words = matched
+        .iter()
+        .filter(|entry| {
+            reviews.get(&entry.id).is_some_and(|state| {
+                state.repetitions == 0 && !state.due_at.is_some_and(|due_at| due_at <= now)
+            })
+        })
+        .count() as i64;
+    Ok(ReviewDeck {
+        key,
+        name,
+        filter,
+        total_words: matched.len() as i64,
+        new_words,
+        learning_words,
+        due_reviews,
+    })
+}
+
+pub fn create_deck(
+    database: &Connection,
+    input: CreateDeck,
+    now: i64,
+) -> Result<ReviewDeck, String> {
+    let name = validated_deck_name(&input.name)?;
+    validate_filter(&input.filter)?;
+    if deck_name_exists(database, None, &name)? {
+        return Err("A deck with that name already exists.".into());
+    }
+    let filter_json = serde_json::to_string(&input.filter).map_err(|error| error.to_string())?;
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let id: i64 = transaction
+        .query_row(
+            "INSERT INTO review_decks (key, name, filter_json, created_at)
+             VALUES (lower(hex(randomblob(8))), ?1, ?2, ?3) RETURNING id",
+            params![name, filter_json, now],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())?;
+    let key = format!("deck:{id}");
+    transaction
+        .execute(
+            "UPDATE review_decks SET key = ?1 WHERE id = ?2",
+            params![key, id],
+        )
+        .map_err(|error| error.to_string())?;
+    transaction.commit().map_err(|error| error.to_string())?;
+    deck_snapshot(database, key, name, input.filter, now)
+}
+
+pub fn update_deck(
+    database: &Connection,
+    input: UpdateDeck,
+    now: i64,
+) -> Result<ReviewDeck, String> {
+    let name = validated_deck_name(&input.name)?;
+    validate_filter(&input.filter)?;
+    if deck_name_exists(database, Some(&input.key), &name)? {
+        return Err("A deck with that name already exists.".into());
+    }
+    let filter_json = serde_json::to_string(&input.filter).map_err(|error| error.to_string())?;
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let updated = transaction
+        .execute(
+            "UPDATE review_decks SET name = ?1, filter_json = ?2 WHERE key = ?3",
+            params![name, filter_json, input.key],
+        )
+        .map_err(|error| error.to_string())?;
+    if updated == 0 {
+        return Err("Saved deck not found.".into());
+    }
+    transaction.commit().map_err(|error| error.to_string())?;
+    deck_snapshot(database, input.key, name, input.filter, now)
+}
+
+pub fn delete_deck(database: &Connection, key: &str) -> Result<(), String> {
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let deleted = transaction
+        .execute("DELETE FROM review_decks WHERE key = ?1", [key])
+        .map_err(|error| error.to_string())?;
+    if deleted == 0 {
+        return Err("Saved deck not found.".into());
+    }
+    transaction.commit().map_err(|error| error.to_string())
+}
+
+pub fn create_card(
+    database: &Connection,
+    input: CreateCard,
+    now: i64,
+) -> Result<VocabularyEntry, String> {
+    let word = input.word.trim();
+    if word.is_empty() || word.chars().count() > 100 {
+        return Err("Enter a Korean word or phrase up to 100 characters.".into());
+    }
+    let definition_text = input.definition.trim();
+    if definition_text.is_empty() {
+        return Err("Enter a definition for this card.".into());
+    }
+    let part_of_speech = input.part_of_speech.trim().to_lowercase();
+    const CARD_TYPES: [&str; 11] = [
+        "noun",
+        "verb",
+        "adjective",
+        "adverb",
+        "pronoun",
+        "determiner",
+        "particle",
+        "conjunction",
+        "interjection",
+        "numeral",
+        "phrase",
+    ];
+    if !CARD_TYPES.contains(&part_of_speech.as_str()) {
+        return Err("Choose a valid word type.".into());
+    }
+    let example = input.example_sentence.as_deref().unwrap_or("").trim();
+    if example.len() > 16_384 {
+        return Err("Keep the example sentence under 16 KiB.".into());
+    }
+    let raw_tags: Vec<String> = input
+        .tags
+        .iter()
+        .map(|tag| tag.trim().to_string())
+        .collect();
+    validate_tags(&raw_tags)?;
+    let mut tags = Vec::new();
+    for tag in raw_tags {
+        if !tags.contains(&tag) {
+            tags.push(tag);
+        }
+    }
+    let definition = Definition {
+        term: word.to_string(),
+        part_of_speech: part_of_speech.clone(),
+        text: definition_text.to_string(),
+        source_url: String::new(),
+        hanja: None,
+        custom: true,
+        note: None,
+    };
+    validate_definition(Some(&definition))?;
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let id: i64 = transaction
+        .query_row(
+            "INSERT INTO vocabulary (word, normalized_form, document_id, source_title, context, created_at)
+             VALUES (?1, NULL, NULL, '', ?2, ?3) RETURNING id",
+            params![word, example, now],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())?;
+    transaction
+        .execute(
+            "INSERT INTO vocabulary_meanings (vocabulary_id, definition_json) VALUES (?1, ?2)",
+            params![
+                id,
+                serde_json::to_string(&definition).map_err(|error| error.to_string())?
+            ],
+        )
+        .map_err(|error| error.to_string())?;
+    insert_tags(&transaction, id, &tags)?;
+    let review = match input.status {
+        CardStatus::New => None,
+        CardStatus::Learning => Some(ReviewState {
+            vocabulary_id: id,
+            ease: 2.5,
+            interval_seconds: RELEARN_SECONDS,
+            repetitions: 0,
+            lapses: 0,
+            due_at: Some(now + RELEARN_SECONDS),
+            last_reviewed_at: None,
+            review_count: 0,
+            introduced_at: None,
+        }),
+        CardStatus::Due => Some(ReviewState {
+            vocabulary_id: id,
+            ease: 2.5,
+            interval_seconds: DAY_SECONDS,
+            repetitions: 1,
+            lapses: 0,
+            due_at: Some(now),
+            last_reviewed_at: None,
+            review_count: 0,
+            introduced_at: None,
+        }),
+    };
+    if let Some(state) = review {
+        write_review(&transaction, &state)?;
+    }
+    let saved = read_entry(&transaction, id)?;
+    transaction.commit().map_err(|error| error.to_string())?;
+    Ok(saved)
+}
+
+pub fn review_grade(
+    database: &Connection,
+    vocabulary_id: i64,
+    grade: Grade,
+) -> Result<ReviewState, String> {
+    review_grade_at(database, vocabulary_id, grade, now_unix())
+}
+
+fn review_grade_at(
+    database: &Connection,
+    vocabulary_id: i64,
+    grade: Grade,
+    now: i64,
+) -> Result<ReviewState, String> {
+    read_entry(database, vocabulary_id)?;
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let previous = read_review(&transaction, vocabulary_id)?;
+    let next = schedule(vocabulary_id, previous.as_ref(), grade, now);
+    transaction
+        .execute(
+            "INSERT INTO app_settings (key, value) VALUES (?1, ?2)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            params![
+                LAST_GRADE_SETTING,
+                serde_json::to_string(&LastGrade {
+                    vocabulary_id,
+                    previous,
+                })
+                .map_err(|error| error.to_string())?,
+            ],
+        )
+        .map_err(|error| error.to_string())?;
+    write_review(&transaction, &next)?;
+    transaction.commit().map_err(|error| error.to_string())?;
+    Ok(next)
+}
+
+/// Undo the most recent grade, restoring its previous scheduling row
+/// (or deleting it when the word was new). Returns the vocabulary id.
+pub fn review_undo(database: &Connection) -> Result<Option<i64>, String> {
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let snapshot: Option<String> = transaction
+        .query_row(
+            "SELECT value FROM app_settings WHERE key = ?1",
+            [LAST_GRADE_SETTING],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| error.to_string())?;
+    let Some(snapshot) = snapshot else {
+        return Ok(None);
+    };
+    let last: LastGrade = serde_json::from_str(&snapshot).map_err(|error| error.to_string())?;
+    match &last.previous {
+        Some(previous) => write_review(&transaction, previous)?,
+        None => {
+            transaction
+                .execute(
+                    "DELETE FROM vocabulary_review WHERE vocabulary_id = ?1",
+                    [last.vocabulary_id],
+                )
+                .map_err(|error| error.to_string())?;
+        }
+    }
+    transaction
+        .execute(
+            "DELETE FROM app_settings WHERE key = ?1",
+            [LAST_GRADE_SETTING],
+        )
+        .map_err(|error| error.to_string())?;
+    transaction.commit().map_err(|error| error.to_string())?;
+    Ok(Some(last.vocabulary_id))
+}
+
+const MAX_BACKUP_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_BACKUP_WORDS: usize = 100_000;
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportSummary {
+    pub imported: i64,
+    pub skipped: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupWord {
+    #[serde(default)]
+    word: String,
+    #[serde(default)]
+    normalized_form: Option<String>,
+    #[serde(default)]
+    meaning: Option<String>,
+    #[serde(default)]
+    part_of_speech: Option<String>,
+    #[serde(default)]
+    hanja: Option<String>,
+    #[serde(default)]
+    context: String,
+    #[serde(default)]
+    source_title: String,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    note: Option<String>,
+    #[serde(default)]
+    saved_at: Option<String>,
+}
+
+struct PreparedImport {
+    word: String,
+    normalized_form: Option<String>,
+    source_title: String,
+    context: String,
+    created_at: i64,
+    tags: Vec<String>,
+    definition: Option<Definition>,
+    key: (String, String),
+}
+
+fn backup_text(value: &str) -> String {
+    compose_hangul(value.trim())
+}
+
+fn parse_backup_timestamp(raw: Option<&str>) -> Option<i64> {
+    let text = raw?.trim();
+    if !text.is_ascii() || text.len() < 20 || !text.ends_with('Z') {
+        return None;
+    }
+    let bytes = text.as_bytes();
+    for (index, separator) in [(4, b'-'), (7, b'-'), (10, b'T'), (13, b':'), (16, b':')] {
+        if bytes[index] != separator {
+            return None;
+        }
+    }
+    let rest = &text[19..text.len() - 1];
+    if !rest.is_empty()
+        && (!rest.starts_with('.')
+            || rest.len() < 2
+            || !rest[1..].bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        return None;
+    }
+    let number = |range: std::ops::Range<usize>| text[range].parse::<i64>().ok();
+    let year = number(0..4)?;
+    let month = number(5..7)?;
+    let day = number(8..10)?;
+    let hour = number(11..13)?;
+    let minute = number(14..16)?;
+    let second = number(17..19)?;
+    if !(1970..=9999).contains(&year)
+        || !(1..=12).contains(&month)
+        || !(0..=23).contains(&hour)
+        || !(0..=59).contains(&minute)
+        || !(0..=59).contains(&second)
+    {
+        return None;
+    }
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let days_in_month = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return None,
+    };
+    if !(1..=days_in_month).contains(&day) {
+        return None;
+    }
+    // Days since 1970-01-01 from the civil date (Howard Hinnant's algorithm).
+    let adjusted_year = year - i64::from(month <= 2);
+    let era = if adjusted_year >= 0 {
+        adjusted_year
+    } else {
+        adjusted_year - 399
+    } / 400;
+    let year_of_era = adjusted_year - era * 400;
+    let adjusted_month = month + if month > 2 { -3 } else { 9 };
+    let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days = era * 146_097 + day_of_era - 719_468;
+    Some(days * DAY_SECONDS + hour * 3_600 + minute * 60 + second)
+}
+
+fn prepare_backup_word(
+    input: BackupWord,
+    index: usize,
+    now: i64,
+) -> Result<PreparedImport, String> {
+    let position = index + 1;
+    let prefix = |message: String| format!("Word {position}: {message}");
+    let word = backup_text(&input.word);
+    if word.is_empty() || word.chars().count() > 100 {
+        return Err(prefix("The word must contain 1–100 characters.".into()));
+    }
+    let normalized = input
+        .normalized_form
+        .as_deref()
+        .map(backup_text)
+        .filter(|value| !value.is_empty() && value != &word);
+    if normalized
+        .as_ref()
+        .is_some_and(|value| value.chars().count() > 100)
+    {
+        return Err(prefix(
+            "The dictionary form must be at most 100 characters.".into(),
+        ));
+    }
+    let context = backup_text(&input.context);
+    if context.len() > 16_384 {
+        return Err(prefix("Keep the example sentence under 16 KiB.".into()));
+    }
+    let source_title = backup_text(&input.source_title);
+    if source_title.chars().count() > 500 {
+        return Err(prefix(
+            "The source title must be at most 500 characters.".into(),
+        ));
+    }
+    let raw_tags: Vec<String> = input.tags.iter().map(|tag| backup_text(tag)).collect();
+    validate_tags(&raw_tags).map_err(prefix)?;
+    let mut tags = Vec::new();
+    for tag in raw_tags {
+        if !tags.contains(&tag) {
+            tags.push(tag);
+        }
+    }
+    let meaning = input
+        .meaning
+        .as_deref()
+        .map(backup_text)
+        .filter(|value| !value.is_empty());
+    let note = input
+        .note
+        .as_deref()
+        .map(backup_text)
+        .filter(|value| !value.is_empty());
+    if meaning.is_none() && note.is_some() {
+        return Err(prefix("Enter a meaning to save a note.".into()));
+    }
+    let part_of_speech = input
+        .part_of_speech
+        .as_deref()
+        .map(backup_text)
+        .filter(|value| !value.is_empty())
+        .unwrap_or_default();
+    if part_of_speech.chars().count() > 100 {
+        return Err(prefix(
+            "The part of speech must be at most 100 characters.".into(),
+        ));
+    }
+    let hanja = input
+        .hanja
+        .as_deref()
+        .map(backup_text)
+        .filter(|value| !value.is_empty());
+    if hanja
+        .as_ref()
+        .is_some_and(|value| value.chars().count() > 100)
+    {
+        return Err(prefix("The hanja must be at most 100 characters.".into()));
+    }
+    let definition = if let Some(text) = meaning {
+        let definition = Definition {
+            term: normalized.clone().unwrap_or_else(|| word.clone()),
+            part_of_speech,
+            text,
+            source_url: String::new(),
+            hanja,
+            custom: true,
+            note,
+        };
+        validate_definition(Some(&definition)).map_err(prefix)?;
+        Some(definition)
+    } else {
+        None
+    };
+    let key = (word.clone(), context.clone());
+    Ok(PreparedImport {
+        word,
+        normalized_form: normalized,
+        source_title,
+        context,
+        created_at: parse_backup_timestamp(input.saved_at.as_deref()).unwrap_or(now),
+        tags,
+        definition,
+        key,
+    })
+}
+
+fn parse_backup(content: &str) -> Result<Vec<BackupWord>, String> {
+    let value: serde_json::Value =
+        serde_json::from_str(content).map_err(|_| "This file is not valid JSON.".to_string())?;
+    let object = value
+        .as_object()
+        .ok_or_else(|| "This file is not a Sori vocabulary backup.".to_string())?;
+    if object.get("format").and_then(|value| value.as_str()) != Some("sori-vocabulary") {
+        return Err("This file is not a Sori vocabulary backup.".into());
+    }
+    let version = object
+        .get("version")
+        .and_then(|value| value.as_u64())
+        .ok_or_else(|| "The vocabulary backup is missing its version.".to_string())?;
+    if version > 1 {
+        return Err("This backup was created by a newer version of Sori.".into());
+    }
+    if version != 1 {
+        return Err(format!("Unsupported vocabulary backup version {version}."));
+    }
+    let words = object
+        .get("words")
+        .and_then(|value| value.as_array())
+        .ok_or_else(|| "The vocabulary backup is missing its words list.".to_string())?;
+    if words.len() > MAX_BACKUP_WORDS {
+        return Err("The vocabulary backup contains too many words.".into());
+    }
+    words
+        .iter()
+        .enumerate()
+        .map(|(index, raw)| {
+            serde_json::from_value::<BackupWord>(raw.clone())
+                .map_err(|_| format!("Word {} in the backup is malformed.", index + 1))
+        })
+        .collect()
+}
+
+pub fn import_backup_text(
+    database: &Connection,
+    content: &str,
+    now: i64,
+) -> Result<ImportSummary, String> {
+    let words = parse_backup(content)?;
+    let mut prepared = Vec::with_capacity(words.len());
+    for (index, word) in words.into_iter().enumerate() {
+        prepared.push(prepare_backup_word(word, index, now)?);
+    }
+    let mut seen: HashSet<(String, String)> = list(database)?
+        .into_iter()
+        .map(|entry| (backup_text(&entry.word), backup_text(&entry.context)))
+        .collect();
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|error| error.to_string())?;
+    let mut imported = 0;
+    let mut skipped = 0;
+    for word in prepared {
+        if !seen.insert(word.key) {
+            skipped += 1;
+            continue;
+        }
+        let id: i64 = transaction
+            .query_row(
+                "INSERT INTO vocabulary (word, normalized_form, document_id, source_title, context, created_at)
+                 VALUES (?1, ?2, NULL, ?3, ?4, ?5) RETURNING id",
+                params![
+                    word.word,
+                    word.normalized_form,
+                    word.source_title,
+                    word.context,
+                    word.created_at,
+                ],
+                |row| row.get(0),
+            )
+            .map_err(|error| error.to_string())?;
+        if let Some(definition) = word.definition {
+            transaction
+                .execute(
+                    "INSERT INTO vocabulary_meanings (vocabulary_id, definition_json) VALUES (?1, ?2)",
+                    params![
+                        id,
+                        serde_json::to_string(&definition).map_err(|error| error.to_string())?
+                    ],
+                )
+                .map_err(|error| error.to_string())?;
+        }
+        insert_tags(&transaction, id, &word.tags)?;
+        imported += 1;
+    }
+    transaction.commit().map_err(|error| error.to_string())?;
+    Ok(ImportSummary { imported, skipped })
+}
+
+pub fn import_backup_file(
+    database: &Connection,
+    path: &Path,
+    now: i64,
+) -> Result<ImportSummary, String> {
+    let metadata = std::fs::metadata(path)
+        .map_err(|_| "Choose a readable vocabulary backup file.".to_string())?;
+    if !metadata.is_file() {
+        return Err("Choose a readable vocabulary backup file.".into());
+    }
+    if metadata.len() == 0 {
+        return Err("The vocabulary backup is empty.".into());
+    }
+    if metadata.len() > MAX_BACKUP_BYTES {
+        return Err("The vocabulary backup is larger than 64 MiB.".into());
+    }
+    let content = std::fs::read_to_string(path)
+        .map_err(|_| "Could not read the vocabulary backup as UTF-8 text.".to_string())?;
+    import_backup_text(database, &content, now)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::review_filter::{
+        FilterCondition, FilterField, FilterMatch, FilterNode, FilterOperator,
+    };
+
+    fn condition(field: FilterField, operator: FilterOperator, value: Option<&str>) -> FilterNode {
+        FilterNode::Condition(FilterCondition {
+            field,
+            operator,
+            value: value.map(str::to_string),
+        })
+    }
+
+    fn group(match_mode: FilterMatch, conditions: Vec<FilterNode>) -> FilterGroup {
+        FilterGroup {
+            match_mode,
+            conditions,
+        }
+    }
 
     fn database() -> Connection {
         let database = Connection::open_in_memory().unwrap();
@@ -475,6 +1740,24 @@ mod tests {
         )
         .unwrap();
         assert_eq!(video.definition, Some(definition.clone()));
+
+        // Manually changing the meaning makes it custom and drops the
+        // dictionary source link.
+        let manual = edit(
+            &database,
+            saved.id,
+            EditVocabulary {
+                normalized_form: saved.word.clone(),
+                meaning: "my own gloss".into(),
+                note: String::new(),
+                tags: vec![],
+            },
+        )
+        .unwrap();
+        let manual_definition = manual.definition.unwrap();
+        assert!(manual_definition.custom);
+        assert_eq!(manual_definition.text, "my own gloss");
+        assert!(manual_definition.source_url.is_empty());
         for url in [
             "https://krdict.korean.go.kr.evil.test/eng/dicSearch/SearchView?ParaWordNo=1",
             "http://krdict.korean.go.kr/eng/dicSearch/SearchView?ParaWordNo=1",
@@ -483,6 +1766,28 @@ mod tests {
         ] {
             let mut bad = definition.clone();
             bad.source_url = url.into();
+            assert!(validate_definition(Some(&bad)).is_err(), "{url}");
+        }
+
+        // The bundled KRDict pack links to the dicMarinerSearch URL for the
+        // definition's term; that exact URL must save, lookalikes must not.
+        let mut pack_definition = definition.clone();
+        pack_definition.term = "학교".into();
+        pack_definition.source_url = crate::dictionary::krdict_search_url("학교");
+        assert!(validate_definition(Some(&pack_definition)).is_ok());
+        let mut pack_input = selection();
+        pack_input.word = "학교".into();
+        pack_input.definition = Some(pack_definition.clone());
+        assert!(save(&database, pack_input).is_ok());
+        for url in [
+            crate::dictionary::krdict_search_url("다른"),
+            format!("{}&redirect=evil", crate::dictionary::krdict_search_url("학교")),
+            crate::dictionary::krdict_search_url("학교")
+                .replace("krdict.korean.go.kr", "krdict.korean.go.kr.evil.test"),
+            "http://krdict.korean.go.kr/eng/dicMarinerSearch/search?mainSearchWord=%ED%95%99%EA%B5%90".into(),
+        ] {
+            let mut bad = pack_definition.clone();
+            bad.source_url = url.clone();
             assert!(validate_definition(Some(&bad)).is_err(), "{url}");
         }
     }
@@ -600,6 +1905,689 @@ mod tests {
     }
 
     #[test]
+    fn schedule_grows_intervals_and_lapses_back_to_relearning() {
+        let now = 1_700_000_000;
+        let new_good = schedule(1, None, Grade::Good, now);
+        assert_eq!(new_good.interval_seconds, DAY_SECONDS);
+        assert_eq!(new_good.due_at, Some(now + DAY_SECONDS));
+        assert_eq!(new_good.repetitions, 1);
+
+        let new_easy = schedule(1, None, Grade::Easy, now);
+        assert_eq!(new_easy.interval_seconds, 4 * DAY_SECONDS);
+        assert!((new_easy.ease - 2.65).abs() < f64::EPSILON);
+
+        let new_hard = schedule(1, None, Grade::Hard, now);
+        assert_eq!(new_hard.interval_seconds, HARD_SECONDS);
+        assert_eq!(new_hard.repetitions, 1);
+        assert!((new_hard.ease - 2.35).abs() < f64::EPSILON);
+        assert_eq!(new_hard.due_at, Some(now + HARD_SECONDS));
+        let hard_after_day = schedule(1, Some(&new_good), Grade::Hard, now);
+        assert_eq!(
+            hard_after_day.interval_seconds,
+            (DAY_SECONDS as f64 * 2.35 * 0.8).round() as i64
+        );
+
+        let second_good = schedule(1, Some(&new_good), Grade::Good, now);
+        assert_eq!(
+            second_good.interval_seconds,
+            (DAY_SECONDS as f64 * 2.5) as i64
+        );
+        assert_eq!(second_good.repetitions, 2);
+
+        let easy = schedule(1, Some(&second_good), Grade::Easy, now);
+        assert_eq!(
+            easy.interval_seconds,
+            ((second_good.interval_seconds as f64 * 2.65 * 1.3).round() as i64)
+        );
+
+        let lapsed = schedule(1, Some(&second_good), Grade::Again, now);
+        assert_eq!(lapsed.interval_seconds, RELEARN_SECONDS);
+        assert_eq!(lapsed.repetitions, 0);
+        assert_eq!(lapsed.lapses, 1);
+        assert_eq!(lapsed.due_at, Some(now + RELEARN_SECONDS));
+
+        // Ease never drops below the floor or rises above the cap.
+        let mut state = second_good.clone();
+        for _ in 0..10 {
+            state = schedule(1, Some(&state), Grade::Again, now);
+        }
+        assert_eq!(state.ease, 1.3);
+        let mut state = second_good.clone();
+        for _ in 0..10 {
+            state = schedule(1, Some(&state), Grade::Easy, now);
+        }
+        assert_eq!(state.ease, 2.8);
+    }
+
+    #[test]
+    fn review_session_orders_due_before_new_and_caps_new_words() {
+        let database = database();
+        let mut first_input = selection();
+        first_input.word = "학교".into();
+        first_input.context = "학교에 갔어요.".into();
+        let first = save(&database, first_input).unwrap();
+        let mut second_input = selection();
+        second_input.word = "학교".into();
+        second_input.context = "학교가 커요.".into();
+        let second = save(&database, second_input).unwrap();
+
+        let now = 1_700_000_000;
+        // Nothing reviewed yet: both words are new, summary caps at the limit.
+        let summary = review_summary(&database, now).unwrap();
+        assert_eq!(summary.due_reviews, 0);
+        assert_eq!(summary.new_words, 2);
+        assert_eq!(summary.due, 2);
+        let session = review_session(&database, now, None).unwrap();
+        assert_eq!(
+            session.iter().map(|card| card.entry.id).collect::<Vec<_>>(),
+            vec![first.id, second.id]
+        );
+        assert_eq!(session[0].intervals.again, RELEARN_SECONDS);
+        assert_eq!(session[0].intervals.hard, HARD_SECONDS);
+        assert_eq!(session[0].intervals.good, DAY_SECONDS);
+        assert_eq!(session[0].intervals.easy, 4 * DAY_SECONDS);
+
+        // Grade the second word Good in the past: it is due before new words.
+        let graded =
+            review_grade_at(&database, second.id, Grade::Good, now - 2 * DAY_SECONDS).unwrap();
+        assert_eq!(graded.due_at, Some(now - DAY_SECONDS));
+        let summary = review_summary(&database, now).unwrap();
+        assert_eq!(summary.due_reviews, 1);
+        assert_eq!(summary.new_words, 1);
+        assert_eq!(summary.due, 2);
+        let session = review_session(&database, now, None).unwrap();
+        assert_eq!(
+            session.iter().map(|card| card.entry.id).collect::<Vec<_>>(),
+            vec![second.id, first.id]
+        );
+
+        // Undo restores the word to new (no review row) and clears the snapshot.
+        assert_eq!(review_undo(&database).unwrap(), Some(second.id));
+        assert!(read_review(&database, second.id).unwrap().is_none());
+        assert_eq!(review_undo(&database).unwrap(), None);
+
+        // Grading again records a snapshot; undo of a lapse restores the prior row.
+        let good = review_grade_at(&database, first.id, Grade::Good, now).unwrap();
+        let lapsed = review_grade_at(&database, first.id, Grade::Again, now).unwrap();
+        assert_eq!(lapsed.lapses, 1);
+        assert_eq!(review_undo(&database).unwrap(), Some(first.id));
+        assert_eq!(read_review(&database, first.id).unwrap(), Some(good));
+    }
+
+    #[test]
+    fn review_overview_filters_decks_and_scopes_sessions() {
+        let database = database();
+        database
+            .execute(
+                "INSERT INTO documents (id, title, content) VALUES (2, '일상 대화', '인사했어요.')",
+                [],
+            )
+            .unwrap();
+        let now = 1_700_000_000;
+        let save_word = |document_id: i64, word: &str, context: &str, pos: &str, tags: &[&str]| {
+            let mut input = selection();
+            input.document_id = document_id;
+            input.word = word.into();
+            input.normalized_form = None;
+            input.context = context.into();
+            input.tags = tags.iter().map(|tag| tag.to_string()).collect();
+            input.definition = Some(Definition {
+                term: word.into(),
+                part_of_speech: pos.into(),
+                text: format!("meaning of {word}"),
+                source_url: String::new(),
+                hanja: None,
+                custom: true,
+                note: None,
+            });
+            save(&database, input).unwrap()
+        };
+        let school = save_word(1, "학교", "학교에 갔어요.", "noun", &["reading", "topik"]);
+        let go = save_word(1, "가다", "학교에 가요.", "verb", &["verbs"]);
+        let hello = save_word(2, "인사", "인사했어요.", "noun", &["reading"]);
+        let talk = save_word(2, "대화", "일상 대화를 나눠요.", "noun", &[]);
+        let youtube = save_video(
+            &database,
+            SaveVideoVocabulary {
+                source: VideoSource::Youtube {
+                    id: "dQw4w9WgXcQ".into(),
+                    title: "10CM - 볼눈".into(),
+                },
+                word: "볼눈".into(),
+                normalized_form: None,
+                context: "볼눈이 예뻐요.".into(),
+                definition: None,
+                tags: vec![],
+            },
+        )
+        .unwrap();
+        let manual = create_card(
+            &database,
+            CreateCard {
+                word: "소금".into(),
+                part_of_speech: "noun".into(),
+                definition: "salt".into(),
+                example_sentence: None,
+                tags: vec!["reading".into(), "kitchen".into()],
+                status: CardStatus::New,
+            },
+            now,
+        )
+        .unwrap();
+        assert_eq!(manual.context, "");
+        let manual_due = create_card(
+            &database,
+            CreateCard {
+                word: "시험".into(),
+                part_of_speech: "phrase".into(),
+                definition: "exam".into(),
+                example_sentence: Some("시험을 봐요.".into()),
+                tags: vec!["topik".into()],
+                status: CardStatus::Due,
+            },
+            now,
+        )
+        .unwrap();
+
+        review_grade_at(&database, go.id, Grade::Good, now).unwrap();
+        review_grade_at(&database, hello.id, Grade::Again, now).unwrap();
+        review_grade_at(&database, talk.id, Grade::Good, now - 2 * DAY_SECONDS).unwrap();
+
+        let nouns = create_deck(
+            &database,
+            CreateDeck {
+                name: "Nouns".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Type,
+                        FilterOperator::Is,
+                        Some("noun"),
+                    )],
+                ),
+            },
+            now + 1,
+        )
+        .unwrap();
+        assert_eq!(nouns.key, "deck:1");
+        assert_eq!(nouns.name, "Nouns");
+        let reading_nouns = create_deck(
+            &database,
+            CreateDeck {
+                name: "Reading nouns".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![
+                        condition(FilterField::Type, FilterOperator::Is, Some("noun")),
+                        condition(FilterField::Tag, FilterOperator::Has, Some("READING")),
+                    ],
+                ),
+            },
+            now + 2,
+        )
+        .unwrap();
+        let source = create_deck(
+            &database,
+            CreateDeck {
+                name: "10CM".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Source,
+                        FilterOperator::Contains,
+                        Some("10cm"),
+                    )],
+                ),
+            },
+            now + 3,
+        )
+        .unwrap();
+        let status_due = create_deck(
+            &database,
+            CreateDeck {
+                name: "Due".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Status,
+                        FilterOperator::Is,
+                        Some("due"),
+                    )],
+                ),
+            },
+            now + 4,
+        )
+        .unwrap();
+        let nested = create_deck(
+            &database,
+            CreateDeck {
+                name: "Kitchen nouns".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![
+                        condition(FilterField::Type, FilterOperator::Is, Some("noun")),
+                        FilterNode::Group(group(
+                            FilterMatch::Any,
+                            vec![
+                                condition(FilterField::Tag, FilterOperator::Has, Some("kitchen")),
+                                condition(FilterField::Tag, FilterOperator::Has, Some("verbs")),
+                            ],
+                        )),
+                    ],
+                ),
+            },
+            now + 5,
+        )
+        .unwrap();
+
+        let overview = review_overview(&database, now).unwrap();
+        assert_eq!(overview.saved_words, 7);
+        assert_eq!(overview.new_words, 3);
+        assert_eq!(overview.due_reviews, 2);
+        assert_eq!(overview.due, 5);
+        assert_eq!(overview.decks.len(), 5);
+        let deck = |name: &str| {
+            overview
+                .decks
+                .iter()
+                .find(|deck| deck.name == name)
+                .unwrap_or_else(|| panic!("missing deck {name}"))
+        };
+        let noun_deck = deck("Nouns");
+        assert_eq!(
+            (
+                noun_deck.total_words,
+                noun_deck.new_words,
+                noun_deck.learning_words,
+                noun_deck.due_reviews
+            ),
+            (4, 2, 1, 1)
+        );
+        let reading_deck = deck("Reading nouns");
+        assert_eq!(
+            (
+                reading_deck.total_words,
+                reading_deck.new_words,
+                reading_deck.learning_words,
+                reading_deck.due_reviews
+            ),
+            (3, 2, 1, 0)
+        );
+        let source_deck = deck("10CM");
+        assert_eq!(
+            (
+                source_deck.total_words,
+                source_deck.new_words,
+                source_deck.learning_words,
+                source_deck.due_reviews
+            ),
+            (1, 1, 0, 0)
+        );
+        let due_deck = deck("Due");
+        assert_eq!(
+            (
+                due_deck.total_words,
+                due_deck.new_words,
+                due_deck.learning_words,
+                due_deck.due_reviews
+            ),
+            (2, 0, 0, 2)
+        );
+        let nested_deck = deck("Kitchen nouns");
+        assert_eq!(
+            (
+                nested_deck.total_words,
+                nested_deck.new_words,
+                nested_deck.learning_words,
+                nested_deck.due_reviews
+            ),
+            (1, 1, 0, 0)
+        );
+
+        let noun_session = review_session(&database, now, Some(&nouns.key)).unwrap();
+        assert_eq!(
+            noun_session[0].entry.id, talk.id,
+            "due cards lead filtered sessions"
+        );
+        assert_eq!(noun_session.len(), 3);
+        assert!(noun_session.iter().any(|card| card.entry.id == school.id));
+        assert!(noun_session.iter().any(|card| card.entry.id == manual.id));
+        assert!(!noun_session.iter().any(|card| card.entry.id == hello.id));
+        assert_eq!(
+            review_session(&database, now, Some(&reading_nouns.key))
+                .unwrap()
+                .iter()
+                .map(|card| card.entry.id)
+                .collect::<Vec<_>>(),
+            vec![manual.id, school.id]
+        );
+        assert_eq!(
+            review_session(&database, now, Some(&status_due.key))
+                .unwrap()
+                .iter()
+                .map(|card| card.entry.id)
+                .collect::<Vec<_>>(),
+            vec![talk.id, manual_due.id]
+        );
+        assert_eq!(
+            review_session(&database, now, Some(&source.key))
+                .unwrap()
+                .iter()
+                .map(|card| card.entry.id)
+                .collect::<Vec<_>>(),
+            vec![youtube.id]
+        );
+        assert_eq!(
+            review_session(&database, now, Some(&nested.key))
+                .unwrap()
+                .iter()
+                .map(|card| card.entry.id)
+                .collect::<Vec<_>>(),
+            vec![manual.id]
+        );
+        assert!(review_session(&database, now, Some("missing"))
+            .unwrap()
+            .is_empty());
+
+        let later = now + RELEARN_SECONDS;
+        let later_overview = review_overview(&database, later).unwrap();
+        let later_nouns = later_overview
+            .decks
+            .iter()
+            .find(|deck| deck.name == "Nouns")
+            .unwrap();
+        assert_eq!(
+            (
+                later_nouns.new_words,
+                later_nouns.learning_words,
+                later_nouns.due_reviews
+            ),
+            (2, 0, 2),
+            "overdue relearn cards move from Learn to Due"
+        );
+        assert_eq!(later_overview.due_reviews, 3);
+        assert_eq!(later_overview.new_words, 3);
+        assert_eq!(later_overview.due, 6);
+    }
+
+    #[test]
+    fn create_card_validates_fields_and_initializes_srs_states() {
+        let database = database();
+        let now = 1_700_000_000;
+        let valid = || CreateCard {
+            word: " 소금 ".into(),
+            part_of_speech: "Noun".into(),
+            definition: " salt ".into(),
+            example_sentence: None,
+            tags: vec![" reading ".into(), "reading".into(), "verbs".into()],
+            status: CardStatus::New,
+        };
+
+        let mut invalid = valid();
+        invalid.word = " ".into();
+        assert!(create_card(&database, invalid, now).is_err());
+        let mut invalid = valid();
+        invalid.word = "가".repeat(101);
+        assert!(create_card(&database, invalid, now).is_err());
+        let mut invalid = valid();
+        invalid.definition = " ".into();
+        assert!(create_card(&database, invalid, now).is_err());
+        let mut invalid = valid();
+        invalid.part_of_speech = "other".into();
+        assert!(create_card(&database, invalid, now).is_err());
+        let mut invalid = valid();
+        invalid.tags = vec![" ".into()];
+        assert!(create_card(&database, invalid, now).is_err());
+        assert!(list(&database).unwrap().is_empty());
+
+        let new_card = create_card(&database, valid(), now).unwrap();
+        assert_eq!(new_card.word, "소금");
+        assert_eq!(new_card.context, "");
+        assert_eq!(new_card.source_title, "");
+        assert_eq!(new_card.document_id, None);
+        assert_eq!(new_card.created_at, now);
+        let definition = new_card.definition.unwrap();
+        assert_eq!(definition.term, "소금");
+        assert_eq!(definition.part_of_speech, "noun");
+        assert_eq!(definition.text, "salt");
+        assert_eq!(definition.source_url, "");
+        assert!(definition.custom);
+        let mut tags = new_card.tags.clone();
+        tags.sort();
+        assert_eq!(tags, vec!["reading", "verbs"]);
+        assert!(read_review(&database, new_card.id).unwrap().is_none());
+
+        let mut learning_input = valid();
+        learning_input.word = "인사".into();
+        learning_input.status = CardStatus::Learning;
+        let learning = create_card(&database, learning_input, now).unwrap();
+        let learning_state = read_review(&database, learning.id).unwrap().unwrap();
+        assert_eq!(learning_state.repetitions, 0);
+        assert_eq!(learning_state.interval_seconds, RELEARN_SECONDS);
+        assert_eq!(learning_state.due_at, Some(now + RELEARN_SECONDS));
+        assert_eq!(learning_state.review_count, 0);
+
+        let mut due_input = valid();
+        due_input.word = "시험".into();
+        due_input.example_sentence = Some(" 시험을 봐요. ".into());
+        due_input.status = CardStatus::Due;
+        let due = create_card(&database, due_input, now).unwrap();
+        assert_eq!(due.context, "시험을 봐요.");
+        let due_state = read_review(&database, due.id).unwrap().unwrap();
+        assert_eq!(due_state.repetitions, 1);
+        assert_eq!(due_state.interval_seconds, DAY_SECONDS);
+        assert_eq!(due_state.due_at, Some(now));
+        assert_eq!(due_state.review_count, 0);
+
+        let overview = review_overview(&database, now).unwrap();
+        assert_eq!(overview.saved_words, 3);
+        assert_eq!(overview.new_words, 1);
+        assert_eq!(overview.due_reviews, 1);
+        assert_eq!(overview.due, 2);
+    }
+
+    #[test]
+    fn create_deck_validates_names_and_filters() {
+        let database = database();
+        let now = 1_700_000_000;
+        let valid = || CreateDeck {
+            name: "Nouns".into(),
+            filter: group(
+                FilterMatch::All,
+                vec![condition(
+                    FilterField::Type,
+                    FilterOperator::Is,
+                    Some("noun"),
+                )],
+            ),
+        };
+        let created = create_deck(&database, valid(), now).unwrap();
+        assert_eq!(created.key, "deck:1");
+        assert_eq!(created.name, "Nouns");
+        assert_eq!(created.filter, valid().filter);
+        assert_eq!(
+            create_deck(
+                &database,
+                CreateDeck {
+                    name: " nouns ".into(),
+                    filter: valid().filter,
+                },
+                now + 1,
+            )
+            .unwrap_err(),
+            "A deck with that name already exists."
+        );
+        let mut empty_name = valid();
+        empty_name.name = " ".into();
+        assert!(create_deck(&database, empty_name, now).is_err());
+        let mut empty_filter = valid();
+        empty_filter.filter = group(FilterMatch::All, vec![]);
+        assert!(create_deck(&database, empty_filter, now).is_err());
+        let mut bad_operator = valid();
+        bad_operator.filter = group(
+            FilterMatch::All,
+            vec![condition(
+                FilterField::Type,
+                FilterOperator::Contains,
+                Some("noun"),
+            )],
+        );
+        assert!(create_deck(&database, bad_operator, now).is_err());
+        let mut missing_value = valid();
+        missing_value.filter = group(
+            FilterMatch::All,
+            vec![condition(FilterField::Tag, FilterOperator::Has, None)],
+        );
+        assert!(create_deck(&database, missing_value, now).is_err());
+        let mut bad_status = valid();
+        bad_status.filter = group(
+            FilterMatch::All,
+            vec![condition(
+                FilterField::Status,
+                FilterOperator::Is,
+                Some("paused"),
+            )],
+        );
+        assert!(create_deck(&database, bad_status, now).is_err());
+        let mut nested_empty = valid();
+        nested_empty.filter = group(
+            FilterMatch::All,
+            vec![FilterNode::Group(group(FilterMatch::Any, vec![]))],
+        );
+        assert!(create_deck(&database, nested_empty, now).is_err());
+        let mut too_many = valid();
+        too_many.filter = group(
+            FilterMatch::All,
+            (0..65)
+                .map(|_| condition(FilterField::Type, FilterOperator::Is, Some("noun")))
+                .collect(),
+        );
+        assert!(create_deck(&database, too_many, now).is_err());
+        let mut deep = condition(FilterField::Type, FilterOperator::Is, Some("noun"));
+        for _ in 0..9 {
+            deep = FilterNode::Group(group(FilterMatch::All, vec![deep]));
+        }
+        let mut too_deep = valid();
+        too_deep.filter = group(FilterMatch::All, vec![deep]);
+        assert!(create_deck(&database, too_deep, now).is_err());
+    }
+
+    #[test]
+    fn updates_and_deletes_filter_decks_without_touching_cards() {
+        let database = database();
+        let now = 1_700_000_000;
+        let card = create_card(
+            &database,
+            CreateCard {
+                word: "학교".into(),
+                part_of_speech: "noun".into(),
+                definition: "school".into(),
+                example_sentence: None,
+                tags: vec!["reading".into()],
+                status: CardStatus::New,
+            },
+            now,
+        )
+        .unwrap();
+        let nouns = create_deck(
+            &database,
+            CreateDeck {
+                name: "Nouns".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Type,
+                        FilterOperator::Is,
+                        Some("noun"),
+                    )],
+                ),
+            },
+            now,
+        )
+        .unwrap();
+        let reading = create_deck(
+            &database,
+            CreateDeck {
+                name: "Reading".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Tag,
+                        FilterOperator::Has,
+                        Some("reading"),
+                    )],
+                ),
+            },
+            now + 1,
+        )
+        .unwrap();
+
+        let updated = update_deck(
+            &database,
+            UpdateDeck {
+                key: nouns.key.clone(),
+                name: "Verbs".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Type,
+                        FilterOperator::Is,
+                        Some("verb"),
+                    )],
+                ),
+            },
+            now + 2,
+        )
+        .unwrap();
+        assert_eq!(updated.name, "Verbs");
+        assert_eq!(updated.total_words, 0);
+        assert!(update_deck(
+            &database,
+            UpdateDeck {
+                key: reading.key.clone(),
+                name: " verbs ".into(),
+                filter: reading.filter.clone(),
+            },
+            now + 3,
+        )
+        .is_err());
+        assert!(update_deck(
+            &database,
+            UpdateDeck {
+                key: "missing".into(),
+                name: "Missing".into(),
+                filter: reading.filter.clone(),
+            },
+            now + 4,
+        )
+        .is_err());
+        assert!(delete_deck(&database, "missing").is_err());
+
+        let overview = review_overview(&database, now).unwrap();
+        assert_eq!(overview.saved_words, 1);
+        assert_eq!(overview.decks.len(), 2);
+        assert_eq!(
+            overview
+                .decks
+                .iter()
+                .find(|deck| deck.key == nouns.key)
+                .unwrap()
+                .name,
+            "Verbs"
+        );
+
+        delete_deck(&database, &nouns.key).unwrap();
+        assert_eq!(list(&database).unwrap().len(), 1);
+        assert_eq!(list(&database).unwrap()[0].id, card.id);
+        let overview = review_overview(&database, now).unwrap();
+        assert_eq!(overview.saved_words, 1);
+        assert_eq!(overview.decks.len(), 1);
+        assert_eq!(overview.decks[0].key, reading.key);
+        assert_eq!(overview.decks[0].total_words, 1);
+        assert_eq!(overview.decks[0].new_words, 1);
+    }
+
+    #[test]
     fn rejects_invalid_custom_meanings_without_saving() {
         let database = database();
         let definition = Definition {
@@ -615,9 +2603,14 @@ mod tests {
         empty.text = "  ".into();
         let mut oversized = definition.clone();
         oversized.note = Some("a".repeat(16_001));
-        let mut invalid_source = definition;
+        let mut invalid_source = definition.clone();
         invalid_source.source_url = "https://example.com".into();
-        for invalid in [empty, oversized, invalid_source] {
+        // Even a canonical dictionary URL is invalid on a custom meaning:
+        // manually typed text must not claim a dictionary source.
+        let mut custom_with_source = definition;
+        custom_with_source.source_url =
+            crate::dictionary::krdict_search_url(&custom_with_source.term);
+        for invalid in [empty, oversized, invalid_source, custom_with_source] {
             let mut input = selection();
             input.definition = Some(invalid);
             assert!(save(&database, input).is_err());
@@ -657,7 +2650,7 @@ mod tests {
     }
 
     #[test]
-    fn edits_detached_entry_and_preserves_source_and_attribution() {
+    fn edits_detached_entry_and_drops_dictionary_source_on_manual_meaning() {
         let database = database();
         let mut input = selection();
         let source_url = crate::dictionary::source_url("가다");
@@ -698,7 +2691,9 @@ mod tests {
         let definition = stored.definition.unwrap();
         assert_eq!(definition.text, "went");
         assert_eq!(definition.note.as_deref(), Some("Past tense"));
-        assert_eq!(definition.source_url, source_url);
+        // The meaning was typed manually, so it no longer carries the
+        // dictionary's source link or attribution.
+        assert!(definition.source_url.is_empty());
         assert!(definition.custom);
 
         let cleared = edit(
@@ -779,5 +2774,421 @@ mod tests {
         remove(&database, saved.id).unwrap();
         remove(&database, saved.id).unwrap();
         assert!(list(&database).unwrap().is_empty());
+    }
+
+    #[test]
+    fn review_settings_default_validate_and_persist() {
+        let database = database();
+        assert_eq!(
+            review_settings(&database).unwrap(),
+            ReviewSettings::default()
+        );
+        assert_eq!(
+            save_review_settings(
+                &database,
+                ReviewSettings {
+                    new_cards_per_day: 3,
+                    session_limit: 25,
+                },
+            )
+            .unwrap(),
+            ReviewSettings {
+                new_cards_per_day: 3,
+                session_limit: 25,
+            }
+        );
+        assert_eq!(
+            review_settings(&database).unwrap(),
+            ReviewSettings {
+                new_cards_per_day: 3,
+                session_limit: 25,
+            }
+        );
+        assert!(save_review_settings(
+            &database,
+            ReviewSettings {
+                new_cards_per_day: -1,
+                session_limit: 0,
+            }
+        )
+        .is_err());
+        assert!(save_review_settings(
+            &database,
+            ReviewSettings {
+                new_cards_per_day: 10,
+                session_limit: 1000,
+            }
+        )
+        .is_err());
+        database
+            .execute(
+                "UPDATE app_settings SET value = 'broken' WHERE key = 'review_new_cards_per_day'",
+                [],
+            )
+            .unwrap();
+        assert_eq!(review_settings(&database).unwrap().new_cards_per_day, 10);
+    }
+
+    #[test]
+    fn daily_new_card_limit_tracks_local_day_and_undo_restores_allowance() {
+        let database = database();
+        let now = 1_700_000_000;
+        let card = |word: &str| {
+            create_card(
+                &database,
+                CreateCard {
+                    word: word.into(),
+                    part_of_speech: "noun".into(),
+                    definition: "meaning".into(),
+                    example_sentence: None,
+                    tags: vec![],
+                    status: CardStatus::New,
+                },
+                now,
+            )
+            .unwrap()
+        };
+        let first = card("하나");
+        let second = card("둘");
+        let third = card("셋");
+        save_review_settings(
+            &database,
+            ReviewSettings {
+                new_cards_per_day: 2,
+                session_limit: 0,
+            },
+        )
+        .unwrap();
+
+        let summary = review_summary(&database, now).unwrap();
+        assert_eq!(
+            (summary.new_words, summary.new_available, summary.due),
+            (3, 2, 2)
+        );
+        let session = review_session(&database, now, None).unwrap();
+        assert_eq!(
+            session.iter().map(|card| card.entry.id).collect::<Vec<_>>(),
+            vec![first.id, second.id]
+        );
+        assert!(session.iter().all(|card| card.is_new));
+
+        let graded = review_grade_at(&database, first.id, Grade::Good, now).unwrap();
+        assert_eq!(graded.introduced_at, Some(now));
+        assert_eq!(review_summary(&database, now).unwrap().new_available, 1);
+        assert_eq!(review_undo(&database).unwrap(), Some(first.id));
+        assert_eq!(review_summary(&database, now).unwrap().new_available, 2);
+
+        review_grade_at(&database, first.id, Grade::Good, now).unwrap();
+        review_grade_at(&database, second.id, Grade::Good, now).unwrap();
+        let summary = review_summary(&database, now).unwrap();
+        assert_eq!(
+            (summary.new_words, summary.new_available, summary.due),
+            (1, 0, 0)
+        );
+        assert!(review_session(&database, now, None).unwrap().is_empty());
+
+        let next_day = now + 2 * DAY_SECONDS;
+        let summary = review_summary(&database, next_day).unwrap();
+        assert_eq!(
+            (
+                summary.due_reviews,
+                summary.new_words,
+                summary.new_available,
+                summary.due
+            ),
+            (2, 1, 1, 3)
+        );
+        let session = review_session(&database, next_day, None).unwrap();
+        assert_eq!(
+            session.iter().map(|card| card.entry.id).collect::<Vec<_>>(),
+            vec![first.id, second.id, third.id]
+        );
+        assert_eq!(
+            session.iter().map(|card| card.is_new).collect::<Vec<_>>(),
+            vec![false, false, true]
+        );
+    }
+
+    #[test]
+    fn session_limit_caps_initial_queue_after_due_cards() {
+        let database = database();
+        let now = 1_700_000_000;
+        let card = |word: &str| {
+            create_card(
+                &database,
+                CreateCard {
+                    word: word.into(),
+                    part_of_speech: "noun".into(),
+                    definition: "meaning".into(),
+                    example_sentence: None,
+                    tags: vec![],
+                    status: CardStatus::New,
+                },
+                now,
+            )
+            .unwrap()
+        };
+        let due_one = card("하나");
+        let due_two = card("둘");
+        let due_three = card("셋");
+        card("넷");
+        card("다섯");
+        let past = now - 2 * DAY_SECONDS;
+        for entry in [&due_one, &due_two, &due_three] {
+            review_grade_at(&database, entry.id, Grade::Good, past).unwrap();
+        }
+        save_review_settings(
+            &database,
+            ReviewSettings {
+                new_cards_per_day: 10,
+                session_limit: 2,
+            },
+        )
+        .unwrap();
+        assert_eq!(review_session(&database, now, None).unwrap().len(), 2);
+
+        save_review_settings(
+            &database,
+            ReviewSettings {
+                new_cards_per_day: 10,
+                session_limit: 5,
+            },
+        )
+        .unwrap();
+        let session = review_session(&database, now, None).unwrap();
+        assert_eq!(
+            session.iter().map(|card| card.is_new).collect::<Vec<_>>(),
+            vec![false, false, false, true, true]
+        );
+        assert_eq!(session[0].entry.id, due_one.id);
+        assert_eq!(session[1].entry.id, due_two.id);
+        assert_eq!(session[2].entry.id, due_three.id);
+
+        save_review_settings(
+            &database,
+            ReviewSettings {
+                new_cards_per_day: 1,
+                session_limit: 0,
+            },
+        )
+        .unwrap();
+        let session = review_session(&database, now, None).unwrap();
+        assert_eq!(session.len(), 4);
+        assert_eq!(
+            session.iter().filter(|card| card.is_new).count(),
+            1,
+            "daily new limit still applies without a session cap"
+        );
+        let deck = create_deck(
+            &database,
+            CreateDeck {
+                name: "All cards".into(),
+                filter: group(
+                    FilterMatch::All,
+                    vec![condition(
+                        FilterField::Definition,
+                        FilterOperator::IsNotEmpty,
+                        None,
+                    )],
+                ),
+            },
+            now,
+        )
+        .unwrap();
+        let deck_session = review_session(&database, now, Some(&deck.key)).unwrap();
+        assert_eq!(deck_session.len(), 4);
+        assert_eq!(
+            deck_session.iter().filter(|card| card.is_new).count(),
+            1,
+            "deck sessions share the global daily new allowance"
+        );
+    }
+
+    #[test]
+    fn vocabulary_import_restores_fields_and_skips_duplicates() {
+        let database = database();
+        let now = 1_700_000_000;
+        let existing = save(&database, selection()).unwrap();
+        let backup = r#"{
+            "format": "sori-vocabulary",
+            "version": 1,
+            "exportedAt": "2026-12-15T01:02:03.000Z",
+            "words": [
+                {
+                    "word": "갔어요",
+                    "normalizedForm": "가다",
+                    "meaning": "went",
+                    "partOfSpeech": "verb",
+                    "hanja": null,
+                    "context": "학교에 갔어요.",
+                    "sourceTitle": "이야기",
+                    "tags": ["reading"],
+                    "note": null,
+                    "savedAt": "2026-12-15T01:02:03.000Z"
+                },
+                {
+                    "word": "개발했다고",
+                    "normalizedForm": "개발하다",
+                    "meaning": "develop; exploit",
+                    "partOfSpeech": "verb",
+                    "hanja": "開發하다",
+                    "context": "새로운 기술을 개발했다고 밝혔다.",
+                    "sourceTitle": "KAIST",
+                    "tags": ["reading", "science", "science"],
+                    "note": "Science vocabulary",
+                    "savedAt": "2026-12-15T01:02:03.000Z"
+                },
+                {
+                    "word": "  개발했다고  ",
+                    "normalizedForm": "개발하다",
+                    "meaning": "duplicate inside the same file",
+                    "partOfSpeech": "verb",
+                    "hanja": null,
+                    "context": "새로운 기술을 개발했다고 밝혔다.",
+                    "sourceTitle": "KAIST",
+                    "tags": [],
+                    "note": null,
+                    "savedAt": "2026-12-15T01:02:03.000Z"
+                },
+                {
+                    "word": "학교",
+                    "normalizedForm": null,
+                    "meaning": null,
+                    "partOfSpeech": "noun",
+                    "hanja": null,
+                    "context": "학교에 가요.",
+                    "sourceTitle": "",
+                    "tags": ["nouns"],
+                    "note": null,
+                    "savedAt": ""
+                }
+            ]
+        }"#;
+        assert_eq!(
+            import_backup_text(&database, backup, now).unwrap(),
+            ImportSummary {
+                imported: 2,
+                skipped: 2
+            }
+        );
+        let entries = list(&database).unwrap();
+        assert_eq!(entries.len(), 3);
+        let imported = entries
+            .iter()
+            .find(|entry| entry.word == "개발했다고")
+            .unwrap();
+        assert_eq!(imported.normalized_form.as_deref(), Some("개발하다"));
+        assert_eq!(imported.source_title, "KAIST");
+        assert_eq!(imported.context, "새로운 기술을 개발했다고 밝혔다.");
+        assert_eq!(imported.tags, vec!["reading", "science"]);
+        assert_eq!(
+            imported.created_at,
+            parse_backup_timestamp(Some("2026-12-15T01:02:03.000Z")).unwrap()
+        );
+        let definition = imported.definition.as_ref().unwrap();
+        assert_eq!(definition.term, "개발하다");
+        assert_eq!(definition.text, "develop; exploit");
+        assert_eq!(definition.part_of_speech, "verb");
+        assert_eq!(definition.hanja.as_deref(), Some("開發하다"));
+        assert_eq!(definition.note.as_deref(), Some("Science vocabulary"));
+        assert!(definition.custom);
+        assert!(definition.source_url.is_empty());
+
+        let plain = entries.iter().find(|entry| entry.word == "학교").unwrap();
+        assert_eq!(plain.context, "학교에 가요.");
+        assert_eq!(plain.tags, vec!["nouns"]);
+        assert!(plain.definition.is_none());
+        assert_eq!(plain.created_at, now);
+        assert!(read_review(&database, imported.id).unwrap().is_none());
+        assert!(read_review(&database, plain.id).unwrap().is_none());
+        assert!(read_review(&database, existing.id).unwrap().is_none());
+        let summary = review_summary(&database, now).unwrap();
+        assert_eq!((summary.new_words, summary.new_available), (3, 3));
+    }
+
+    #[test]
+    fn vocabulary_import_rejects_invalid_backups_atomically() {
+        let database = database();
+        let now = 1_700_000_000;
+        let cases = [
+            ("{", "This file is not valid JSON."),
+            (
+                r#"{"format":"other","version":1,"words":[]}"#,
+                "This file is not a Sori vocabulary backup.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":2,"words":[]}"#,
+                "This backup was created by a newer version of Sori.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":0,"words":[]}"#,
+                "Unsupported vocabulary backup version 0.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":1}"#,
+                "The vocabulary backup is missing its words list.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":1,"words":[123]}"#,
+                "Word 1 in the backup is malformed.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":1,"words":[{"word":"학교","context":"학교에 가요."},{"word":" "}]}"#,
+                "Word 2: The word must contain 1–100 characters.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":1,"words":[{"word":"학교","context":"학교에 가요.","tags":[" "]} ]}"#,
+                "Word 1: Use up to 20 tags, each containing 1–50 characters.",
+            ),
+            (
+                r#"{"format":"sori-vocabulary","version":1,"words":[{"word":"학교","context":"학교에 가요.","note":"orphan note"}]}"#,
+                "Word 1: Enter a meaning to save a note.",
+            ),
+        ];
+        for (content, expected) in cases {
+            assert_eq!(
+                import_backup_text(&database, content, now).unwrap_err(),
+                expected
+            );
+            assert!(list(&database).unwrap().is_empty());
+        }
+        assert_eq!(
+            parse_backup_timestamp(Some("1970-01-01T00:00:00Z")),
+            Some(0)
+        );
+        assert_eq!(
+            parse_backup_timestamp(Some("2000-01-01T00:00:00Z")),
+            Some(946_684_800)
+        );
+        assert_eq!(
+            parse_backup_timestamp(Some("2024-02-29T12:00:00Z")),
+            Some(1_709_208_000)
+        );
+        assert_eq!(parse_backup_timestamp(Some("2023-02-29T12:00:00Z")), None);
+        assert_eq!(parse_backup_timestamp(Some("not-a-date")), None);
+
+        let path = std::env::temp_dir().join(format!(
+            "sori-vocabulary-import-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::write(
+            &path,
+            r#"{"format":"sori-vocabulary","version":1,"words":[{"word":"학교","context":"학교에 가요."}]}"#,
+        )
+        .unwrap();
+        let summary = import_backup_file(&database, &path, now).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(
+            summary,
+            ImportSummary {
+                imported: 1,
+                skipped: 0
+            }
+        );
+        assert_eq!(list(&database).unwrap().len(), 1);
     }
 }

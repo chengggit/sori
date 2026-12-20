@@ -1,7 +1,7 @@
-const { BrowserWindow, dialog, shell } = require("electron");
+const { app, BrowserWindow, dialog, shell } = require("electron");
 const { execFile } = require("node:child_process");
-const { stat, readFile } = require("node:fs/promises");
-const { basename } = require("node:path");
+const { stat, readFile, writeFile } = require("node:fs/promises");
+const { basename, join } = require("node:path");
 const { promisify } = require("node:util");
 const { toolPath } = require("./runtime.cjs");
 const {
@@ -26,6 +26,7 @@ function ffprobeError(error) {
 
 module.exports = function registerIpc(handle, native) {
   require("./dictionary-view.cjs")(handle);
+  require("./dictionaries.cjs")(handle);
   const captions = require("./captions.cjs");
   handle("app:ping", () => ({ ok: true, data: "pong", error: "" }));
   handle("captions:tracks", (_event, payload) => captions.tracks(payload?.id));
@@ -90,6 +91,19 @@ module.exports = function registerIpc(handle, native) {
     });
     return result.canceled ? null : result.filePaths[0];
   });
+  handle("dialog:openVocabulary", async (event) => {
+    const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
+      title: "Import vocabulary backup",
+      properties: ["openFile"],
+      filters: [{ name: "JSON backup", extensions: ["json"] }],
+    });
+    if (result.canceled) return null;
+    const path = result.filePaths[0];
+    if (!path.toLowerCase().endsWith(".json")) {
+      throw new Error("Choose a .json vocabulary backup.");
+    }
+    return path;
+  });
   handle("dialog:openVideo", async (event) => {
     const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
       title: "Import a video",
@@ -100,6 +114,31 @@ module.exports = function registerIpc(handle, native) {
       ],
     });
     return result.canceled ? null : result.filePaths[0];
+  });
+  handle("vocabulary:export", async (event, payload = {}) => {
+    const format = payload?.format;
+    if (format !== "json" && format !== "csv") {
+      throw new Error("Unsupported vocabulary export format.");
+    }
+    const content = payload?.content;
+    if (typeof content !== "string" || content.length === 0) {
+      throw new Error("There are no saved words to export.");
+    }
+    if (content.length > 64 * 1024 * 1024) {
+      throw new Error("The vocabulary export is too large to save.");
+    }
+    const date = new Date().toISOString().slice(0, 10);
+    const result = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), {
+      title: "Export vocabulary",
+      defaultPath: join(app.getPath("documents"), `vocabulary-${date}.${format}`),
+      filters: [{ name: format === "json" ? "JSON" : "CSV", extensions: [format] }],
+    });
+    if (result.canceled || !result.filePath) return null;
+    const filePath = result.filePath.toLowerCase().endsWith(`.${format}`)
+      ? result.filePath
+      : `${result.filePath}.${format}`;
+    await writeFile(filePath, content, "utf8");
+    return filePath;
   });
   const mediaOwners = new WeakMap();
   handle("video:expose", async (event, path) => {
@@ -268,7 +307,7 @@ module.exports = function registerIpc(handle, native) {
     if (!native) return { ok: false, data: null, error: "Native core is unavailable." };
     try {
       const reply = JSON.parse(await native.invoke(command, JSON.stringify(payload ?? {})));
-      if (reply.ok && /^(dictionary:(saveKey|removeKey|select))$/.test(command)) {
+      if (reply.ok && /^(dictionary:saveOrder)$/.test(command)) {
         setTimeout(() => {
           try {
             event.sender.send("core:event", { name: "settings-changed" });
@@ -279,7 +318,7 @@ module.exports = function registerIpc(handle, native) {
       }
       if (
         reply.ok &&
-        /^(document:(add|import|update|rename|setThumbnail|removeThumbnail|remove)|video:(import|rename|setThumbnail|removeThumbnail|remove|saveProgress|saveSubtitles)|vocabulary:(save|edit|remove)|progress:saveDocument)$/.test(
+        /^(document:(add|import|update|rename|setThumbnail|removeThumbnail|remove)|video:(import|rename|setThumbnail|removeThumbnail|remove|saveProgress|saveSubtitles)|vocabulary:(save|edit|remove|create|import)|review:(grade|undo|createDeck|updateDeck|deleteDeck|saveSettings)|progress:saveDocument)$/.test(
           command,
         )
       ) {

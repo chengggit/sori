@@ -10,23 +10,23 @@ describe("reading-session dictionary cache", () => {
     const fetch = vi.fn(
       () => new Promise<Response<DictionaryDefinition[]>>((done) => (resolve = done)),
     );
-    const first = cache.load("-면", "krdict", "EC", fetch);
-    expect(cache.load("-면", "krdict", "EC", fetch)).toBe(first);
+    const first = cache.load("-면", "offline", "EC", fetch);
+    expect(cache.load("-면", "offline", "EC", fetch)).toBe(first);
     resolve(ok);
     await first;
-    await cache.load("-면", "krdict", "EC", fetch);
+    await cache.load("-면", "offline", "EC", fetch);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
   it("keeps errors retryable and separates providers and POS", async () => {
     const cache = new DictionarySessionCache();
     const fail = vi.fn(() => Promise.resolve({ ...ok, ok: false, error: "offline" }));
-    await cache.load("말", "krdict", "NNG", fail);
-    await cache.load("말", "krdict", "NNG", fail);
+    await cache.load("말", "offline", "NNG", fail);
+    await cache.load("말", "offline", "NNG", fail);
     expect(fail).toHaveBeenCalledTimes(2);
     const fetch = vi.fn(() => Promise.resolve(ok));
-    await cache.load("말", "krdict", "NNG", fetch);
-    await cache.load("말", "wiktionary", "NNG", fetch);
-    await cache.load("말", "wiktionary", "VX", fetch);
+    await cache.load("말", "offline", "NNG", fetch);
+    await cache.load("말", "offline:en-wiktionary", "NNG", fetch);
+    await cache.load("말", "offline:en-wiktionary", "VX", fetch);
     expect(fetch).toHaveBeenCalledTimes(3);
   });
   it("clears on session end and cannot be repopulated by an old pending request", async () => {
@@ -34,7 +34,7 @@ describe("reading-session dictionary cache", () => {
     let resolve!: (value: Response<DictionaryDefinition[]>) => void;
     const old = cache.load(
       "학교",
-      "wiktionary",
+      "offline:en-wiktionary",
       undefined,
       () => new Promise((done) => (resolve = done)),
     );
@@ -42,14 +42,14 @@ describe("reading-session dictionary cache", () => {
     resolve(ok);
     await old;
     const fetch = vi.fn(() => Promise.resolve(ok));
-    await cache.load("학교", "wiktionary", undefined, fetch);
+    await cache.load("학교", "offline:en-wiktionary", undefined, fetch);
     expect(fetch).toHaveBeenCalledOnce();
   });
   it("evicts the least recently used entries", async () => {
     const cache = new DictionarySessionCache(2);
     const fetch = vi.fn(() => Promise.resolve(ok));
     for (const term of ["가", "나", "가", "다", "나"])
-      await cache.load(term, "wiktionary", undefined, fetch);
+      await cache.load(term, "offline:en-wiktionary", undefined, fetch);
     expect(fetch).toHaveBeenCalledTimes(4);
   });
 });

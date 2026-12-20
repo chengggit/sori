@@ -23,7 +23,7 @@
   import { loadVideoThumbnail, managedThumbnailUrl } from "$lib/library/thumbnails";
   import type { Discovery } from "$lib/home/discovery.svelte";
   import { formatTime, recentVideo, watchLink, type ResumeEntry } from "$lib/home/resume";
-  import { displayTitle } from "$lib/text";
+  import { displayTitle, normalizeDisplayText } from "$lib/text";
   import { youtubeThumbnail } from "$lib/youtube/artwork";
 
   let { discovery }: { discovery: Discovery } = $props();
@@ -68,10 +68,10 @@
   });
 </script>
 
-{#if libraryError}<p role="alert" class="mb-3 text-sm text-destructive">{libraryError}</p>{/if}
+{#if libraryError}<p role="alert" class="mb-3 type-body text-destructive">{libraryError}</p>{/if}
 {#if recent}
   <section class="resume-hero" aria-labelledby="continue-heading">
-    <h2 id="continue-heading" class="mb-4 text-xs font-semibold tracking-widest">CONTINUE WATCHING</h2>
+    <h2 id="continue-heading" class="mb-4 type-eyebrow text-foreground">CONTINUE WATCHING</h2>
     <a
       class="resume-card"
       data-testid="resume-card"
@@ -79,6 +79,7 @@
       href={watchLink(recent)}
       aria-label={recent.seconds > 0 ? "Resume" : "Watch again"}
       aria-describedby="resume-title"
+      draggable={false}
     >
       <div class="resume-thumbnail">
         <MediaHover>
@@ -92,15 +93,20 @@
       <div class="min-w-0 flex-1 py-3">
         <div class="min-w-0">
           <div class="resume-title-row">
-            <h3 id="resume-title" class="min-w-0 truncate font-medium">
+            <h3
+              id="resume-title"
+              class="min-w-0 truncate font-[family-name:var(--font-mixed)] type-content-card-title"
+            >
               <MediaTitle text={recent.youtubeId ? recent.title : displayTitle(recent.title)} />
             </h3>
-            <span class="resume-cue" aria-hidden="true">
+            <span class="resume-cue type-meta" aria-hidden="true">
               {recent.seconds > 0 ? "Resume" : "Watch again"}<ArrowRight size={14} />
             </span>
           </div>
-          <div class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            <span>{recent.youtubeId ? recent.channel || "YouTube" : "Local video"}</span>
+          <div class="mt-1 flex flex-wrap items-center gap-x-2">
+            <span class="type-meta">
+              {recent.youtubeId ? normalizeDisplayText(recent.channel || "YouTube") : "Local video"}
+            </span>
           </div>
         </div>
         {#if recent.duration > 0}
@@ -110,17 +116,14 @@
             </progress>
           </div>
         {/if}
-        <div class="mt-1 flex justify-between gap-3 text-sm text-muted-foreground">
-          <span>
+        <div class="mt-1 flex justify-between gap-3">
+          <span class="type-meta">
             {formatTime(recent.seconds)}{recent.duration > 0
               ? ` / ${formatTime(recent.duration)}`
               : " watched"}
           </span>
           {#if recent.duration > 0}
-            <span
-              class="shrink-0 text-xs whitespace-nowrap text-muted-foreground"
-              data-testid="resume-remaining"
-            >
+            <span class="shrink-0 type-meta whitespace-nowrap" data-testid="resume-remaining">
               {formatTime(Math.max(0, recent.duration - recent.seconds))} left
             </span>{/if}
         </div>
@@ -136,9 +139,9 @@
 >
   <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <p class="mb-1 text-xs font-medium tracking-widest text-muted-foreground">DISCOVER</p>
+      <p class="mb-1 type-eyebrow">DISCOVER</p>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 id="discover-heading" class="text-2xl font-semibold">
+        <h2 id="discover-heading" class="type-content-heading">
           {discovery.query ? `Results for “${discovery.query}”` : "Videos on YouTube"}
         </h2>
         {#if !discovery.query}<Button
@@ -146,7 +149,7 @@
             size="sm"
             type="button"
             data-testid="feed-order"
-            class="h-7 px-1.5 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+            class="h-7 px-2 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
             aria-label={`Feed order: ${feedOrderLabel}. Switch to ${nextFeedOrderLabel}.`}
             title={`Switch to ${nextFeedOrderLabel.toLowerCase()} order`}
             onclick={() =>
@@ -167,7 +170,7 @@
           linkOpen = true;
         }}
       >
-        <Link size={15} />Paste YouTube link
+        <Link size={16} />Paste YouTube link
       </Button>
       <Button
         variant="outline"
@@ -175,7 +178,7 @@
         disabled={discovery.loading || discovery.loadingMore}
         onclick={() => discovery.refresh()}
       >
-        <RefreshCw size={15} />Refresh
+        <RefreshCw size={16} />Refresh
       </Button>
     </div>
   </div>
@@ -183,7 +186,7 @@
       class="mb-4 flex flex-wrap items-center gap-3"
       data-testid="feed-partial-notice"
     >
-      <p role="status" class="text-sm text-muted-foreground">{discovery.partialError}</p>
+      <p role="status" class="type-body text-muted-foreground">{discovery.partialError}</p>
       <Button
         variant="outline"
         size="sm"
@@ -194,7 +197,7 @@
       </Button>
     </div>{/if}
   {#if discovery.error && !discovery.videos.length}<div class="mb-4 flex flex-wrap items-center gap-3">
-      <p role="alert" class="text-sm text-destructive">{discovery.error}</p>
+      <p role="alert" class="type-body text-destructive">{discovery.error}</p>
       <Button
         variant="outline"
         size="sm"
@@ -212,7 +215,7 @@
       >
         {#snippet icon()}<Users size={32} aria-hidden="true" />{/snippet}
         <Button onclick={() => (subscriptionsOpen = true)} variant="outline" size="sm">
-          <Users size={15} />Subscriptions
+          <Users size={16} />Subscriptions
         </Button>
       </EmptyState>
     {:else}
@@ -254,6 +257,10 @@
     padding-right: 20px;
     background: color-mix(in oklch, var(--card) 75%, transparent);
     border-radius: 12px;
+    -webkit-user-drag: none;
+  }
+  .resume-card img {
+    -webkit-user-drag: none;
   }
   .resume-card:hover,
   .resume-card:focus-visible {
@@ -270,8 +277,6 @@
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
-    color: var(--muted-foreground);
-    font-size: 12px;
   }
   .resume-thumbnail {
     width: 224px;
@@ -305,7 +310,7 @@
     flex: 1;
     min-width: 0;
     height: 8px;
-    border-radius: 8px;
+    border-radius: 999px;
     overflow: hidden;
     background: var(--chip);
   }
@@ -314,7 +319,7 @@
   }
   .resume-progress::-webkit-progress-value {
     background: var(--dashboard-progress);
-    border-radius: 8px;
+    border-radius: 999px;
   }
   @media (max-width: 600px) {
     .resume-hero {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tokenizeText } from "$lib/nlp/tokenization";
+  import { normalizeDisplayText } from "$lib/text";
   import { tokenBlocks, type TokenBlock } from "./tokens";
 
   let {
@@ -77,13 +78,17 @@
             }
           }}
         >
-          {block.text}
-        </span>{:else}{block.text}{/if}{/each}{:else}{text}{/if}{#if error}<span
-      class="text-sm text-destructive"
-      role="alert"
-    >
+          {normalizeDisplayText(block.text)}
+        </span>{:else}{normalizeDisplayText(block.text)}{/if}{/each}{:else}{normalizeDisplayText(
+      text,
+    )}{/if}{#if error}<span class="type-body text-destructive" role="alert">
       {error}
-      <button type="button" class="underline" disabled={loading} onclick={() => void analyze()}>
+      <button
+        type="button"
+        class="type-body font-medium text-destructive underline"
+        disabled={loading}
+        onclick={() => void analyze()}
+      >
         Retry token analysis
       </button>
     </span>{/if}

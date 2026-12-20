@@ -14,12 +14,17 @@ const commands = Object.freeze([
   "dialog:openImage",
   "dialog:openVideo",
   "dialog:openTranscript",
+  "dialog:openVocabulary",
+  "vocabulary:export",
   "video:expose",
   "video:release",
   "video:probe",
   "video:track",
   "video:attach",
   "shell:openExternal",
+  "dictionaries:download",
+  "dictionaries:cancelDownload",
+  "dictionaries:remove",
 ]);
 const events = Object.freeze(["core:event"]);
 

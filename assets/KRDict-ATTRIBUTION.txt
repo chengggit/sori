@@ -1,0 +1,14 @@
+Bundled offline dictionary data
+================================
+
+The built-in offline dictionary pack shipped with Sori is derived from the
+Basic Korean Dictionary (한국어기초사전) provided by the National Institute
+of Korean Language (국립국어원), downloaded from
+https://krdict.korean.go.kr/download/downloadPopup
+
+License: Creative Commons Attribution-ShareAlike 2.0 Korea (CC BY-SA 2.0 KR)
+https://creativecommons.org/licenses/by-sa/2.0/kr/
+
+Changes made: entries were converted into a normalized SQLite pack keeping
+headwords, parts of speech, senses (Korean definitions with their English
+equivalents), hanja, entry metadata, and up to three examples per sense.

@@ -4,6 +4,7 @@
   import { Button } from "$lib/components/ui/button";
   import TokenPassage from "$lib/reader/TokenPassage.svelte";
   import type { TokenBlock } from "$lib/reader/tokens";
+  import { sentenceContext } from "$lib/text";
   import type { SubtitleCue } from "./subtitles";
   import { formatTime } from "./time";
   import { ui } from "$lib/ui-state.svelte";
@@ -115,7 +116,7 @@
         }}
       >
         <button
-          class="timestamp"
+          class="timestamp type-meta"
           type="button"
           aria-label={`Seek to ${formatTime(cue.start)}`}
           data-testid={`cue-${cue.start}`}
@@ -132,7 +133,8 @@
             start={0}
             {root}
             selectedStart={undefined}
-            onToken={(block: TokenBlock) => onAnalyze(block, cue.text)}
+            onToken={(block: TokenBlock) =>
+              onAnalyze(block, sentenceContext(cue.text, block.start, block.end))}
           />
         </div>
       </div>
@@ -157,7 +159,7 @@
   .cue {
     display: flex;
     gap: 8px;
-    border-radius: 8px;
+    border-radius: 10px;
     min-height: 48px;
     margin: 4px 0;
     position: relative;
@@ -175,8 +177,8 @@
     left: 0;
     top: 10px;
     bottom: 10px;
-    width: 3px;
-    border-radius: 2px;
+    width: 4px;
+    border-radius: 10px;
     background: var(--accent);
   }
   .timestamp {
@@ -187,10 +189,8 @@
     align-items: center;
     justify-content: center;
     padding: 10px 0;
-    font-size: 12px;
     font-variant-numeric: tabular-nums;
-    color: var(--muted-foreground);
-    border-radius: 6px;
+    border-radius: 10px;
   }
   .cue-text {
     min-width: 0;

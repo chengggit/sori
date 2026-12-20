@@ -1,4 +1,6 @@
 import type { DictionaryDefinition } from "../dictionary/lookup";
+import type { CardStatus, FilterGroup } from "../review/filter";
+import type { ReviewIntervals } from "../review/intervals";
 import type { VocabularyEntry } from "../vocabulary/types";
 import type { Response } from "../../envelope";
 import { platform } from "../../platform";
@@ -160,4 +162,129 @@ export function editWord(id: number, input: VocabularyEdit) {
 
 export function removeWord(id: number) {
   return platform.invoke<null>("vocabulary:remove", { id });
+}
+
+export function exportVocabulary(format: "json" | "csv", content: string) {
+  return platform.invoke<string | null>("vocabulary:export", { format, content });
+}
+
+export function openVocabularyBackup() {
+  return platform.invoke<string | null>("dialog:openVocabulary");
+}
+
+export type VocabularyImportSummary = {
+  imported: number;
+  skipped: number;
+};
+
+export function importVocabulary(path: string) {
+  return platform.invoke<VocabularyImportSummary>("vocabulary:import", { path });
+}
+
+export type ReviewGrade = "again" | "hard" | "good" | "easy";
+
+export type ReviewSessionCard = VocabularyEntry & {
+  intervals?: ReviewIntervals;
+  isNew?: boolean;
+};
+
+export type ReviewSummary = {
+  due: number;
+  dueReviews: number;
+  newWords: number;
+  newAvailable: number;
+};
+
+export type ReviewSettings = {
+  newCardsPerDay: number;
+  sessionLimit: number;
+};
+
+export type ReviewState = {
+  vocabularyId: number;
+  ease: number;
+  intervalSeconds: number;
+  repetitions: number;
+  lapses: number;
+  dueAt: number | null;
+  lastReviewedAt: number | null;
+  reviewCount: number;
+  introducedAt?: number | null;
+};
+
+export type ReviewDeck = {
+  key: string;
+  name: string;
+  filter: FilterGroup;
+  totalWords: number;
+  newWords: number;
+  learningWords: number;
+  dueReviews: number;
+};
+
+export type CreateCardInput = {
+  word: string;
+  partOfSpeech: string;
+  definition: string;
+  exampleSentence?: string | null;
+  tags: string[];
+  status: CardStatus;
+};
+
+export type CreateDeckInput = {
+  name: string;
+  filter: FilterGroup;
+};
+
+export type UpdateDeckInput = CreateDeckInput & {
+  key: string;
+};
+
+export type ReviewOverview = ReviewSummary & {
+  savedWords: number;
+  decks: ReviewDeck[];
+};
+
+export function reviewSummary() {
+  return platform.invoke<ReviewSummary>("review:summary");
+}
+
+export function reviewSettings() {
+  return platform.invoke<ReviewSettings>("review:settings");
+}
+
+export function saveReviewSettings(input: ReviewSettings) {
+  return platform.invoke<ReviewSettings>("review:saveSettings", input);
+}
+
+export function reviewOverview() {
+  return platform.invoke<ReviewOverview>("review:overview");
+}
+
+export function reviewSession(deck: string | null = null) {
+  return platform.invoke<ReviewSessionCard[]>("review:session", deck === null ? {} : { deck });
+}
+
+export function reviewGrade(id: number, grade: ReviewGrade) {
+  return platform.invoke<ReviewState>("review:grade", { id, grade });
+}
+
+export function reviewUndo() {
+  return platform.invoke<number | null>("review:undo");
+}
+
+export function createCard(input: CreateCardInput) {
+  return platform.invoke<VocabularyEntry>("vocabulary:create", input);
+}
+
+export function createDeck(input: CreateDeckInput) {
+  return platform.invoke<ReviewDeck>("review:createDeck", input);
+}
+
+export function updateDeck(input: UpdateDeckInput) {
+  return platform.invoke<ReviewDeck>("review:updateDeck", input);
+}
+
+export function deleteDeck(key: string) {
+  return platform.invoke<null>("review:deleteDeck", { key });
 }

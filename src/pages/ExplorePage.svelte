@@ -70,7 +70,7 @@
         size="icon"
         type="submit"
         aria-label="Search"
-        class="h-[38px] w-[38px] bg-card dark:bg-card"
+        class="h-9 w-9 bg-card dark:bg-card"
         data-testid="youtube-search"
       >
         <Search size={16} />
@@ -78,7 +78,7 @@
     </form>
     {#if !showEmptySubscriptions}<div class="actions">
         <Button variant="outline" onclick={() => (subscriptionsOpen = true)}>
-          <Users size={15} />Subscriptions{#if discovery.channels.length}<span
+          <Users size={16} />Subscriptions{#if discovery.channels.length}<span
               class="text-muted-foreground"
             >
               {discovery.channels.length}
@@ -97,7 +97,9 @@
         {topic.label}
       </Button>{/each}
   </nav>
-  {#if !discovery.configured}<p class="status text-muted-foreground" role="status">Loading Explore…</p>
+  {#if !discovery.configured}<p class="status type-body text-muted-foreground" role="status">
+      Loading Explore…
+    </p>
   {:else if showEmptySubscriptions}
     <EmptyState
       title="No subscriptions yet"
@@ -105,7 +107,7 @@
     >
       {#snippet icon()}<Users size={32} aria-hidden="true" />{/snippet}
       <Button variant="outline" size="sm" onclick={() => (subscriptionsOpen = true)}>
-        <Users size={15} />Subscriptions
+        <Users size={16} />Subscriptions
       </Button>
     </EmptyState>
   {:else if !model.selection}
@@ -121,7 +123,7 @@
     data-testid="youtube-results"
   >
     {#if discovery.error}<div class="status" role="alert">
-        <p>{discovery.error}</p>
+        <p class="type-body text-destructive">{discovery.error}</p>
         <Button variant="outline" size="sm" onclick={() => void model.retry()}>Retry</Button>
       </div>{/if}
     {#if discovery.notice && model.selection && !discovery.loading && !discovery.error}
@@ -177,9 +179,8 @@
     z-index: 1;
   }
   .search-field :global(input) {
-    padding-left: 36px;
+    padding-left: 32px;
     border-radius: 12px;
-    height: 38px;
   }
   .actions {
     display: flex;
@@ -198,7 +199,6 @@
     box-shadow: none;
   }
   .status {
-    font-size: 14px;
     display: flex;
     align-items: center;
     gap: 12px;

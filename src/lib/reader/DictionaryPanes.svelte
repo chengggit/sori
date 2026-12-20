@@ -64,11 +64,7 @@
     data-testid={`embed-frame-${id}`}
   >
     <div class="browser-link">
-      <button
-        type="button"
-        class="text-xs text-muted-foreground underline"
-        onclick={() => void openExternal(url(id))}
-      >
+      <button type="button" class="type-meta underline" onclick={() => void openExternal(url(id))}>
         Open in browser
       </button>
     </div>
@@ -80,7 +76,7 @@
       />
     {:else}
       {#if loadedFrames[id] !== url(id) || frameErrors[id]}
-        <p class="px-5 pb-2 text-xs text-muted-foreground">
+        <p class="px-5 pb-2 type-meta">
           {frameErrors[id] || "If the dictionary doesn't load here, open it in your browser."}
         </p>
       {/if}

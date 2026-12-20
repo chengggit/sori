@@ -71,11 +71,11 @@
             alt=""
             loading="lazy"
             onerror={() => (failed = true)}
-          /><span class="type-badge">{document?.pdf ? "PDF" : "TEXT"}</span>{:else}
+          /><span class="type-badge type-micro">{document?.pdf ? "PDF" : "TEXT"}</span>{:else}
           <span class="watermark" aria-hidden="true">
-            {Array.from(title.trim())[0]?.toLocaleUpperCase()}
+            {normalizeDisplayText(Array.from(title.trim())[0]?.toLocaleUpperCase() ?? "")}
           </span>
-          <span class="type-badge">{document?.pdf ? "PDF" : "TEXT"}</span>
+          <span class="type-badge type-micro">{document?.pdf ? "PDF" : "TEXT"}</span>
         {/if}
       </MediaHover>
       {#if video && media && media.duration > 0}<span
@@ -99,14 +99,14 @@
           <span style:width={`${documentProgress}%`}></span>
         </span>{/if}
     </div>
-    <h3 {title}><MediaTitle text={title} /></h3>
-    {#if video && media}<p class="metadata">
+    <h3 {title} class="type-media-title"><MediaTitle text={title} /></h3>
+    {#if video && media}<p class="metadata type-meta">
         {media.duration > 0
           ? `${media.seconds > 0 ? `${formatTime(media.seconds)} / ` : ""}${formatTime(media.duration)}`
           : media.seconds > 0
             ? `${formatTime(media.seconds)} watched`
             : "Not started"}
-      </p>{:else if document && document.position > 0}<p class="metadata">
+      </p>{:else if document && document.position > 0}<p class="metadata type-meta">
         {Math.round(documentProgress)}% read
       </p>{/if}
   </a>
@@ -133,7 +133,7 @@
               openingDialog = false;
             }
           }}
-          class="z-50 min-w-36 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+          class="z-50 min-w-36 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
         >
           {#if onRename}<DropdownMenu.Item
               disabled={busy}
@@ -141,9 +141,9 @@
                 openingDialog = true;
                 onRename?.();
               }}
-              class="menu-item"
+              class="menu-item type-button"
             >
-              <PenLine size={15} />Rename
+              <PenLine size={14} />Rename
             </DropdownMenu.Item>{/if}
           {#if onEdit}<DropdownMenu.Item
               disabled={busy}
@@ -151,23 +151,23 @@
                 openingDialog = true;
                 onEdit?.();
               }}
-              class="menu-item"
+              class="menu-item type-button"
             >
-              <Pencil size={15} />Edit
+              <Pencil size={14} />Edit
             </DropdownMenu.Item>{/if}
           {#if onSetThumbnail}<DropdownMenu.Item
               disabled={busy}
               onSelect={() => onSetThumbnail?.()}
-              class="menu-item"
+              class="menu-item type-button"
             >
-              <ImagePlus size={15} />{item.thumbnailUrl ? "Change thumbnail" : "Add thumbnail"}
+              <ImagePlus size={14} />{item.thumbnailUrl ? "Change thumbnail" : "Add thumbnail"}
             </DropdownMenu.Item>{/if}
           {#if onRemoveThumbnail && item.thumbnailUrl?.includes("custom-")}<DropdownMenu.Item
               disabled={busy}
               onSelect={() => onRemoveThumbnail?.()}
-              class="menu-item"
+              class="menu-item type-button"
             >
-              <ImageOff size={15} />Remove thumbnail
+              <ImageOff size={14} />Remove thumbnail
             </DropdownMenu.Item>{/if}
           <DropdownMenu.Item
             disabled={busy}
@@ -175,9 +175,9 @@
               openingDialog = true;
               onRemove();
             }}
-            class="menu-item text-destructive"
+            class="menu-item type-button text-destructive"
           >
-            <Trash2 size={15} />{video ? "Remove" : "Delete"}
+            <Trash2 size={14} />{video ? "Remove" : "Delete"}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -207,7 +207,7 @@
   }
   .watermark {
     position: absolute;
-    right: 18px;
+    right: 16px;
     top: 50%;
     transform: translateY(-50%);
     font-size: 180px;
@@ -220,12 +220,10 @@
     position: absolute;
     top: 12px;
     left: 12px;
-    padding: 2px 7px;
+    padding: 2px 8px;
     border-radius: 20px;
     background: var(--card);
     color: var(--dashboard-accent);
-    font-size: 10px;
-    font-weight: 600;
     letter-spacing: 0.5px;
   }
   .actions {
@@ -250,9 +248,6 @@
   }
   h3 {
     margin-top: 8px;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.5;
     font-family: var(--font-mixed);
     word-break: keep-all;
     overflow-wrap: anywhere;
@@ -264,8 +259,6 @@
   }
   .metadata {
     margin-top: 4px;
-    color: var(--muted-foreground);
-    font-size: 12px;
   }
   .progress-track {
     position: absolute;
@@ -283,9 +276,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 7px 9px;
-    border-radius: 5px;
-    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: 10px;
     cursor: pointer;
     outline: none;
   }

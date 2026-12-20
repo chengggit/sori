@@ -12,6 +12,7 @@
   } from "pdfjs-dist";
   import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
   import "pdfjs-dist/web/pdf_viewer.css";
+  import { sentenceContext } from "$lib/text";
   import { pdfViewActive } from "./pdf-view";
   import { pdfWordRanges } from "./pdf-text";
   import type { WordRange } from "./tokens";
@@ -26,7 +27,7 @@
     documentId: number;
     position: number;
     onProgress: (position: number) => void;
-    onWord: (word: string) => void;
+    onWord: (word: string, context: string) => void;
     selectionActive?: boolean;
   } = $props();
   let selectedRange: { page: number; span: number; start: number; end: number } | null = null;
@@ -269,14 +270,16 @@
     // Per-page word lookup for DOM text spans; not reactive state.
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const clickable = new Map<HTMLElement, WordRange[]>();
+    const lineStarts: number[] = [];
     const pageText = textLayer.textDivs.map((span) => span.textContent ?? "").join("\n");
     // Include attached numeric prefixes in the clickable Korean ranges.
     void pdfWordRanges(pageText, isCurrent)
       .then((ranges) => {
         if (!isCurrent()) return;
         let offset = 0;
-        for (const span of textLayer.textDivs) {
+        textLayer.textDivs.forEach((span, spanIndex) => {
           const end = offset + (span.textContent?.length ?? 0);
+          lineStarts[spanIndex] = offset;
           clickable.set(
             span,
             ranges
@@ -284,7 +287,7 @@
               .map((range) => ({ start: range.start - offset, end: range.end - offset })),
           );
           offset = end + 1;
-        }
+        });
       })
       .catch((cause) => {
         if (isCurrent()) error = String(cause);
@@ -377,7 +380,8 @@
           .forEach((line) => (line.hidden = true));
         selectedRange = { page: number, span: hit.span, start: hit.start, end: hit.end };
         drawUnderline(selectedLine, hit.rect);
-        onWord(hit.text);
+        const lineStart = lineStarts[hit.span] ?? 0;
+        onWord(hit.text, sentenceContext(pageText, lineStart + hit.start, lineStart + hit.end));
       }
     });
   }
@@ -450,9 +454,9 @@
         disabled={currentPage <= 1}
         onclick={() => goTo(currentPage - 1)}
       >
-        <ArrowLeft size={15} />
+        <ArrowLeft size={16} />
       </Button>{/if}
-    <span class="text-xs text-muted-foreground" data-testid="pdf-page">
+    <span class="type-meta" data-testid="pdf-page">
       Page {currentPage} / {pageCount}
     </span>
     {#if mode === "book"}<Button
@@ -462,7 +466,7 @@
         disabled={currentPage >= pageCount}
         onclick={() => goTo(currentPage + 1)}
       >
-        <ArrowRight size={15} />
+        <ArrowRight size={16} />
       </Button>{/if}
     <div class="ml-auto flex items-center gap-2">
       <Button
@@ -472,14 +476,9 @@
         disabled={zoom <= 0.5}
         onclick={() => setZoom(zoom - 0.1)}
       >
-        <Minus size={13} />
+        <Minus size={16} />
       </Button>
-      <button
-        type="button"
-        class="text-xs text-muted-foreground"
-        aria-label="Reset PDF zoom"
-        onclick={() => setZoom(1)}
-      >
+      <button type="button" class="type-meta" aria-label="Reset PDF zoom" onclick={() => setZoom(1)}>
         {Math.round(zoom * 100)}%
       </button>
       <Button
@@ -489,14 +488,14 @@
         disabled={zoom >= 2}
         onclick={() => setZoom(zoom + 0.1)}
       >
-        <Plus size={13} />
+        <Plus size={16} />
       </Button>
       <Button variant="outline" size="sm" onclick={() => setMode(mode === "book" ? "scroll" : "book")}>
         {mode === "book" ? "Scroll" : "Book"}
       </Button>
     </div>
   </div>
-  {#if error}<p class="px-5 text-sm text-destructive" role="alert" data-testid="pdf-error">
+  {#if error}<p class="px-5 type-body text-destructive" role="alert" data-testid="pdf-error">
       {error}
     </p>{/if}
   {#if loading}<span class="sr-only" role="status">Loading PDF…</span>{/if}
@@ -526,7 +525,7 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 18px 24px 24px;
+    padding: 16px 24px 24px;
   }
   .pdf-pages :global(.textLayer span) {
     cursor: inherit;

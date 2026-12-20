@@ -1,13 +1,20 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { Settings, BookOpen } from "@lucide/svelte";
+  import { Settings, BookOpen, GraduationCap, Trash2 } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
-  import { Input } from "$lib/components/ui/input";
-  import { Select } from "$lib/components/ui/select";
+  import { Checkbox } from "$lib/components/ui/checkbox";
   import { loadEmbedSettings } from "$lib/dictionary/embed-settings";
-  import type { DictionaryProvider } from "$lib/dictionary/lookup";
+  import {
+    dictionaryPacks,
+    removeDictionaryPack,
+    type DictionaryProvider,
+    type InstalledPack,
+  } from "$lib/dictionary/lookup";
+  import { DICTIONARY_PACK_CATALOG } from "$lib/dictionary/pack-catalog";
   import GeneralSettings from "./GeneralSettings.svelte";
   import EmbeddedSettings from "./EmbeddedSettings.svelte";
+  import ReviewSettings from "./ReviewSettings.svelte";
+  import ReorderableList from "./ReorderableList.svelte";
   import { SettingsModel } from "./state.svelte";
   import type { SettingsCategory } from "./dialog-context";
   let {
@@ -18,63 +25,65 @@
     initialCategory?: SettingsCategory;
   } = $props();
   const model = new SettingsModel();
-  // Optimistic local choice while an async provider change settles; a pure
-  // derived value cannot be written before the model confirms the choice.
-  // eslint-disable-next-line svelte/prefer-writable-derived
-  let providerChoice = $state(model.provider);
-  const showKrdictFields = $derived(providerChoice === "krdict");
-  $effect(() => {
-    providerChoice = model.provider;
-  });
-  function chooseProvider(value: DictionaryProvider) {
-    providerChoice = value;
-    if (value === "krdict" && !model.hasKrdictKey) {
-      model.dictionary.error = "";
-      model.dictionary.message = "";
-      return;
+  let installedPacks = $state<InstalledPack[]>([]);
+  async function loadInstalledPacks() {
+    try {
+      const reply = await dictionaryPacks();
+      if (reply.ok && reply.data) installedPacks = reply.data;
+    } catch {
+      // Ignore failures silently: the list just stays as-is (empty on first load).
     }
-    void model.chooseProvider(value).then(() => {
-      providerChoice = model.provider;
-    });
   }
-  // The saved key never reaches the renderer, so the field shows a fixed
-  // sentinel. Editing it swaps in the draft; clearing it and pressing Enter
-  // removes the saved key.
-  const keyMask = "•".repeat(32);
-  let keyDirty = $state(false);
-  const keyValue = $derived(keyDirty ? model.krdictKey : model.hasKrdictKey ? keyMask : "");
-  const keyCleared = $derived(keyDirty && !model.krdictKey.trim() && model.hasKrdictKey);
-  function editKrdictKey(event: Event) {
-    keyDirty = true;
-    model.krdictKey = (event.currentTarget as HTMLInputElement).value;
-  }
-  function focusKrdictKey(event: FocusEvent) {
-    if (!keyDirty) (event.currentTarget as HTMLInputElement).select();
-  }
-  async function commitKrdictKey() {
-    if (model.dictionary.busy || !model.dictionary.ready || !keyDirty) return;
-    const key = model.krdictKey.trim();
-    if (key) await model.commitKrdict(providerChoice === "krdict");
-    else if (model.hasKrdictKey) await model.removeKrdict();
-    if (!model.dictionary.error) keyDirty = false;
-  }
-  function blurKrdictKey() {
-    // Leaving an emptied field restores the sentinel; Enter removes the key.
-    if (keyDirty && !model.krdictKey.trim()) {
-      keyDirty = false;
-      model.krdictKey = "";
-      return;
+  function providerLabel(id: string) {
+    if (id === "offline") return "KRDict (한국어기초사전)";
+    if (id.startsWith("offline:")) {
+      const packId = id.slice("offline:".length);
+      const catalogEntry = DICTIONARY_PACK_CATALOG.find((entry) => entry.id === packId);
+      if (catalogEntry) return catalogEntry.name;
+      const suffix = packId.replace(/-/g, " ");
+      return suffix.charAt(0).toUpperCase() + suffix.slice(1);
     }
-    void commitKrdictKey();
+    return id;
+  }
+  function providerDetail(id: string) {
+    if (id === "offline") return model.builtIn ? `${model.builtIn.version} snapshot` : "Built-in";
+    if (id.startsWith("offline:")) {
+      const packId = id.slice("offline:".length);
+      const installed = installedPacks.find((pack) => pack.id === packId);
+      return installed?.version ? `${installed.version} snapshot` : "";
+    }
+    return "";
+  }
+  async function removePack(packId: string) {
+    const providerId = `offline:${packId}` as DictionaryProvider;
+    await removeDictionaryPack(packId);
+    if (model.order.includes(providerId)) {
+      await model.saveOrder(
+        model.order.filter((entry) => entry !== providerId),
+        model.enabled.filter((entry) => entry !== providerId),
+      );
+    }
+    await loadInstalledPacks();
+    await model.loadDictionary();
+  }
+  function toggleProvider(id: string) {
+    const provider = id as DictionaryProvider;
+    const nextEnabled = model.enabled.includes(provider)
+      ? model.enabled.filter((entry) => entry !== provider)
+      : model.order.filter((entry) => entry === provider || model.enabled.includes(entry));
+    if (!nextEnabled.length) return;
+    void model.saveOrder(model.order, nextEnabled);
   }
   let category = $state<string>(untrack(() => initialCategory));
   const categories = [
     { id: "general", label: "General", icon: Settings },
-    { id: "dictionaries", label: "Dictionaries", icon: BookOpen },
+    { id: "review", label: "Review", icon: GraduationCap },
+    { id: "dictionaries", label: "Analysis", icon: BookOpen },
   ];
   $effect(() => onBusy(model.dictionary.busy));
   onMount(() => {
     const unsubscribe = loadEmbedSettings();
+    void loadInstalledPacks();
     void model.loadDictionary();
     return () => {
       model.dispose();
@@ -87,6 +96,7 @@
   <nav aria-label="Settings categories" class="select-none">
     {#each categories as { id, label, icon: Icon } (id)}
       <button
+        class="type-meta text-foreground"
         type="button"
         aria-current={category === id ? "true" : undefined}
         onclick={() => (category = id)}
@@ -96,25 +106,53 @@
     {/each}
   </nav>
   <div class="category" hidden={category !== "general"}><GeneralSettings /></div>
+  <div class="category" hidden={category !== "review"}><ReviewSettings /></div>
   <div class="category" hidden={category !== "dictionaries"}>
-    <section class="settings-form" data-testid="dictionary-settings" aria-label="Analysis dictionary">
-      <h2>Analysis dictionary</h2>
+    <section class="settings-form" data-testid="dictionary-settings" aria-label="Dictionaries">
+      <h2 class="type-content-card-title">Dictionaries</h2>
       <div class="field">
-        <Select
-          label="Analysis provider"
-          value={providerChoice}
-          options={[
-            { value: "wiktionary", label: "Wiktionary" },
-            { value: "krdict", label: "KRDict" },
-          ]}
+        <ReorderableList
+          items={model.order}
+          itemLabel={providerLabel}
           disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
-          onValueChange={(value) => chooseProvider(value as DictionaryProvider)}
-        />
-        <p class="hint">
-          Analysis and quick lookups. Falls back to Wiktionary if KRDict has no definitions.
-        </p>
+          onReorder={(order) => void model.saveOrder(order as DictionaryProvider[], model.enabled)}
+        >
+          {#snippet children({ id }: { id: string; index: number; dragging: boolean })}
+            {@const packId = id.startsWith("offline:") ? id.slice("offline:".length) : null}
+            {@const catalogEntry = packId
+              ? DICTIONARY_PACK_CATALOG.find((entry) => entry.id === packId)
+              : undefined}
+            <Checkbox
+              label={providerLabel(id)}
+              showLabel={false}
+              checked={model.enabled.includes(id as DictionaryProvider)}
+              disabled={!model.dictionary.ready ||
+                (model.enabled.length === 1 && model.enabled.includes(id as DictionaryProvider))}
+              onchange={() => toggleProvider(id)}
+            />
+            <span class="min-w-0 flex-1">
+              <span class="block font-[family-name:var(--font-mixed)] type-label">
+                {providerLabel(id)}
+              </span>
+              <span class="block type-meta">{providerDetail(id)}</span>
+            </span>
+            {#if packId && catalogEntry && installedPacks.some((pack) => pack.id === packId && !pack.bundled)}
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                disabled={model.dictionary.busy}
+                aria-label="Remove download"
+                title="Remove download"
+                onclick={() => void removePack(packId)}
+              >
+                <Trash2 size={14} />
+              </Button>
+            {/if}
+          {/snippet}
+        </ReorderableList>
+        <p class="hint type-hint">Dictionaries are tried in this order until one has a definition.</p>
       </div>
-      {#if model.dictionary.loading}<p role="status" class="hint">
+      {#if model.dictionary.loading}<p role="status" class="hint type-hint">
           Loading dictionary settings…
         </p>{:else if !model.dictionary.ready}<Button
           variant="outline"
@@ -123,44 +161,12 @@
         >
           Retry dictionary settings
         </Button>{/if}
-      {#if showKrdictFields}
-        <div class="field">
-          <span class="field-label">KRDict API key</span>
-          <Input
-            type="password"
-            aria-label="KRDict API key"
-            autocomplete="off"
-            spellcheck={false}
-            placeholder={model.hasKrdictKey
-              ? "Enter a new 32-character key to replace it"
-              : "Paste your 32-character KRDict key"}
-            value={keyValue}
-            oninput={editKrdictKey}
-            onfocus={focusKrdictKey}
-            disabled={model.dictionary.loading || model.dictionary.busy || !model.dictionary.ready}
-            onkeydown={(event: KeyboardEvent) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                void commitKrdictKey();
-              }
-            }}
-            onblur={blurKrdictKey}
-          />
-          {#if model.hasKrdictKey}
-            <p class="hint" data-testid="krdict-key-saved">
-              {#if keyCleared}
-                Press Enter to remove the saved key.
-              {:else}
-                A key is saved. Type a new key to replace it, or clear the field to remove it.
-              {/if}
-            </p>
-          {/if}
-        </div>
-      {/if}
-      {#if model.dictionary.error}<p role="alert" class="settings-error">
+      {#if model.dictionary.error}<p role="alert" class="settings-error type-meta text-destructive">
           {model.dictionary.error}
         </p>{/if}
-      {#if model.dictionary.message}<p role="status" class="hint">{model.dictionary.message}</p>{/if}
+      {#if model.dictionary.message}<p role="status" class="hint type-hint">
+          {model.dictionary.message}
+        </p>{/if}
     </section>
     <EmbeddedSettings />
   </div>
@@ -187,8 +193,7 @@
     gap: 8px;
     padding: 8px 10px;
     text-align: left;
-    border-radius: 8px;
-    font-size: 12px;
+    border-radius: 10px;
   }
   nav button:hover {
     background: var(--neutral-hover);
@@ -196,7 +201,7 @@
   nav button[aria-current] {
     background: var(--accent-soft);
     color: var(--foreground);
-    font-weight: 600;
+    font-weight: 500;
   }
   .category {
     flex: 1;
@@ -211,10 +216,6 @@
     display: grid;
     gap: 8px;
   }
-  .field-label {
-    font-size: 14px;
-    font-weight: 600;
-  }
   :global(.settings-form) {
     display: grid;
     gap: 14px;
@@ -222,22 +223,6 @@
   :global(.settings-form label) {
     display: grid;
     gap: 8px;
-    font-size: 14px;
-  }
-  :global(.settings-form h2),
-  :global(.settings-form h3) {
-    font-size: 14px;
-    font-weight: 600;
-  }
-  :global(.settings-form .hint) {
-    font-size: 12px;
-    color: var(--muted-foreground);
-    line-height: 1.6;
-    font-weight: 400;
-  }
-  .settings-error {
-    color: var(--destructive);
-    font-size: 12px;
   }
   @media (max-width: 640px) {
     .settings-layout {
@@ -255,7 +240,6 @@
       flex: 1;
       justify-content: center;
       padding: 8px 6px;
-      font-size: 12px;
       gap: 6px;
     }
     .category {

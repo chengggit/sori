@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-async function seed(page: Page, offline = false, provider = "wiktionary") {
+async function seed(page: Page, offline = false, provider = "offline") {
   await page.addInitScript(
     ({ offline, provider }) => {
       let saved: any = null;
@@ -31,26 +31,20 @@ async function seed(page: Page, offline = false, provider = "wiktionary") {
               { form: "었", tag: "EP", start: 2, end: 3, surface: "했" },
               { form: "다고", tag: "EF", start: 3, end: 5, surface: "다고" },
             ];
-          if (command === "dictionary:settings") data = { provider, hasKey: provider === "krdict" };
+          if (command === "dictionary:settings")
+            data =
+              provider === "offline"
+                ? {
+                    provider,
+                    order: ["offline"],
+                    enabled: ["offline"],
+                    builtIn: { version: "2026-11", entries: 54134 },
+                  }
+                : { provider, hasKey: provider === "krdict" };
           if (command === "dictionary:lookup") {
             if (
-              (window as any).krdictHasResults &&
-              payload.provider === "krdict" &&
-              payload.term === "개발하다"
-            )
-              return {
-                ok: true,
-                error: "",
-                data: [
-                  {
-                    ...definition("KRDict fetched meaning"),
-                    sourceUrl: "https://krdict.korean.go.kr/eng/dicSearch/SearchView?ParaWordNo=1234",
-                  },
-                ],
-              };
-            if (
               payload.term === "-었" &&
-              payload.provider === "wiktionary" &&
+              payload.provider === "offline" &&
               !offline &&
               !(window as any).lookupFail
             )
@@ -66,14 +60,16 @@ async function seed(page: Page, offline = false, provider = "wiktionary") {
                   },
                 ],
               };
+            if ((window as any).offlineEmpty && payload.provider === "offline")
+              return { ok: true, data: [], error: "" };
             if (
               offline ||
               (window as any).lookupFail ||
-              ((window as any).krdictFail && payload.provider === "krdict")
+              ((window as any).offlineFail && payload.provider === "offline")
             )
               return { ok: false, data: null, error: "Dictionary is offline." };
             data =
-              payload.provider !== "krdict" && payload.term === "개발하다"
+              payload.provider === "offline" && payload.term === "개발하다"
                 ? [
                     definition(
                       "develop; exploit — To make land, natural resources, etc., useful, or easy to utilize.",
@@ -249,44 +245,43 @@ test("analysis panel visual baselines", async ({ page }) => {
     .screenshot({ path: "test-results/analysis-baseline/save.png" });
 });
 
-test("KRDict empty results fall back to Wiktionary", async ({ page }) => {
-  await seed(page, false, "krdict");
-  await expect(page.getByRole("button", { name: "Select meaning 1", exact: true })).toBeVisible();
+test("empty built-in results show no definitions", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).offlineEmpty = true;
+  });
+  await seed(page, false, "offline");
+  await expect(page.getByRole("button", { name: "Select meaning 1", exact: true })).toHaveCount(0);
   expect(
-    await page.evaluate(() =>
-      (window as any).analysisCalls.some(
-        (call: any) => call.command === "dictionary:lookup" && call.payload.provider === "wiktionary",
+    await page.evaluate(() => [
+      ...new Set(
+        (window as any).analysisCalls
+          .filter((call: any) => call.command === "dictionary:lookup")
+          .map((call: any) => call.payload.provider),
       ),
-    ),
-  ).toBe(true);
+    ]),
+  ).toEqual(["offline"]);
 });
 
-test("KRDict and Wiktionary failures show the fallback error", async ({ page }) => {
-  await seed(page, true, "krdict");
+test("dictionary failures show the last fallback error", async ({ page }) => {
+  await seed(page, true, "offline");
   await expect(page.getByTestId("dictionary-error")).toContainText("offline");
   expect(
-    await page.evaluate(() =>
-      (window as any).analysisCalls
-        .filter((call: any) => call.command === "dictionary:lookup")
-        .map((call: any) => call.payload.provider),
-    ),
-  ).toEqual(["krdict", "wiktionary"]);
+    await page.evaluate(() => [
+      ...new Set(
+        (window as any).analysisCalls
+          .filter((call: any) => call.command === "dictionary:lookup")
+          .map((call: any) => call.payload.provider),
+      ),
+    ]),
+  ).toEqual(["offline"]);
 });
 
-test("KRDict errors fall back to Wiktionary definitions", async ({ page }) => {
+test("built-in errors are shown without a fallback", async ({ page }) => {
   await page.addInitScript(() => {
-    (window as any).krdictFail = true;
+    (window as any).offlineFail = true;
   });
-  await seed(page, false, "krdict");
-  await expect(page.getByRole("button", { name: "Select meaning 1", exact: true })).toBeVisible();
-  await expect(page.getByTestId("dictionary-error")).toHaveCount(0);
-  expect(
-    await page.evaluate(() =>
-      (window as any).analysisCalls
-        .filter((call: any) => call.command === "dictionary:lookup")
-        .map((call: any) => call.payload.provider),
-    ),
-  ).toContain("wiktionary");
+  await seed(page, false, "offline");
+  await expect(page.getByTestId("dictionary-error")).toContainText("Dictionary is offline.");
 });
 
 test("breakdown fetches lexical meanings independently of the current dictionary result", async ({

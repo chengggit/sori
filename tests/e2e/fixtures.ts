@@ -1,8 +1,36 @@
 import { test as base, expect, type WebError } from "@playwright/test";
 
 /** Every page in the test context must finish without an uncaught exception. */
-export const test = base.extend<{ uncaughtBrowserErrors: void; showWelcome: boolean }>({
+export const test = base.extend<{
+  uncaughtBrowserErrors: void;
+  composedHangul: void;
+  showWelcome: boolean;
+}>({
   showWelcome: [false, { option: true }],
+  composedHangul: [
+    async ({ page }, use) => {
+      await use();
+      const offenders = await page
+        .evaluate(() =>
+          document.body.innerText
+            .split(/\n+/)
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .filter((line) => /[\u1100-\u11ff\uA960-\uA97f\uD7b0-\uD7ff]/u.test(line))
+            .slice(0, 8)
+            .map((line) => {
+              const index = line.search(/[\u1100-\u11ff\uA960-\uA97f\uD7b0-\uD7ff]/u);
+              return line.slice(Math.max(0, index - 12), index + 24);
+            }),
+        )
+        .catch(() => []);
+      expect(
+        offenders,
+        "Visible page text contains decomposed Hangul (NFD); compose it for display.",
+      ).toEqual([]);
+    },
+    { auto: true },
+  ],
   uncaughtBrowserErrors: [
     async ({ context, showWelcome }, use) => {
       if (!showWelcome)

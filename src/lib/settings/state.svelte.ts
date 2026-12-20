@@ -1,65 +1,75 @@
 import {
   dictionarySettings,
-  removeDictionaryKey,
-  saveDictionaryKey,
-  selectDictionary,
+  saveDictionaryOrder,
   type DictionaryProvider,
 } from "$lib/dictionary/lookup";
-import type { Response } from "../../envelope";
 
 export class SettingsModel {
-  provider = $state<DictionaryProvider>("wiktionary");
-  krdictKey = $state("");
-  hasKrdictKey = $state(false);
+  order = $state<DictionaryProvider[]>(["offline", "offline:en-wiktionary"]);
+  enabled = $state<DictionaryProvider[]>(["offline", "offline:en-wiktionary"]);
+  builtIn = $state<{ version: string; entries: number } | null>(null);
   dictionary = $state({ loading: true, busy: false, ready: false, error: "", message: "" });
   private active = true;
+  private revision = 0;
+  private orderSave: Promise<void> | null = null;
   dispose() {
     this.active = false;
-    this.krdictKey = "";
   }
   async loadDictionary() {
     this.dictionary.loading = true;
-    const reply = await dictionarySettings();
-    if (!this.active) return;
-    this.dictionary.loading = false;
-    this.dictionary.error = reply.ok ? "" : reply.error;
-    if (reply.ok && reply.data) {
-      this.dictionary.ready = true;
-      this.provider = reply.data.provider;
-      this.hasKrdictKey = reply.data.hasKey;
-      this.krdictKey = "";
-    }
-  }
-  private async mutate(command: () => Promise<Response<null>>, message: string) {
-    const state = this.dictionary;
-    if (state.busy || state.loading || !state.ready) return;
-    state.busy = true;
-    state.error = state.message = "";
-    const reply = await command();
-    if (!this.active) return;
-    if (!reply.ok) state.error = reply.error;
-    else {
-      await this.loadDictionary();
+    const revision = this.revision;
+    try {
+      const reply = await dictionarySettings();
       if (!this.active) return;
-      state.message = message;
+      this.dictionary.error = reply.ok ? "" : reply.error;
+      if (reply.ok && reply.data && revision === this.revision) {
+        this.dictionary.ready = true;
+        this.order = reply.data.order;
+        this.enabled = reply.data.enabled;
+        this.builtIn = reply.data.builtIn ?? null;
+      }
+    } catch (error) {
+      if (this.active) {
+        this.dictionary.error = error instanceof Error ? error.message : String(error);
+      }
+    } finally {
+      this.dictionary.loading = false;
     }
-    state.busy = false;
   }
-  chooseProvider(provider: DictionaryProvider) {
-    return this.mutate(() => selectDictionary(provider), "");
-  }
-  commitKrdict(selectAfterSave = false) {
-    const key = this.krdictKey.trim();
-    if (!key) return Promise.resolve();
-    return this.saveKrdict(key, selectAfterSave);
-  }
-  private saveKrdict(key: string, selectAfterSave: boolean) {
-    return this.mutate(async () => {
-      const saved = await saveDictionaryKey(key);
-      return saved.ok && selectAfterSave ? selectDictionary("krdict") : saved;
-    }, "KRDict API key saved.");
-  }
-  removeKrdict() {
-    return this.mutate(removeDictionaryKey, "KRDict key removed.");
+  saveOrder(order: DictionaryProvider[], enabled: DictionaryProvider[]) {
+    this.revision++;
+    this.order = order;
+    this.enabled = enabled;
+    // Capture this call's snapshot: queued writes must land in call order,
+    // even if model.order/model.enabled are replaced by a later toggle.
+    const orderSnapshot = [...order];
+    const enabledSnapshot = [...enabled];
+    const run = async () => {
+      // No busy/loading here: busy hides the dialog close button and
+      // loading flashes a status line, so order saves stay silent.
+      try {
+        const reply = await saveDictionaryOrder(orderSnapshot, enabledSnapshot);
+        if (!this.active) return;
+        if (!reply.ok) {
+          this.dictionary.error = reply.error;
+          await this.loadDictionary();
+          if (this.active) this.dictionary.error = reply.error;
+        } else {
+          this.dictionary.error = "";
+        }
+      } catch (error) {
+        if (!this.active) return;
+        const message = error instanceof Error ? error.message : String(error);
+        this.dictionary.error = message;
+        await this.loadDictionary();
+        if (this.active) this.dictionary.error = message;
+      }
+    };
+    const task = (this.orderSave ?? Promise.resolve()).then(run, run);
+    this.orderSave = task;
+    void task.then(() => {
+      if (this.orderSave === task) this.orderSave = null;
+    });
+    return task;
   }
 }

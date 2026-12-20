@@ -122,7 +122,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         await waitFor(`Boolean(document.querySelector('[role=option]'))`);
         await choose("Dark");
         await waitFor(`document.documentElement.classList.contains('dark')`);
-        await click("Dictionaries");
+        await click("Analysis");
         await js(`document.querySelector('[data-testid=dictionary-settings] [role=combobox]').click()`);
         await waitFor(`Boolean(document.querySelector('[role=option]'))`);
         await choose("KRDict");
@@ -596,7 +596,7 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         });
         await window.sori.invoke('core:invoke', 'document:remove', { id: documentId });
       })()`);
-        await window.webContents.executeJavaScript(`location.hash = '#/vocabulary'`);
+        await window.webContents.executeJavaScript(`location.hash = '#/review/browse'`);
         for (let attempt = 0; attempt < 10; attempt += 1) {
           await new Promise((resolve) => setTimeout(resolve, 300));
           const ready = await window.webContents.executeJavaScript(

@@ -9,7 +9,7 @@ covers setup, so this page sticks to everyday use.
 - **Library** holds your documents and local videos. Sort both shelves newest-first or by title with the sort button in the toolbar; document cards show how far you've read.
 - **Explore** is for searching YouTube, browsing topics, and managing channel subscriptions.
 - **History** lists what you've watched, newest first. Open a row to pick up where you left off.
-- **Vocabulary** is your saved words.
+- **Review** holds your saved words in **Decks** and **Browse**.
 
 ## Adding content
 
@@ -60,28 +60,61 @@ Click a Korean word in the reader or a transcript to open the analysis panel.
 
 You can save a word with your own meaning, or none at all. Click a filled bookmark to edit or remove it.
 
-## Vocabulary
+## Review
 
-Your saved words, with search, filters, and sorting. Click a word to see its
-details, and use the three-dot menu to edit or remove it. Saved words keep their
-context even if you delete the original document or video.
+Open **Review** to see **Decks** or switch to **Browse** for the full saved-word
+list. The sidebar badge shows how many cards are ready.
 
-## Dictionaries and API keys
+### Decks
 
-Only the optional KRDict analysis dictionary requires a key.
+Today's queue shows how many reviews are due today, how many new words are
+available today, and how many words are saved; **Review Now** reviews all saved
+words. Create decks from **+ New → New deck** as live filters over your saved words:
+combine conditions by word, type, tag, source, definition, example, or SRS
+status, with `All` / `Any` groups nested as needed. Cards can match multiple
+decks, and editing or adding a card updates matching decks automatically.
+Decks show live **New**, **Learn**, and **Due** counts, and stay available even
+when no cards match. Use a deck row’s three-dot menu to edit its name or
+filters, or delete the deck; deleting removes only the filter, so cards stay
+saved and can still match other decks.
 
-| Setting             | What it does                                                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Analysis dictionary | **Wiktionary** is the default. Add a **KRDict** key to use it instead, with Wiktionary as the fallback.                      |
-| Embedded tabs       | Naver, KRDict, Papago, and custom dictionaries show up beside Analysis. Turn them on or off and drag to reorder in settings. |
+Use **+ New → New card** to add a saved word directly with its type, definition,
+optional example sentence, tags, and starting SRS status. Example sentences are
+optional for manually added cards.
+
+Select **Review Now** to review all due words first, then up to today's remaining new words, or
+select a filter deck to review only matching cards. Press Space to reveal the
+answer, then grade with 1 (**Again** — the card returns later this session), 2
+(**Hard**), 3 (**Good**), or 4 (**Easy**); the buttons preview the next interval
+for each rating. U undoes the last grade. Cards rotate between word → meaning,
+meaning → word, and a cloze exercise using the saved sentence.
+Scheduling is fully offline and stored per word.
+
+In **Settings → Review**, you can change **New cards per day** (default 10, 0
+pauses new cards; due reviews still appear) and **Cards per session** (0 means
+no limit; due reviews come first). The daily new-card limit is shared across
+decks and resets at local midnight.
+
+### Browse
+
+Browse shows your saved words with search, filters, and sorting. Click a word
+to see its details, and use the three-dot menu to edit or remove it. Saved words
+keep their context even if you delete the original document or video.
+
+**Settings → Review → Vocabulary backup** exports all saved words as JSON (a
+versioned backup of all entry fields) or CSV (spreadsheet-ready, semicolon-separated
+tags). **Import JSON** merges a JSON backup back into your library, skipping words
+already saved with the same word and context. Imported words start as new cards
+and do not include review schedules or filter decks. CSV is export-only.
+
+## Dictionaries
+
+| Setting       | What it does                                                                                                                                                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dictionaries  | The built-in Basic Korean Dictionary is the default and works offline, with the bundled English Wiktionary pack enabled behind it as fallback. Drag to reorder the priority list — Sori tries dictionaries in order until one has a definition. |
+| Embedded tabs | Naver, KRDict, Papago, and custom dictionaries show up beside Analysis. Turn them on or off and drag to reorder in settings.                                                                                                                    |
 
 Custom dictionaries need a name and an HTTPS link, with `{word}` where the word goes.
-
-We recommend KRDict as your main dictionary.
-Request a key through the
-[KRDict API application page](https://krdict.korean.go.kr/eng/openApi/openApiRegister),
-then add it in Settings. A saved key is never shown again: type a new key to
-replace it, or clear the field and press Enter to remove it.
 
 ## Shortcuts
 
@@ -97,6 +130,7 @@ replace it, or clear the field and press Enter to remove it.
 
 | Works offline                 | Needs internet          |
 | ----------------------------- | ----------------------- |
-| Reading and Korean analysis   | Dictionary lookups      |
-| Local video playback          | YouTube search and feed |
-| Vocabulary and saved meanings | YouTube captions        |
+| Reading and Korean analysis   | YouTube search and feed |
+| Dictionary lookups            | YouTube captions        |
+| Local video playback          |                         |
+| Vocabulary and saved meanings |                         |

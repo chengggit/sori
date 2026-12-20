@@ -5,14 +5,16 @@
 mod bridge;
 mod db;
 mod dictionary;
+mod dictionary_pack;
 mod document_import;
 mod documents;
-mod krdict;
 mod library_jobs;
 mod library_service;
 mod nlp;
 mod process;
 mod progress;
+mod providers;
+mod review_filter;
 mod subtitles;
 mod video_library;
 mod video_transcript;
@@ -45,7 +47,16 @@ pub fn init(resources: PathBuf) -> Result<(), String> {
         .map_err(|_| "Korean analyzer was already initialized.".to_string())
 }
 
+/// Point the offline dictionary lookup at the bundled packs directory and
+/// the user-downloaded packs directory (see
+/// `scripts/build-dictionary-pack.mjs`). Safe to call again after success.
+pub fn init_dictionaries(bundled: PathBuf, user: PathBuf) -> Result<(), String> {
+    dictionary_pack::init(bundled, user)
+}
+
 /// Open (and migrate) the library database in `directory`. Safe to call again.
+/// A database from an older schema version is backed up next to the original
+/// file before it is migrated.
 pub fn init_library(directory: PathBuf) -> Result<(), String> {
     if LIBRARY.get().is_some() {
         return Ok(());
@@ -100,8 +111,36 @@ fn input(payload: &Value) -> Result<Value, String> {
         .ok_or_else(|| "Provide input.".to_string())
 }
 
-fn dictionary_settings(has_key: bool, provider: String) -> Value {
-    json!({ "provider": provider, "hasKey": has_key })
+fn dictionary_settings(
+    order: Vec<String>,
+    enabled: Vec<String>,
+    built_in: Option<(String, i64)>,
+) -> Value {
+    let provider = enabled
+        .first()
+        .or_else(|| order.first())
+        .cloned()
+        .unwrap_or_else(|| "offline".to_string());
+    json!({
+        "provider": provider,
+        "order": order,
+        "enabled": enabled,
+        "builtIn": built_in.map(|(version, entries)| json!({ "version": version, "entries": entries })),
+    })
+}
+
+fn string_list(payload: &Value, key: &str) -> Vec<String> {
+    payload
+        .get(key)
+        .and_then(Value::as_array)
+        .map(|values| {
+            values
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Single entry point for the Node addon. Uses the shared `{ok, data, error}`
@@ -287,45 +326,102 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let input = input(payload)?;
             library()?.edit_word(id, input)
         })()),
+        "vocabulary:create" => bridge::reply((|| library()?.create_card(payload.clone()))()),
+        "vocabulary:import" => bridge::reply((|| {
+            let path = text(payload, "path")?;
+            library()?.import_vocabulary(path)
+        })()),
         "vocabulary:remove" => bridge::reply((|| {
             let id = number(payload, "id")?;
             library()?.remove_word(id)
+        })()),
+        "review:settings" => bridge::reply((|| {
+            let connection = library()?.connection()?;
+            vocabulary::review_settings(&connection)
+        })()),
+        "review:saveSettings" => bridge::reply((|| {
+            let settings: vocabulary::ReviewSettings = serde_json::from_value(payload.clone())
+                .map_err(|_| "Provide valid review limits.".to_string())?;
+            let connection = library()?.connection()?;
+            vocabulary::save_review_settings(&connection, settings)
+        })()),
+        "review:summary" => bridge::reply((|| {
+            let connection = library()?.connection()?;
+            vocabulary::review_summary(&connection, vocabulary::now_unix())
+        })()),
+        "review:overview" => bridge::reply((|| {
+            let connection = library()?.connection()?;
+            vocabulary::review_overview(&connection, vocabulary::now_unix())
+        })()),
+        "review:createDeck" => bridge::reply((|| {
+            let input: vocabulary::CreateDeck = serde_json::from_value(payload.clone())
+                .map_err(|_| "Provide a deck name and valid filter.".to_string())?;
+            let connection = library()?.connection()?;
+            vocabulary::create_deck(&connection, input, vocabulary::now_unix())
+        })()),
+        "review:updateDeck" => bridge::reply((|| {
+            let input: vocabulary::UpdateDeck = serde_json::from_value(payload.clone())
+                .map_err(|_| "Provide a deck key, name and valid filter.".to_string())?;
+            let connection = library()?.connection()?;
+            vocabulary::update_deck(&connection, input, vocabulary::now_unix())
+        })()),
+        "review:deleteDeck" => bridge::reply((|| {
+            let key = text(payload, "key")?;
+            let connection = library()?.connection()?;
+            vocabulary::delete_deck(&connection, &key)
+        })()),
+        "review:session" => bridge::reply((|| {
+            let deck = match payload.get("deck") {
+                None => None,
+                Some(Value::String(deck)) => Some(deck.as_str()),
+                Some(_) => return Err("Provide deck as a string.".into()),
+            };
+            let connection = library()?.connection()?;
+            vocabulary::review_session(&connection, vocabulary::now_unix(), deck)
+        })()),
+        "review:grade" => bridge::reply((|| {
+            let id = number(payload, "id")?;
+            let grade = match payload.get("grade").and_then(Value::as_str) {
+                Some("again") => vocabulary::Grade::Again,
+                Some("hard") => vocabulary::Grade::Hard,
+                Some("good") => vocabulary::Grade::Good,
+                Some("easy") => vocabulary::Grade::Easy,
+                _ => return Err("Choose Again, Hard, Good, or Easy.".into()),
+            };
+            let connection = library()?.connection()?;
+            vocabulary::review_grade(&connection, id, grade)
+        })()),
+        "review:undo" => bridge::reply((|| {
+            let connection = library()?.connection()?;
+            vocabulary::review_undo(&connection)
         })()),
         "dictionary:lookup" => bridge::reply((|| {
             let term = text(payload, "term")?;
             let provider = payload
                 .get("provider")
                 .and_then(Value::as_str)
-                .unwrap_or("wiktionary");
+                .unwrap_or("offline");
             match provider {
-                "wiktionary" => {
-                    let dictionary = dictionary::Dictionary::new()
-                        .map_err(|error| format!("Could not start dictionary lookup: {error}"))?;
-                    dictionary.lookup(&term)
+                _ if provider == "offline" || provider.starts_with("offline:") => {
+                    dictionary_pack::lookup_provider(provider, &term)
                 }
-                "krdict" => {
-                    let (key, _) = krdict::read_settings(&library()?.connection()?)?;
-                    let key = key.ok_or_else(|| "Save a KRDict API key first.".to_string())?;
-                    krdict::lookup(&term, &key)
-                }
-                _ => Err("Choose Wiktionary or KRDict.".into()),
+                _ => Err("Unknown dictionary provider.".into()),
             }
         })()),
         "dictionary:settings" => bridge::reply((|| {
-            let (key, provider) = krdict::read_settings(&library()?.connection()?)?;
-            Ok(dictionary_settings(key.is_some(), provider))
+            let settings = providers::provider_settings(&library()?.connection()?)?;
+            Ok(dictionary_settings(
+                settings.order,
+                settings.enabled,
+                dictionary_pack::manifest_info(),
+            ))
         })()),
-        "dictionary:saveKey" => bridge::reply((|| {
-            let key = text(payload, "key")?;
-            krdict::save_key(&library()?.connection()?, &key).map(|_| ())
-        })()),
-        "dictionary:select" => bridge::reply((|| {
-            let provider = text(payload, "provider")?;
-            krdict::select(&library()?.connection()?, &provider)
-        })()),
-        "dictionary:removeKey" => bridge::reply((|| {
+        "dictionary:packs" => bridge::reply(Ok(dictionary_pack::installed_packs())),
+        "dictionary:saveOrder" => bridge::reply((|| {
+            let order = string_list(payload, "order");
+            let enabled = string_list(payload, "enabled");
             let mut connection = library()?.connection()?;
-            krdict::remove_key(&mut connection)
+            providers::save_provider_order(&mut connection, &order, &enabled)
         })()),
         "youtube:metadata" => bridge::reply((|| {
             let id = text(payload, "id")?;
@@ -421,10 +517,21 @@ mod tests {
     }
 
     #[test]
-    fn dictionary_settings_never_return_the_key() {
-        let value = dictionary_settings(true, "krdict".into());
-        assert_eq!(value, json!({"provider": "krdict", "hasKey": true}));
-        assert!(value.get("key").is_none());
+    fn dictionary_settings_shape() {
+        let value = dictionary_settings(
+            vec!["offline".into(), "offline:en-wiktionary".into()],
+            vec!["offline".into()],
+            Some(("2026-11".into(), 54_134)),
+        );
+        assert_eq!(
+            value,
+            json!({
+                "provider": "offline",
+                "order": ["offline", "offline:en-wiktionary"],
+                "enabled": ["offline"],
+                "builtIn": {"version": "2026-11", "entries": 54134},
+            })
+        );
     }
 
     #[test]

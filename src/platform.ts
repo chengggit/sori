@@ -49,8 +49,12 @@ const desktopPlatform: Platform = {
         return native(() => host.invoke<T>("dialog:openImage"));
       case "dialog:openTranscript":
         return native(() => host.invoke<T>("dialog:openTranscript"));
+      case "dialog:openVocabulary":
+        return native(() => host.invoke<T>("dialog:openVocabulary"));
       case "dialog:openVideo":
         return native(() => host.invoke<T>("dialog:openVideo"));
+      case "vocabulary:export":
+        return native(() => host.invoke<T>("vocabulary:export", payload));
       case "video:expose":
         return native(() => host.invoke<T>("video:expose", payload.path));
       case "video:release":
@@ -63,6 +67,12 @@ const desktopPlatform: Platform = {
         return native(() => host.invoke<T>("video:attach", payload.id));
       case "shell:openExternal":
         return native(() => host.invoke<T>("shell:openExternal", payload.url));
+      case "dictionaries:download":
+        return native(() => host.invoke<T>("dictionaries:download", payload));
+      case "dictionaries:cancelDownload":
+        return native(() => host.invoke<T>("dictionaries:cancelDownload", payload));
+      case "dictionaries:remove":
+        return native(() => host.invoke<T>("dictionaries:remove", payload));
       case "analyzeText":
         return replied(() => host.invoke<Response<T>>("core:invoke", command, payload));
       case "youtube:captionTracks":

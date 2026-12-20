@@ -58,7 +58,7 @@
       onClose();
   }}
 >
-  <label class="grid gap-2 text-sm">
+  <label class="grid gap-2 type-body">
     {mode === "edit" ? "Dictionary form" : "Word"}<Input
       bind:ref={input}
       bind:value={word}
@@ -69,7 +69,7 @@
       class="rounded-xl font-[family-name:var(--font-korean)]"
     />
   </label>
-  <label class="grid gap-2 text-sm">
+  <label class="grid gap-2 type-body">
     {mode === "edit" ? "Meaning" : "Meanings"}<textarea
       aria-label={mode === "edit" ? "Meaning" : "Meanings"}
       bind:value={meaning}
@@ -77,9 +77,10 @@
       maxlength={8000}
       rows="3"
       placeholder="Add a meaning (optional)"
-      class="rounded-xl border border-border bg-input p-3 text-sm"></textarea>
+      class="rounded-xl border border-border bg-input p-3 font-[family-name:var(--font-mixed)] type-body"
+    ></textarea>
   </label>
-  <label class="grid gap-2 text-sm">
+  <label class="grid gap-2 type-body">
     Tags<Input
       aria-label="Tags"
       bind:value={tags}
@@ -87,9 +88,7 @@
       maxlength={1100}
       placeholder="e.g. reading, verbs, science"
       class="rounded-xl"
-    />{#if mode === "panel"}<span class="text-xs text-muted-foreground">
-        Separate tags with commas.
-      </span>{/if}
+    />{#if mode === "panel"}<span class="type-meta"> Separate tags with commas. </span>{/if}
   </label>
   {#snippet noteField()}
     <textarea
@@ -98,17 +97,18 @@
       disabled={saving}
       maxlength={4000}
       rows="2"
-      class="w-full rounded-xl border border-border bg-input p-3 text-sm"></textarea>
+      class="w-full rounded-xl border border-border bg-input p-3 font-[family-name:var(--font-mixed)] type-body"
+    ></textarea>
   {/snippet}
   {#if mode === "edit"}
-    <label class="grid gap-2 text-sm">Note{@render noteField()}</label>
+    <label class="grid gap-2 type-body">Note{@render noteField()}</label>
   {:else}
     <details open={!!initial.note}>
-      <summary class="mb-2 cursor-pointer text-sm text-muted-foreground">Note (optional)</summary>
+      <summary class="mb-2 cursor-pointer type-body text-muted-foreground">Note (optional)</summary>
       {@render noteField()}
     </details>
   {/if}
-  {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
+  {#if error}<p role="alert" class="type-body text-destructive">{error}</p>{/if}
   <div class="flex flex-wrap justify-end gap-2">
     {#if saved && onRemove}<Button
         type="button"

@@ -29,7 +29,7 @@
     class="max-w-md gap-0 rounded-2xl border-transparent pb-0"
   >
     <Sheet.Header>
-      <Sheet.Title class="text-base font-semibold">Open a YouTube video</Sheet.Title><Sheet.Description>
+      <Sheet.Title>Open a YouTube video</Sheet.Title><Sheet.Description>
         Paste a video link to watch it in Sori.
       </Sheet.Description>
     </Sheet.Header>
@@ -40,7 +40,7 @@
         bind:value={link}
         oninput={() => (error = "")}
       />
-      {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
+      {#if error}<p role="alert" class="type-body text-destructive">{error}</p>{/if}
       <Button type="submit">
         <Play /> Open video
       </Button>

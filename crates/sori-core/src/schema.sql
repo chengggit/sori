@@ -1,5 +1,5 @@
--- Keep this schema at version 1 during pre-release development.
--- Fold changes into this file until released builds need incremental migrations.
+-- Baseline library shape. Fresh databases are created from this file and
+-- then migrated to SCHEMA_VERSION (see db.rs), which stamps user_version.
 CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS vocabulary (
     normalized_form TEXT CHECK (normalized_form IS NULL OR length(trim(normalized_form)) > 0),
     document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
     source_title TEXT NOT NULL,
-    context TEXT NOT NULL CHECK (length(trim(context)) > 0),
+    context TEXT NOT NULL,
     created_at INTEGER NOT NULL DEFAULT (unixepoch()),
     UNIQUE (document_id, word, context)
 );
@@ -30,6 +30,31 @@ CREATE INDEX IF NOT EXISTS vocabulary_document_id ON vocabulary(document_id);
 CREATE TABLE IF NOT EXISTS vocabulary_meanings (
     vocabulary_id INTEGER PRIMARY KEY REFERENCES vocabulary(id) ON DELETE CASCADE,
     definition_json TEXT NOT NULL
+);
+
+-- Spaced-repetition scheduling state per saved word. Absence of a row means
+-- the word is new and has never been reviewed.
+CREATE TABLE IF NOT EXISTS vocabulary_review (
+    vocabulary_id INTEGER PRIMARY KEY REFERENCES vocabulary(id) ON DELETE CASCADE,
+    ease REAL NOT NULL DEFAULT 2.5 CHECK (ease >= 1.3 AND ease <= 2.8),
+    interval_seconds INTEGER NOT NULL DEFAULT 0 CHECK (interval_seconds >= 0),
+    repetitions INTEGER NOT NULL DEFAULT 0 CHECK (repetitions >= 0),
+    lapses INTEGER NOT NULL DEFAULT 0 CHECK (lapses >= 0),
+    due_at INTEGER,
+    last_reviewed_at INTEGER,
+    review_count INTEGER NOT NULL DEFAULT 0 CHECK (review_count >= 0),
+    introduced_at INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS vocabulary_review_due_at ON vocabulary_review(due_at);
+
+-- User-created review decks store a JSON filter tree evaluated against saved words.
+CREATE TABLE IF NOT EXISTS review_decks (
+    id INTEGER PRIMARY KEY,
+    key TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    filter_json TEXT NOT NULL,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 
 CREATE TABLE IF NOT EXISTS vocabulary_tags (
@@ -100,5 +125,3 @@ CREATE TABLE IF NOT EXISTS video_vocabulary (
 
 CREATE INDEX IF NOT EXISTS video_vocabulary_video_id ON video_vocabulary(video_id);
 CREATE INDEX IF NOT EXISTS video_vocabulary_youtube_id ON video_vocabulary(youtube_id);
-
-PRAGMA user_version = 1;

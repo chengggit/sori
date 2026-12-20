@@ -14,7 +14,9 @@ const wordClasses = [
 ];
 export function partOfSpeech(entry: VocabularyEntry) {
   const type = (entry.definition?.partOfSpeech ?? "").trim().toLowerCase();
-  if (type) return type;
+  // The KRDict pack stores "Unknown" for entries with no part of speech;
+  // that's the absence of a class, not a class to display.
+  if (type && type !== "unknown") return type;
   return (
     (entry.tags ?? [])
       .map((tag) => tag.trim().toLowerCase().replace(/s$/u, ""))

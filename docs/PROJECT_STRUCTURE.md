@@ -48,8 +48,9 @@ src/
     components/     # shared shell and UI primitives
     reader/         # reading helpers, shared panel host and PDF reader
     analysis/       # lookup requests, retained sidebar and content transform motion
-    vocabulary/     # saved-word list/details state and shared word form
-    settings/       # shared settings sheet/route, controls and request state
+    vocabulary/     # Browse list/details state, JSON/CSV export and shared word form
+    review/         # filter decks, Review tabs, flashcard sessions and card building (modes, cloze)
+    settings/       # shared settings sheet/route, review limits, vocabulary backup and request state
     dictionary/     # lookup helpers, per-document cache, settings and website panels
     library/        # command wrappers, refresh/thumbnail state and media cards
     video/          # playback, subtitles and command wrappers
@@ -102,7 +103,7 @@ With Vite running, launch Electron with `--smoke` for a mount check.
 `dictionary`, `youtube`, or `settings`. For example, on Linux/macOS:
 
 ```sh
-SORI_DATA_DIR="$(mktemp -d)" SORI_SMOKE_HASH=reader npx electron . --smoke
+SORI_DATA_DIR="$(mktemp -d)" SORI_SMOKE_HASH=reader npx electron . --smoke --port=5173
 ```
 
 Open `#bridge` or `#analysis` in the development app for interactive diagnostics.

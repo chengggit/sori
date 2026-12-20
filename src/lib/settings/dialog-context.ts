@@ -1,1 +1,1 @@
-export type SettingsCategory = "general" | "dictionaries";
+export type SettingsCategory = "general" | "review" | "dictionaries";

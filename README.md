@@ -15,8 +15,8 @@ look up words as you go, and save them with the context you found them in.
 - **Pick up where you left off** with saved reading and playback progress.
 
 Your library, vocabulary, and progress are stored locally. Reading, playback,
-and Korean analysis work offline, with no account. Online dictionary lookups
-and YouTube features need an internet connection.
+Korean analysis, and dictionary lookups work offline, with no account.
+YouTube features need an internet connection.
 
 ## Previews
 
@@ -76,12 +76,12 @@ Sori opens with a short welcome screen that walks you through the basics. For mo
 Sori is local-first. Your library, vocabulary, progress and settings stay on your
 device. There is no account, no analytics and no data collection by the project.
 
-Optional online features contact third parties from your device when you use
-them: dictionary lookups (Wiktionary, KRDict), embedded dictionary websites, and
-YouTube playback, captions and discovery. Each request carries only what that
-feature needs — a word to look up, a video or channel ID, or a search query —
-and goes straight from your device to the service. Sori does not upload your
-library or saved words, and the optional KRDict key is stored locally.
+Dictionary lookups stay on your device. Optional online features contact
+third parties from your device when you use them: embedded dictionary
+websites, and YouTube playback, captions and discovery. Each request carries
+only what that feature needs — a word to look up, a video or channel ID, or a
+search query — and goes straight from your device to the service. Sori does
+not upload your library or saved words.
 Third-party services have their own terms and privacy policies, and Sori is not
 affiliated with them.
 
@@ -99,6 +99,8 @@ Huge thanks to these projects and the people behind them:
 - [Electron](https://www.electronjs.org/) & [Svelte](https://svelte.dev/): cross-platform desktop runtime and frontend UI framework.
 - [FFmpeg](https://ffmpeg.org) (ffmpeg & ffprobe): reads video metadata, extracts embedded subtitle tracks, and generates thumbnails for local videos.
 - [YouTube Transcript Plus](https://github.com/ericmmartin/youtube-transcript-plus): YouTube caption and transcript extraction.
+- [Wiktionary](https://www.wiktionary.org/): dictionary definitions and example sentences, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- [KRDict](https://krdict.korean.go.kr/eng) (Basic Korean Dictionary, National Institute of Korean Language): Korean dictionary definitions, licensed under [CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/).
 - [Lute](https://github.com/LuteOrg/lute-v3): the inspiration behind Sori.
 
 The following typefaces and icons are used in Sori: [Inter](https://rsms.me/inter/), [Noto Sans KR](https://fonts.google.com/noto/specimen/Noto+Sans+KR), [Lucide](https://lucide.dev/).
