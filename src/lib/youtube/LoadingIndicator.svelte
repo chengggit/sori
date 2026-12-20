@@ -10,7 +10,7 @@
   transition:fly={{ y: -8, duration: reduced ? 0 : 180 }}
 >
   <span class="spinner" aria-hidden="true"></span>
-  <span class="sr-only">Loading videos…</span>
+  <span class="sr-only type-body-lg">Loading videos…</span>
 </div>
 
 <style>

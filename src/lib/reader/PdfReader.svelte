@@ -456,7 +456,7 @@
       >
         <ArrowLeft size={16} />
       </Button>{/if}
-    <span class="text-xs text-muted-foreground" data-testid="pdf-page">
+    <span class="type-meta" data-testid="pdf-page">
       Page {currentPage} / {pageCount}
     </span>
     {#if mode === "book"}<Button
@@ -478,12 +478,7 @@
       >
         <Minus size={16} />
       </Button>
-      <button
-        type="button"
-        class="text-xs text-muted-foreground"
-        aria-label="Reset PDF zoom"
-        onclick={() => setZoom(1)}
-      >
+      <button type="button" class="type-meta" aria-label="Reset PDF zoom" onclick={() => setZoom(1)}>
         {Math.round(zoom * 100)}%
       </button>
       <Button
@@ -500,7 +495,7 @@
       </Button>
     </div>
   </div>
-  {#if error}<p class="px-5 text-sm text-destructive" role="alert" data-testid="pdf-error">
+  {#if error}<p class="px-5 type-body text-destructive" role="alert" data-testid="pdf-error">
       {error}
     </p>{/if}
   {#if loading}<span class="sr-only" role="status">Loading PDF…</span>{/if}

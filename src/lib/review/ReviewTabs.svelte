@@ -24,6 +24,7 @@
   <button
     type="button"
     role="tab"
+    class="type-label"
     id="review-tab-decks"
     aria-selected={tab === "decks"}
     aria-controls="review-panel"
@@ -37,6 +38,7 @@
   <button
     type="button"
     role="tab"
+    class="type-label"
     id="review-tab-browse"
     aria-selected={tab === "browse"}
     aria-controls="review-panel"
@@ -45,7 +47,7 @@
     onclick={() => onSelect("browse")}
     onkeydown={(event) => onKeydown(event, "browse")}
   >
-    Browse{#if count !== null}<span class="count">({count})</span>{/if}
+    Browse{#if count !== null}<span class="count type-meta">({count})</span>{/if}
   </button>
 </div>
 
@@ -66,9 +68,6 @@
     border-radius: 10px;
     background: transparent;
     color: var(--muted-foreground);
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
   }
@@ -81,7 +80,5 @@
   }
   .count {
     margin-left: 4px;
-    color: var(--muted-foreground);
-    font-weight: 400;
   }
 </style>

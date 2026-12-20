@@ -97,7 +97,9 @@
         {topic.label}
       </Button>{/each}
   </nav>
-  {#if !discovery.configured}<p class="status text-muted-foreground" role="status">Loading Explore…</p>
+  {#if !discovery.configured}<p class="status type-body text-muted-foreground" role="status">
+      Loading Explore…
+    </p>
   {:else if showEmptySubscriptions}
     <EmptyState
       title="No subscriptions yet"
@@ -121,7 +123,7 @@
     data-testid="youtube-results"
   >
     {#if discovery.error}<div class="status" role="alert">
-        <p>{discovery.error}</p>
+        <p class="type-body text-destructive">{discovery.error}</p>
         <Button variant="outline" size="sm" onclick={() => void model.retry()}>Retry</Button>
       </div>{/if}
     {#if discovery.notice && model.selection && !discovery.loading && !discovery.error}
@@ -179,7 +181,6 @@
   .search-field :global(input) {
     padding-left: 32px;
     border-radius: 12px;
-    height: 38px;
   }
   .actions {
     display: flex;
@@ -198,7 +199,6 @@
     box-shadow: none;
   }
   .status {
-    font-size: 14px;
     display: flex;
     align-items: center;
     gap: 12px;

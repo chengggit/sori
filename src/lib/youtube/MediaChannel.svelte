@@ -66,7 +66,9 @@
     >
       <Film size={Math.round(size * 0.55)} />
     </span>{/if}
-  {#if !avatarOnly}<span class="truncate">{title.normalize("NFC")}</span>{/if}
+  {#if !avatarOnly}<span class="truncate font-[family-name:var(--font-mixed)] type-body-lg">
+      {title.normalize("NFC")}
+    </span>{/if}
 </span>
 
 <style>

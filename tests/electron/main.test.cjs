@@ -76,7 +76,7 @@ test("native startup failure shows an error and quits", () => {
       },
       "./ipc.cjs": () => {},
     },
-    { process: { argv: [], env: {} } },
+    { process: { argv: ["electron", ".", "--port=5173"], env: {} } },
   );
   assert.deepEqual(shown, {
     title: "Sori could not start",
@@ -125,7 +125,7 @@ test("development and packaged windows remove the native menu bar", () => {
         },
         "./ipc.cjs": () => {},
       },
-      { process: { argv: [], env: {} } },
+      { process: { argv: ["electron", ".", "--port=5173"], env: {} } },
     );
     assert.equal(removed, true, `menu removed with isPackaged=${isPackaged}`);
   }
@@ -173,7 +173,7 @@ test("packaged windows load the renderer through the app scheme", () => {
       },
       "./ipc.cjs": () => {},
     },
-    { process: { argv: [], env: {} } },
+    { process: { argv: ["electron", ".", "--port=5173"], env: {} } },
   );
   assert.equal(loaded, "sori-app://app/index.html");
   assert.equal(handled.has("sori-app"), true);
@@ -229,7 +229,7 @@ test("Ctrl/Cmd+Shift+I toggles DevTools on keydown without restoring a menu bar"
         },
         "./ipc.cjs": () => {},
       },
-      { process: { argv: [], env: {}, platform } },
+      { process: { argv: ["electron", ".", "--port=5173"], env: {}, platform } },
     );
     const input = (overrides = {}) => ({
       type: "keyDown",
@@ -837,11 +837,11 @@ test("CSP allows HTTPS dictionary frames without overwriting their response poli
   assert.match(policy, /connect-src sori-pdf: sori-media:/);
   assert.doesNotMatch(policy, /ws:\/\//);
 
-  applyCsp(true);
+  applyCsp(true, "http://127.0.0.1:5174");
   onHeaders({ resourceType: "mainFrame", responseHeaders: {} }, (value) => {
     result = value;
   });
-  assert.match(result.responseHeaders["Content-Security-Policy"][0], /ws:\/\/127\.0\.0\.1:5173/);
+  assert.match(result.responseHeaders["Content-Security-Policy"][0], /ws:\/\/127\.0\.0\.1:5174/);
 });
 
 test("YouTube embeds receive a valid Referer from packaged pages", () => {

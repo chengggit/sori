@@ -54,3 +54,5 @@ documentation index and source of truth; inspect other files when needed.
   code comment next to the code, or don't document it.
 - Before adding a line to DESIGN.md, ask: "would this still be true if this
   screen were deleted?" If not, it doesn't belong.
+- If a design seems to need a size, weight or color outside the type roles, stop and ask. Describe the case and propose options; do not improvise.
+- Text roles are set on the element that owns the text, never on a wrapper.

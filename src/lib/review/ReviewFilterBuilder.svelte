@@ -82,7 +82,7 @@
         {/if}
       </div>
     {:else}
-      <span class="no-value" aria-hidden="true">—</span>
+      <span class="no-value type-meta" aria-hidden="true">—</span>
     {/if}
     <Button
       type="button"
@@ -104,7 +104,7 @@
     data-testid={level === 0 ? "filter-root" : "filter-group"}
   >
     <div class="group-head">
-      <span class="group-label">{level === 0 ? "Match" : "Group matches"}</span>
+      <span class="group-label type-meta">{level === 0 ? "Match" : "Group matches"}</span>
       <Select
         label={level === 0 ? "Match filters" : "Match filter group"}
         value={node.match}
@@ -139,7 +139,7 @@
     <div class="group-actions">
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="sm"
         data-testid={level === 0 ? "add-filter" : "add-group-filter"}
         onclick={() => node.conditions.push(createFilterCondition())}
@@ -184,9 +184,6 @@
     gap: 8px;
   }
   .group-label {
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--muted-foreground);
     white-space: nowrap;
   }
   .remove-group {
@@ -206,10 +203,6 @@
   }
   .value-control {
     min-width: 0;
-  }
-  .no-value {
-    color: var(--muted-foreground);
-    font-size: 12px;
   }
   .group-actions {
     display: flex;

@@ -139,7 +139,7 @@
     bind:cancelDrag={cancelTabDrag}
   />
   <header class="word-header">
-    <h2 lang="ko">{normalizeDisplayText(analysis.word)}</h2>
+    <h2 lang="ko" class="type-content-title">{normalizeDisplayText(analysis.word)}</h2>
     <Button
       bind:ref={bookmark}
       variant="ghost"
@@ -199,8 +199,6 @@
   }
   h2 {
     font-family: var(--font-korean);
-    font-size: 18px;
-    line-height: 1.4;
     overflow-wrap: anywhere;
   }
   .body {

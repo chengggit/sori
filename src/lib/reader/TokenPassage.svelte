@@ -81,9 +81,14 @@
           {normalizeDisplayText(block.text)}
         </span>{:else}{normalizeDisplayText(block.text)}{/if}{/each}{:else}{normalizeDisplayText(
       text,
-    )}{/if}{#if error}<span class="text-sm text-destructive" role="alert">
+    )}{/if}{#if error}<span class="type-body text-destructive" role="alert">
       {error}
-      <button type="button" class="underline" disabled={loading} onclick={() => void analyze()}>
+      <button
+        type="button"
+        class="type-body font-medium text-destructive underline"
+        disabled={loading}
+        onclick={() => void analyze()}
+      >
         Retry token analysis
       </button>
     </span>{/if}

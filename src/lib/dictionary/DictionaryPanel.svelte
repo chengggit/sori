@@ -20,19 +20,21 @@
 </script>
 
 <div data-testid="dictionary-panel">
-  <p class="mb-3 text-xs text-muted-foreground">Dictionary lookup</p>
+  <p class="mb-3 type-meta">Dictionary lookup</p>
   <ul class="grid gap-3" data-testid="dictionary-definitions">
     {#each expanded ? definitions : definitions.slice(0, 3) as definition, index (index)}
       <li>
         <button
           type="button"
-          class="meaning"
+          class="meaning type-body"
           aria-label={`Select meaning ${index + 1}`}
           aria-pressed={selected?.text === definition.text &&
             selected?.sourceUrl === definition.sourceUrl}
           onclick={() => onSelect(definition)}
         >
-          <span class="hanja">{normalizeDisplayText(definition.hanja || definition.term)}</span><span>
+          <span class="hanja type-meta">
+            {normalizeDisplayText(definition.hanja || definition.term)}
+          </span><span>
             {normalizeDisplayText(definition.text)}
           </span>
         </button>
@@ -41,7 +43,7 @@
   </ul>
   {#if definitions.length > 3}<button
       type="button"
-      class="mt-3 text-xs text-muted-foreground underline"
+      class="mt-3 type-meta underline"
       onclick={() => (expanded = !expanded)}
     >
       {expanded
@@ -60,8 +62,6 @@
     border-radius: 10px;
     padding: 4px;
     text-align: left;
-    font-size: 16px;
-    line-height: 1.3;
   }
   .meaning:focus-visible {
     background: var(--neutral-hover);
@@ -69,7 +69,5 @@
   .hanja {
     padding-top: 2px;
     font-family: var(--font-korean);
-    font-size: 12px;
-    color: var(--muted-foreground);
   }
 </style>

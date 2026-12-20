@@ -67,12 +67,12 @@
   data-testid="embed-settings"
   aria-label="Embedded lookup tabs"
 >
-  <h3>Embedded lookup tabs</h3>
+  <h3 class="type-content-card-title">Embedded lookup tabs</h3>
   <ReorderableList items={rows} itemLabel={label} onReorder={reorder}>
     {#snippet children({ id }: { id: string; index: number; dragging: boolean })}
       {@const enabled = $embedSettings.enabled.includes(id)}
       <Checkbox label={label(id)} checked={enabled} showLabel={false} onchange={() => toggle(id)} />
-      <span class="min-w-0 flex-1 text-xs break-words">{label(id)}</span>
+      <span class="min-w-0 flex-1 type-label break-words">{label(id)}</span>
       {#if id.startsWith("custom-")}
         <Button
           variant="ghost"
@@ -96,11 +96,13 @@
       aria-label="Dictionary name"
       placeholder="Name"
       class="w-[120px] shrink-0"
+      compact
       bind:value={name}
     />
     <Input
       aria-label="Custom lookup URL"
       placeholder={"HTTPS URL with {word}"}
+      compact
       bind:value={customUrl}
     />
     <Button
@@ -114,8 +116,10 @@
       <Plus size={16} />
     </Button>
   </form>
-  {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
-  <p class="hint">Use {"{word}"} for the selected word. HTTPS URLs are supported.</p>
+  {#if error}<p role="alert" class="type-body text-destructive">{error}</p>{/if}
+  <p class="hint type-hint">
+    Use {"{word}"} for the selected word. HTTPS URLs are supported.
+  </p>
 </section>
 
 <style>

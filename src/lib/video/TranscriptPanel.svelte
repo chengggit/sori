@@ -33,7 +33,7 @@
 
 <section class="transcript-card" aria-label="Transcript">
   <header class="transcript-header">
-    <h2>Transcript</h2>
+    <h2 class="type-media-title">Transcript</h2>
     <div class="ml-auto flex items-center gap-2">
       {#if session.text.content}
         <Button variant="ghost" size="sm" onclick={() => (session.showingText = !session.showingText)}>
@@ -49,6 +49,7 @@
             <Popover.Content side="bottom" align="end" class="transcript-options">
               <button
                 type="button"
+                class="type-meta"
                 onclick={() => {
                   optionsOpen = false;
                   void session.attachText();
@@ -57,6 +58,7 @@
                 Replace transcript (.txt)
               </button><button
                 type="button"
+                class="type-meta"
                 onclick={() => {
                   optionsOpen = false;
                   void session.removeText();
@@ -77,13 +79,13 @@
         </Button>{/if}
     </div>
   </header>
-  {#if session.showingText && session.text.title}<p class="transcript-name">
+  {#if session.showingText && session.text.title}<p class="transcript-name type-meta">
       {normalizeDisplayText(session.text.title)}
     </p>{/if}
-  {#if session.transcriptError}<p class="px-6 pb-3 text-sm text-destructive" role="alert">
+  {#if session.transcriptError}<p class="px-6 pb-3 type-body text-destructive" role="alert">
       {session.transcriptError}
     </p>{/if}
-  {#if session.trackError && !menuOpen}<p class="px-6 pb-3 text-sm text-destructive" role="alert">
+  {#if session.trackError && !menuOpen}<p class="px-6 pb-3 type-body text-destructive" role="alert">
       {session.trackError}
     </p>{/if}
   {#if session.showingText && session.text.content}
@@ -101,7 +103,7 @@
       {onAnalyze}
     />
   {:else}<div class="empty-transcript">
-      <p>
+      <p class="type-body text-muted-foreground">
         {session.loading || session.trackLoading
           ? "Loading subtitles…"
           : youtubeId
@@ -132,13 +134,7 @@
     padding: 16px 24px 12px;
     flex-wrap: wrap;
   }
-  .transcript-header h2 {
-    font-size: 14px;
-    font-weight: 600;
-  }
   .transcript-name {
-    font-size: 12px;
-    color: var(--muted-foreground);
     padding: 0 24px 10px;
   }
   .empty-transcript {
@@ -146,8 +142,6 @@
     display: grid;
     justify-items: start;
     gap: 12px;
-    color: var(--muted-foreground);
-    font-size: 14px;
   }
   :global(.transcript-options) {
     z-index: 35;
@@ -160,9 +154,8 @@
   }
   :global(.transcript-options button) {
     text-align: left;
-    padding: 8px 12px;
+    padding: 6px 10px;
     border-radius: 10px;
-    font-size: 12px;
   }
   :global(.transcript-options button:hover) {
     background: var(--neutral-hover);

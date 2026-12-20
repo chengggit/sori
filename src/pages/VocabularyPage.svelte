@@ -98,7 +98,6 @@
     </div>
     <div class="filters-end">
       <Select
-        class="font-medium"
         label="Filter by type"
         value={vocabulary.typeFilter}
         options={vocabulary.types.map((type) => ({ value: type, label: type }))}
@@ -108,7 +107,6 @@
         {#snippet icon()}<Filter size={14} aria-hidden="true" />{/snippet}
       </Select>
       <Select
-        class="font-medium"
         label="Sort vocabulary"
         value={vocabulary.sort}
         options={sortOptions.map((sort) => ({ value: sort, label: sort }))}
@@ -120,10 +118,10 @@
     </div>
   </div>
   <div class="list-meta">
-    <p class="count" data-testid="vocabulary-count">{vocabulary.countLabel}</p>
+    <p class="count type-meta" data-testid="vocabulary-count">{vocabulary.countLabel}</p>
   </div>
   {#if vocabulary.error}<div role="alert" class="load-error" data-testid="vocabulary-error">
-      <p>{vocabulary.error}</p>
+      <p class="type-body text-destructive">{vocabulary.error}</p>
       <Button
         variant="outline"
         size="sm"
@@ -133,7 +131,7 @@
         Retry
       </Button>
     </div>{/if}
-  {#if vocabulary.loading}<p class="text-sm text-muted-foreground" role="status">
+  {#if vocabulary.loading}<p class="type-body text-muted-foreground" role="status">
       Loading saved words…
     </p>{/if}
   {#if vocabulary.filtered.length}<ul class="word-list" data-testid="vocabulary-list">
@@ -152,9 +150,11 @@
     </ul>
   {:else if !vocabulary.loading && !vocabulary.error}<div class="empty" data-testid="empty-vocabulary">
       {#if !vocabulary.entries.length}<Bookmark size={32} />
-        <h2>No saved words yet</h2>
-        <p>Save a word from Reader or a video to see it here.</p>{:else}<Search size={32} />
-        <h2>No words match your search and filters.</h2>
+        <h2 class="type-content-card-title">No saved words yet</h2>
+        <p class="type-body text-muted-foreground">
+          Save a word from Reader or a video to see it here.
+        </p>{:else}<Search size={32} />
+        <h2 class="type-content-card-title">No words match your search and filters.</h2>
         <Button
           variant="secondary"
           size="sm"
@@ -187,7 +187,7 @@
     }}
   >
     <Sheet.Header>
-      <Sheet.Title class="text-lg">Edit saved word</Sheet.Title><Sheet.Description class="sr-only">
+      <Sheet.Title>Edit saved word</Sheet.Title><Sheet.Description class="sr-only">
         Update the dictionary form, meaning, tags and note for this saved selection.
       </Sheet.Description>
     </Sheet.Header>
@@ -223,7 +223,7 @@
       </Sheet.Description>
     </Sheet.Header>
     <div class="px-5 pb-5" data-testid="vocabulary-delete">
-      {#if vocabulary.removeError}<p role="alert" class="mb-4 text-sm text-destructive">
+      {#if vocabulary.removeError}<p role="alert" class="mb-4 type-body text-destructive">
           {vocabulary.removeError}
         </p>{/if}
       <div class="flex justify-end gap-2">
@@ -255,8 +255,6 @@
     margin-bottom: 14px;
   }
   .count {
-    color: var(--muted-foreground);
-    font-size: 12px;
     margin-bottom: 0;
   }
   .filters {
@@ -290,7 +288,6 @@
   .search-field :global(input) {
     padding-left: 32px;
     border-radius: 12px;
-    height: 38px;
   }
   .word-list {
     display: grid;
@@ -302,8 +299,6 @@
     align-items: center;
     flex-wrap: wrap;
     margin-bottom: 14px;
-    font-size: 14px;
-    color: var(--destructive);
   }
   .empty {
     display: flex;
@@ -315,12 +310,5 @@
     min-height: 288px;
     padding: 24px;
     color: var(--muted-foreground);
-  }
-  .empty h2 {
-    font-weight: 600;
-    color: var(--foreground);
-  }
-  .empty p {
-    font-size: 14px;
   }
 </style>

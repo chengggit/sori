@@ -81,7 +81,7 @@
       if (page !== "settings") openSettings();
     }}
   />
-  <main data-testid="page-content" class="min-w-0 flex-1 overflow-auto">
+  <main data-testid="page-content" class="min-w-0 flex-1 [scrollbar-gutter:stable] overflow-auto">
     <header
       class:hidden={page === "watch"}
       class="sticky top-0 z-10 border-b border-border bg-sidebar select-none"
@@ -90,7 +90,7 @@
         <Sidebar.Trigger class="md:hidden" />
         <h1
           data-testid="page-title"
-          class="text-lg font-semibold"
+          class="type-title"
           class:sr-only={page === "home" || page === "reader"}
         >
           {normalizeDisplayText(title)}

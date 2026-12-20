@@ -95,8 +95,8 @@
 </script>
 
 <div class="krdict-site" bind:this={host} data-testid="krdict-site">
-  {#if status === "loading"}<p role="status">Loading KRDict…</p>
-  {:else if status === "error"}<p role="alert">
+  {#if status === "loading"}<p role="status" class="type-meta">Loading KRDict…</p>
+  {:else if status === "error"}<p role="alert" class="type-meta">
       {error || "KRDict could not load. Open it in your browser."}
     </p>
     <Button variant="outline" size="sm" class="mt-3" onclick={retry}>Retry KRDict</Button>
@@ -111,7 +111,5 @@
   }
   .krdict-site p {
     padding: 0 20px;
-    font-size: 12px;
-    color: var(--muted-foreground);
   }
 </style>

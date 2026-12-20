@@ -136,7 +136,7 @@
 </script>
 
 <div bind:this={workspace} class="workspace" class:analysis-open={!!selected}>
-  {#if error}<p class="reader-error text-sm text-destructive" role="alert" data-testid="reader-error">
+  {#if error}<p class="reader-error type-body text-destructive" role="alert" data-testid="reader-error">
       {error}
     </p>{/if}
   {#if document?.pdfPath}

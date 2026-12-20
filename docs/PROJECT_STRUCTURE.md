@@ -103,7 +103,7 @@ With Vite running, launch Electron with `--smoke` for a mount check.
 `dictionary`, `youtube`, or `settings`. For example, on Linux/macOS:
 
 ```sh
-SORI_DATA_DIR="$(mktemp -d)" SORI_SMOKE_HASH=reader npx electron . --smoke
+SORI_DATA_DIR="$(mktemp -d)" SORI_SMOKE_HASH=reader npx electron . --smoke --port=5173
 ```
 
 Open `#bridge` or `#analysis` in the development app for interactive diagnostics.

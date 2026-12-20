@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Braces, FileSpreadsheet, Upload } from "@lucide/svelte";
+  import { Braces, ChevronDown, Download, FileSpreadsheet, Upload } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
+  import { DropdownMenu } from "bits-ui";
   import { Input } from "$lib/components/ui/input";
   import { ReviewSettingsModel } from "./review-settings.svelte";
 
@@ -63,18 +64,18 @@
   data-testid="review-settings"
   aria-label="Review settings"
 >
-  <h2>Review limits</h2>
+  <h2 class="type-content-card-title">Review limits</h2>
   {#if model.limitsLoading}
-    <p class="hint" role="status">Loading review limits…</p>
+    <p class="hint type-hint" role="status">Loading review limits…</p>
   {:else if !model.limitsReady}
     <div class="load-error" role="alert">
-      <p>{model.limitsError || "Could not read review limits."}</p>
-      <Button variant="outline" size="sm" onclick={load}>Retry</Button>
+      <p class="type-meta text-destructive">{model.limitsError || "Could not read review limits."}</p>
+      <Button variant="outline" size="sm" class="text-foreground" onclick={load}>Retry</Button>
     </div>
   {:else}
     <div class="limit-grid">
       <label>
-        <span>New cards per day</span>
+        <span class="type-label">New cards per day</span>
         <Input
           type="number"
           min="0"
@@ -82,14 +83,15 @@
           step="1"
           aria-label="New cards per day"
           data-testid="review-new-cards"
+          compact
           disabled={model.limitsSaving}
           bind:value={newCards}
           onchange={commitLimits}
         />
-        <span class="hint">0 pauses new cards; due reviews still appear.</span>
+        <span class="hint type-hint"> 0 pauses new cards; due reviews still appear. </span>
       </label>
       <label>
-        <span>Cards per session</span>
+        <span class="type-label">Cards per session</span>
         <Input
           type="number"
           min="0"
@@ -97,48 +99,69 @@
           step="1"
           aria-label="Cards per session"
           data-testid="review-session-limit"
+          compact
           disabled={model.limitsSaving}
           bind:value={sessionLimit}
           onchange={commitLimits}
         />
-        <span class="hint">0 means no limit. Due reviews come first.</span>
+        <span class="hint type-hint"> 0 means no limit. Due reviews come first. </span>
       </label>
     </div>
   {/if}
   {#if validationError || (model.limitsReady && model.limitsError)}
-    <p class="error" role="alert" data-testid="review-limits-error">
+    <p class="error type-meta text-destructive" role="alert" data-testid="review-limits-error">
       {validationError || model.limitsError}
     </p>
   {/if}
   {#if model.limitsMessage}
-    <p class="status" role="status" data-testid="review-limits-status">{model.limitsMessage}</p>
+    <p class="status type-meta" role="status" data-testid="review-limits-status">
+      {model.limitsMessage}
+    </p>
   {/if}
 
   <section class="backup-section" aria-labelledby="vocabulary-backup-heading">
-    <h2 id="vocabulary-backup-heading">Vocabulary backup</h2>
-    <p class="hint">
-      Export all saved words, or import a JSON backup. Imported words start as new cards and duplicates
-      are skipped.
-    </p>
+    <h2 class="type-content-card-title" id="vocabulary-backup-heading">Vocabulary backup</h2>
     <div class="backup-actions">
-      <Button
-        variant="outline"
-        size="sm"
-        data-testid="review-export-json"
-        disabled={model.backupBusy || model.savedWords === 0}
-        onclick={() => void model.export("json")}
-      >
-        <Braces size={14} aria-hidden="true" />Export JSON
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        data-testid="review-export-csv"
-        disabled={model.backupBusy || model.savedWords === 0}
-        onclick={() => void model.export("csv")}
-      >
-        <FileSpreadsheet size={14} aria-hidden="true" />Export CSV
-      </Button>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger>
+          {#snippet child({ props })}<Button
+              {...props}
+              variant="outline"
+              size="sm"
+              data-testid="review-export"
+              disabled={model.backupBusy || model.savedWords === 0}
+            >
+              <Download size={14} aria-hidden="true" />Export<ChevronDown
+                size={14}
+                aria-hidden="true"
+              />
+            </Button>{/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            align="start"
+            sideOffset={4}
+            class="z-50 min-w-36 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+          >
+            <DropdownMenu.Item
+              data-testid="review-export-json"
+              class="export-item type-button"
+              disabled={model.backupBusy || model.savedWords === 0}
+              onSelect={() => void model.export("json")}
+            >
+              <Braces size={14} aria-hidden="true" />Export JSON
+            </DropdownMenu.Item>
+            <DropdownMenu.Item
+              data-testid="review-export-csv"
+              class="export-item type-button"
+              disabled={model.backupBusy || model.savedWords === 0}
+              onSelect={() => void model.export("csv")}
+            >
+              <FileSpreadsheet size={14} aria-hidden="true" />Export CSV
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
       <Button
         variant="outline"
         size="sm"
@@ -150,10 +173,14 @@
       </Button>
     </div>
     {#if model.backupMessage}
-      <p class="status" role="status" data-testid="review-backup-status">{model.backupMessage}</p>
+      <p class="status type-meta" role="status" data-testid="review-backup-status">
+        {model.backupMessage}
+      </p>
     {/if}
     {#if model.backupError}
-      <p class="error" role="alert" data-testid="review-backup-error">{model.backupError}</p>
+      <p class="error type-meta text-destructive" role="alert" data-testid="review-backup-error">
+        {model.backupError}
+      </p>
     {/if}
   </section>
 </section>
@@ -168,28 +195,30 @@
   .backup-section {
     display: grid;
     gap: 8px;
-    margin-top: 24px;
+    margin-top: 10px;
   }
   .backup-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
   }
-  .status {
-    font-size: 12px;
-    color: var(--muted-foreground);
+  :global(.export-item) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    outline: none;
   }
-  .error {
-    font-size: 12px;
-    color: var(--destructive);
+  :global(.export-item[data-highlighted]) {
+    background: var(--neutral-hover);
   }
   .load-error {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 12px;
-    font-size: 12px;
-    color: var(--destructive);
   }
   @media (max-width: 640px) {
     .limit-grid {

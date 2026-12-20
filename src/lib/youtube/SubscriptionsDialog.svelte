@@ -19,7 +19,7 @@
     class="w-[560px] max-w-[calc(100vw-32px)] gap-0 rounded-2xl border-transparent pb-0"
     overlayProps={{ style: "backdrop-filter:none;" }}
   >
-    <Sheet.Header>
+    <Sheet.Header class="p-6 pb-4">
       <Sheet.Title>Subscriptions</Sheet.Title><Sheet.Description>
         Add YouTube channels to build your feed.
       </Sheet.Description>
