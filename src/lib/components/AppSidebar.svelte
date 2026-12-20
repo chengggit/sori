@@ -41,7 +41,7 @@
     <div class="flex h-9 items-center justify-between group-data-[collapsible=icon]:justify-center">
       <a
         href="#/home"
-        class="flex items-center gap-2 px-2 type-title font-bold group-data-[collapsible=icon]:hidden"
+        class="flex items-center gap-2 px-2 type-wordmark group-data-[collapsible=icon]:hidden"
         aria-label="Sori home"
       >
         sori

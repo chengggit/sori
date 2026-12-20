@@ -68,7 +68,7 @@
           data-testid="review-undo"
           onclick={() => void model.undo()}
         >
-          Undo<kbd class="type-meta font-medium">U</kbd>
+          Undo<kbd class="type-label text-muted-foreground">U</kbd>
         </Button>{/if}
       <span
         class="deck-name font-[family-name:var(--font-mixed)] type-meta"
@@ -234,7 +234,7 @@
             <Eye size={16} aria-hidden="true" />Show answer
           </Button>
           <p class="hint type-meta">
-            <kbd class="type-meta font-medium">Space</kbd><span>to reveal</span>
+            <kbd class="type-label text-muted-foreground">Space</kbd><span>to reveal</span>
           </p>
         </div>
       {:else}
@@ -249,7 +249,9 @@
             {#if currentIntervals}<span class="grade-interval type-label">
                 {formatInterval(currentIntervals.again)}
               </span>{/if}
-            <span class="grade-label type-media-title">Again</span><kbd class="type-meta font-medium">
+            <span class="grade-label type-media-title">Again</span><kbd
+              class="type-label text-muted-foreground"
+            >
               1
             </kbd>
           </button>
@@ -263,7 +265,9 @@
             {#if currentIntervals}<span class="grade-interval type-label">
                 {formatInterval(currentIntervals.hard)}
               </span>{/if}
-            <span class="grade-label type-media-title">Hard</span><kbd class="type-meta font-medium">
+            <span class="grade-label type-media-title">Hard</span><kbd
+              class="type-label text-muted-foreground"
+            >
               2
             </kbd>
           </button>
@@ -277,7 +281,9 @@
             {#if currentIntervals}<span class="grade-interval type-label">
                 {formatInterval(currentIntervals.good)}
               </span>{/if}
-            <span class="grade-label type-media-title">Good</span><kbd class="type-meta font-medium">
+            <span class="grade-label type-media-title">Good</span><kbd
+              class="type-label text-muted-foreground"
+            >
               3
             </kbd>
           </button>
@@ -291,7 +297,9 @@
             {#if currentIntervals}<span class="grade-interval type-label">
                 {formatInterval(currentIntervals.easy)}
               </span>{/if}
-            <span class="grade-label type-media-title">Easy</span><kbd class="type-meta font-medium">
+            <span class="grade-label type-media-title">Easy</span><kbd
+              class="type-label text-muted-foreground"
+            >
               4
             </kbd>
           </button>

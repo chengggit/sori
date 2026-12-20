@@ -66,9 +66,7 @@
 >
   <h2 class="type-content-card-title">Review limits</h2>
   {#if model.limitsLoading}
-    <p class="hint type-micro font-normal text-muted-foreground" role="status">
-      Loading review limits…
-    </p>
+    <p class="hint type-hint" role="status">Loading review limits…</p>
   {:else if !model.limitsReady}
     <div class="load-error" role="alert">
       <p class="type-meta text-destructive">{model.limitsError || "Could not read review limits."}</p>
@@ -90,9 +88,7 @@
           bind:value={newCards}
           onchange={commitLimits}
         />
-        <span class="hint type-micro font-normal text-muted-foreground">
-          0 pauses new cards; due reviews still appear.
-        </span>
+        <span class="hint type-hint"> 0 pauses new cards; due reviews still appear. </span>
       </label>
       <label>
         <span class="type-label">Cards per session</span>
@@ -108,9 +104,7 @@
           bind:value={sessionLimit}
           onchange={commitLimits}
         />
-        <span class="hint type-micro font-normal text-muted-foreground">
-          0 means no limit. Due reviews come first.
-        </span>
+        <span class="hint type-hint"> 0 means no limit. Due reviews come first. </span>
       </label>
     </div>
   {/if}

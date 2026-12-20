@@ -21,7 +21,7 @@
 
 <Popover.Root bind:open>
   <Popover.Trigger
-    class={youtube ? "youtube-captions-button" : "player-button cc"}
+    class={youtube ? "youtube-captions-button" : "player-button type-label"}
     aria-label={youtube ? "Subtitle settings" : "Subtitle and audio settings"}
   >
     {#if youtube}<Captions size={22} strokeWidth={1.8} />{:else}CC{/if}
@@ -114,9 +114,5 @@
     display: grid;
     gap: 8px;
     color: var(--muted-foreground);
-  }
-  :global(.cc) {
-    font-size: 12px;
-    font-weight: 500;
   }
 </style>

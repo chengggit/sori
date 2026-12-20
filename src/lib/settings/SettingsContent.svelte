@@ -150,14 +150,9 @@
             {/if}
           {/snippet}
         </ReorderableList>
-        <p class="hint type-micro font-normal text-muted-foreground">
-          Dictionaries are tried in this order until one has a definition.
-        </p>
+        <p class="hint type-hint">Dictionaries are tried in this order until one has a definition.</p>
       </div>
-      {#if model.dictionary.loading}<p
-          role="status"
-          class="hint type-micro font-normal text-muted-foreground"
-        >
+      {#if model.dictionary.loading}<p role="status" class="hint type-hint">
           Loading dictionary settings…
         </p>{:else if !model.dictionary.ready}<Button
           variant="outline"
@@ -169,10 +164,7 @@
       {#if model.dictionary.error}<p role="alert" class="settings-error type-meta text-destructive">
           {model.dictionary.error}
         </p>{/if}
-      {#if model.dictionary.message}<p
-          role="status"
-          class="hint type-micro font-normal text-muted-foreground"
-        >
+      {#if model.dictionary.message}<p role="status" class="hint type-hint">
           {model.dictionary.message}
         </p>{/if}
     </section>

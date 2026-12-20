@@ -117,7 +117,7 @@
     </Button>
   </form>
   {#if error}<p role="alert" class="type-body text-destructive">{error}</p>{/if}
-  <p class="hint type-micro font-normal text-muted-foreground">
+  <p class="hint type-hint">
     Use {"{word}"} for the selected word. HTTPS URLs are supported.
   </p>
 </section>

@@ -119,7 +119,7 @@
           <p class="mb-2 type-meta">
             Step {model.step} of 2 · {model.step === 1 ? "Your content" : "Subscriptions · Optional"}
           </p>
-          <Sheet.Title class="text-2xl">
+          <Sheet.Title size="lg">
             {model.step === 1 ? "Welcome to Sori" : "Build your video feed"}
           </Sheet.Title>
           <Sheet.Description>

@@ -68,6 +68,22 @@
   color: var(--foreground);
 }
 
+/* Large dialog title (Welcome). */
+@utility type-title-lg {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+/* Brand wordmark (only text at weight 700). */
+@utility type-wordmark {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
 @utility type-body-lg {
   font-size: 16px;
   line-height: 24px;
@@ -143,6 +159,14 @@
 
 @utility type-meta {
   font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+/* Small helper/hint text under fields and sections. */
+@utility type-hint {
+  font-size: 10px;
   line-height: 16px;
   font-weight: 400;
   color: var(--muted-foreground);

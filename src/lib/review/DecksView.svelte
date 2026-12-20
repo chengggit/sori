@@ -184,10 +184,10 @@
       {:else}
         <div class="deck-table">
           <div class="deck-head" aria-hidden="true">
-            <span class="type-meta font-medium">Deck</span>
-            <span class="type-meta font-medium">New</span>
-            <span class="type-meta font-medium">Learn</span>
-            <span class="type-meta font-medium">Due</span>
+            <span class="type-label text-muted-foreground">Deck</span>
+            <span class="type-label text-muted-foreground">New</span>
+            <span class="type-label text-muted-foreground">Learn</span>
+            <span class="type-label text-muted-foreground">Due</span>
             <span></span>
           </div>
           <ul class="deck-list">

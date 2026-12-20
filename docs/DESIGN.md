@@ -43,6 +43,7 @@ together, and components use the role utility instead of picking values.
 | Display prompt        | `type-display`            | 32 / 40                            | 600    | `--foreground`                                    |
 | Large prompt          | `type-prompt`             | 28 / 36                            | 600    | `--foreground`                                    |
 | Page / dialog title   | `type-title`              | 18 / 24                            | 600    | `--foreground`                                    |
+| Large dialog title    | `type-title-lg`           | 24 / 32                            | 600    | `--foreground`                                    |
 | Content display       | `type-content-display`    | 32 / 40                            | 500    | `--foreground`                                    |
 | Content heading       | `type-content-heading`    | 24 / 32                            | 500    | `--foreground`                                    |
 | Content title         | `type-content-title`      | 18 / 24                            | 500    | `--foreground`                                    |
@@ -55,15 +56,24 @@ together, and components use the role utility instead of picking values.
 | Meta / helper         | `type-meta`               | 12 / 16                            | 400    | `--muted-foreground`                              |
 | Eyebrow               | `type-eyebrow`            | 12 / 16, uppercase, tracking 0.1em | 500    | `--muted-foreground` (`--foreground` on `--hero`) |
 | Micro badge           | `type-micro`              | 10 / 16                            | 500    | per badge                                         |
+| Hint                  | `type-hint`               | 10 / 16                            | 400    | `--muted-foreground`                              |
 | Small input           | `type-input-sm`           | 12 / 16                            | 400    | `--foreground`                                    |
+| Wordmark              | `type-wordmark`           | 18 / 24                            | 700    | `--foreground`                                    |
 
 Input text is `type-body` on desktop and `type-body-lg` on touch widths;
 compact inputs (settings number fields, embedded-tab add row) use
 `type-input-sm` instead.
 Weight 600 is reserved for the main header dividers: the page title,
-dialog titles and display prompts. Section headings, content titles,
-media titles, labels and badges use weight 500; button and body text
-use 400. The brand wordmark is the only text at weight 700.
+dialog titles (including the large dialog title) and display prompts.
+Section headings, content titles, media titles, labels and badges use
+weight 500; button, hint and body text use 400. The brand wordmark
+(`type-wordmark`) is the only text at weight 700.
+
+Colour may be overridden with a colour token for state or surface:
+destructive errors, muted body text, inverted tooltips, on-hero labels
+and per-badge colours. Size, line height and weight come from the role;
+override colour only. Interactive state (selected, active, current,
+hover) may also change weight to 500 on top of the resting role.
 
 ### Hierarchy rules
 
@@ -75,9 +85,9 @@ use 400. The brand wordmark is the only text at weight 700.
   `type-meta`: smaller than the body beside it and muted.
 - Text roles are set on the element that owns the text, never on a wrapper
   that children inherit from.
-- Main header dividers are 600; buttons and body text are 400; section
-  headings, content titles and prompts are 500 (the content-* roles). A
-  title is never the same weight as the body at the same size.
+- Main header dividers are 600; buttons, hints and body text are 400;
+  section headings, content titles and prompts are 500 (the content-*
+  roles). A title is never the same weight as the body at the same size.
 - Color never carries rank alone; size or weight changes with it.
 
 ### Scale
