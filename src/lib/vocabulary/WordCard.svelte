@@ -105,6 +105,7 @@
     display: flex;
     gap: 12px;
     align-items: flex-start;
+    border: 1px solid var(--border);
     border-radius: 12px;
     background: var(--card);
     transition: background 120ms;

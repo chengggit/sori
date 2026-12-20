@@ -131,10 +131,10 @@
               onchange={() => toggleProvider(id)}
             />
             <span class="min-w-0 flex-1">
-              <span class="block font-[family-name:var(--font-mixed)] type-meta">
+              <span class="block font-[family-name:var(--font-mixed)] type-label">
                 {providerLabel(id)}
               </span>
-              <span class="block type-micro text-muted-foreground">{providerDetail(id)}</span>
+              <span class="block type-meta">{providerDetail(id)}</span>
             </span>
             {#if packId && catalogEntry && installedPacks.some((pack) => pack.id === packId && !pack.bundled)}
               <Button
@@ -150,9 +150,11 @@
             {/if}
           {/snippet}
         </ReorderableList>
-        <p class="hint type-meta">Dictionaries are tried in this order until one has a definition.</p>
+        <p class="hint type-micro text-muted-foreground">
+          Dictionaries are tried in this order until one has a definition.
+        </p>
       </div>
-      {#if model.dictionary.loading}<p role="status" class="hint type-meta">
+      {#if model.dictionary.loading}<p role="status" class="hint type-micro text-muted-foreground">
           Loading dictionary settings…
         </p>{:else if !model.dictionary.ready}<Button
           variant="outline"
@@ -164,7 +166,7 @@
       {#if model.dictionary.error}<p role="alert" class="settings-error type-meta text-destructive">
           {model.dictionary.error}
         </p>{/if}
-      {#if model.dictionary.message}<p role="status" class="hint type-meta">
+      {#if model.dictionary.message}<p role="status" class="hint type-micro text-muted-foreground">
           {model.dictionary.message}
         </p>{/if}
     </section>

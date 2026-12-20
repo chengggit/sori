@@ -86,23 +86,17 @@
     <section class="queue-card" aria-labelledby="today-queue-heading">
       <div class="queue-copy">
         <h2 class="type-eyebrow" id="today-queue-heading">TODAY'S QUEUE</h2>
-        <p class="queue-summary type-media-title" data-testid="review-queue-summary">
+        <p class="queue-summary type-body" data-testid="review-queue-summary">
           <span>
-            <strong class="tabular-nums" data-testid="review-queue-due">
-              {overview.dueReviews}
-            </strong> due today
+            <span class="tabular-nums" data-testid="review-queue-due">{overview.dueReviews}</span> due today
           </span>
-          <span class="dot type-media-title text-muted-foreground" aria-hidden="true">·</span>
+          <span class="dot type-body text-muted-foreground" aria-hidden="true">·</span>
           <span>
-            <strong class="tabular-nums" data-testid="review-queue-new">
-              {overview.newAvailable}
-            </strong> new today
+            <span class="tabular-nums" data-testid="review-queue-new">{overview.newAvailable}</span> new today
           </span>
-          <span class="dot type-media-title text-muted-foreground" aria-hidden="true">·</span>
-          <span class="saved type-media-title text-muted-foreground">
-            <strong class="text-foreground tabular-nums" data-testid="review-queue-saved">
-              {overview.savedWords}
-            </strong>
+          <span class="dot type-body text-muted-foreground" aria-hidden="true">·</span>
+          <span class="saved type-body text-muted-foreground">
+            <span class="tabular-nums" data-testid="review-queue-saved">{overview.savedWords}</span>
             saved
             {overview.savedWords === 1 ? "word" : "words"}
           </span>

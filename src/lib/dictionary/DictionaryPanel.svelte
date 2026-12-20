@@ -26,7 +26,7 @@
       <li>
         <button
           type="button"
-          class="meaning type-body-lg"
+          class="meaning type-body"
           aria-label={`Select meaning ${index + 1}`}
           aria-pressed={selected?.text === definition.text &&
             selected?.sourceUrl === definition.sourceUrl}

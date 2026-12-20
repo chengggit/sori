@@ -72,7 +72,7 @@
     {#snippet children({ id }: { id: string; index: number; dragging: boolean })}
       {@const enabled = $embedSettings.enabled.includes(id)}
       <Checkbox label={label(id)} checked={enabled} showLabel={false} onchange={() => toggle(id)} />
-      <span class="min-w-0 flex-1 type-meta break-words">{label(id)}</span>
+      <span class="min-w-0 flex-1 type-label break-words">{label(id)}</span>
       {#if id.startsWith("custom-")}
         <Button
           variant="ghost"
@@ -96,11 +96,13 @@
       aria-label="Dictionary name"
       placeholder="Name"
       class="w-[120px] shrink-0"
+      compact
       bind:value={name}
     />
     <Input
       aria-label="Custom lookup URL"
       placeholder={"HTTPS URL with {word}"}
+      compact
       bind:value={customUrl}
     />
     <Button
@@ -115,7 +117,9 @@
     </Button>
   </form>
   {#if error}<p role="alert" class="type-body text-destructive">{error}</p>{/if}
-  <p class="hint type-meta">Use {"{word}"} for the selected word. HTTPS URLs are supported.</p>
+  <p class="hint type-micro text-muted-foreground">
+    Use {"{word}"} for the selected word. HTTPS URLs are supported.
+  </p>
 </section>
 
 <style>

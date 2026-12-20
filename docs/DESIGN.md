@@ -56,8 +56,11 @@ together, and components use the role utility instead of picking values.
 | Meta / helper        | `type-meta`               | 12 / 16                            | 400    | `--muted-foreground`                              |
 | Eyebrow              | `type-eyebrow`            | 12 / 16, uppercase, tracking 0.1em | 500    | `--muted-foreground` (`--foreground` on `--hero`) |
 | Micro badge          | `type-micro`              | 10 / 16                            | 500    | per badge                                         |
+| Small input          | `type-input-sm`           | 12 / 16                            | 400    | `--foreground`                                    |
 
-Input text is `type-body` on desktop and `type-body-lg` on touch widths.
+Input text is `type-body` on desktop and `type-body-lg` on touch widths;
+compact inputs (settings number fields, embedded-tab add row) use
+`type-input-sm` instead.
 Weight 600 is reserved for the main headers that divide the page
 (page, section and dialog headings). Content titles and prompts use
 the content-* roles at weight 500. The brand wordmark is the only

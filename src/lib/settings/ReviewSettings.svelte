@@ -65,7 +65,7 @@
 >
   <h2 class="type-card-title">Review limits</h2>
   {#if model.limitsLoading}
-    <p class="hint type-meta" role="status">Loading review limits…</p>
+    <p class="hint type-micro text-muted-foreground" role="status">Loading review limits…</p>
   {:else if !model.limitsReady}
     <div class="load-error" role="alert">
       <p class="type-meta text-destructive">{model.limitsError || "Could not read review limits."}</p>
@@ -74,7 +74,7 @@
   {:else}
     <div class="limit-grid">
       <label>
-        <span class="type-body">New cards per day</span>
+        <span class="type-label">New cards per day</span>
         <Input
           type="number"
           min="0"
@@ -82,14 +82,17 @@
           step="1"
           aria-label="New cards per day"
           data-testid="review-new-cards"
+          compact
           disabled={model.limitsSaving}
           bind:value={newCards}
           onchange={commitLimits}
         />
-        <span class="hint type-meta">0 pauses new cards; due reviews still appear.</span>
+        <span class="hint type-micro text-muted-foreground">
+          0 pauses new cards; due reviews still appear.
+        </span>
       </label>
       <label>
-        <span class="type-body">Cards per session</span>
+        <span class="type-label">Cards per session</span>
         <Input
           type="number"
           min="0"
@@ -97,11 +100,14 @@
           step="1"
           aria-label="Cards per session"
           data-testid="review-session-limit"
+          compact
           disabled={model.limitsSaving}
           bind:value={sessionLimit}
           onchange={commitLimits}
         />
-        <span class="hint type-meta">0 means no limit. Due reviews come first.</span>
+        <span class="hint type-micro text-muted-foreground">
+          0 means no limit. Due reviews come first.
+        </span>
       </label>
     </div>
   {/if}
@@ -118,10 +124,6 @@
 
   <section class="backup-section" aria-labelledby="vocabulary-backup-heading">
     <h2 class="type-card-title" id="vocabulary-backup-heading">Vocabulary backup</h2>
-    <p class="hint type-meta">
-      Export all saved words, or import a JSON backup. Imported words start as new cards and duplicates
-      are skipped.
-    </p>
     <div class="backup-actions">
       <Button
         variant="outline"

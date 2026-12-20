@@ -181,7 +181,6 @@
   .search-field :global(input) {
     padding-left: 32px;
     border-radius: 12px;
-    height: 38px;
   }
   .actions {
     display: flex;

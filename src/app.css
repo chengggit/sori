@@ -131,6 +131,14 @@
   color: var(--foreground);
 }
 
+/* Compact inputs (settings number fields, embedded-tab add row). */
+@utility type-input-sm {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--foreground);
+}
+
 @utility type-label {
   font-size: 12px;
   line-height: 16px;
