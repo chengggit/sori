@@ -139,7 +139,7 @@
     bind:cancelDrag={cancelTabDrag}
   />
   <header class="word-header">
-    <h2 lang="ko" class="type-title">{normalizeDisplayText(analysis.word)}</h2>
+    <h2 lang="ko" class="type-content-title">{normalizeDisplayText(analysis.word)}</h2>
     <Button
       bind:ref={bookmark}
       variant="ghost"

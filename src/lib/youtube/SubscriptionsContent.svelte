@@ -166,7 +166,7 @@
             >
               <ChannelAvatar title={result.title} url={result.thumbnail ?? undefined} />
               <span class="min-w-0 flex-1 text-left">
-                <span class="block truncate type-card-title">
+                <span class="block truncate type-content-card-title">
                   {normalizeDisplayText(result.title)}
                 </span>{#if result.handle}<span class="block truncate type-meta">
                     {normalizeDisplayText(result.handle)}

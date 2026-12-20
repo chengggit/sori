@@ -117,6 +117,6 @@
   }
   :global(.cc) {
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
   }
 </style>

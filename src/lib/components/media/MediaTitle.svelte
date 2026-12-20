@@ -3,9 +3,6 @@
   const runs = $derived(text.normalize("NFC").split(/([\p{Script=Hangul}]+)/u));
 </script>
 
-{#each runs as run, index (index)}{#if /\p{Script=Hangul}/u.test(run)}<span
-      lang="ko"
-      class="font-semibold"
-    >
+{#each runs as run, index (index)}{#if /\p{Script=Hangul}/u.test(run)}<span lang="ko">
       {run}
     </span>{:else}{run}{/if}{/each}

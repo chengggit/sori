@@ -95,20 +95,40 @@
   color: var(--foreground);
 }
 
-/* Latin runs at 500; Korean runs (lang="ko") at 600. */
+/* Content-title counterparts of the header roles above, at weight 500. */
+@utility type-content-display {
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+@utility type-content-heading {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+@utility type-content-title {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+@utility type-content-card-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
 @utility type-media-title {
   font-size: 14px;
   line-height: 20px;
   font-weight: 500;
   color: var(--foreground);
-
-  &:lang(ko) {
-    font-weight: 600;
-  }
-
-  & :lang(ko) {
-    font-weight: 600;
-  }
 }
 
 @utility type-label {
@@ -129,7 +149,7 @@
 @utility type-eyebrow {
   font-size: 12px;
   line-height: 16px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--muted-foreground);
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -139,7 +159,7 @@
 @utility type-micro {
   font-size: 10px;
   line-height: 16px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 * {

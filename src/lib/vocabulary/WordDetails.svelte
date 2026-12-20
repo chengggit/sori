@@ -107,7 +107,7 @@
     </Button>
   </header>
   <div class="details-body">
-    <h2 lang="ko" class="type-heading">{displayWord(entry)}</h2>
+    <h2 lang="ko" class="type-content-heading">{displayWord(entry)}</h2>
     {#if entry.definition?.hanja || partOfSpeech(entry)}<p class="metadata type-meta">
         {[normalizeDisplayText(entry.definition?.hanja ?? ""), capitalize(partOfSpeech(entry))]
           .filter(Boolean)
