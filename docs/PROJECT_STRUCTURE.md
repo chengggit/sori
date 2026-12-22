@@ -48,7 +48,7 @@ src/
     components/     # shared shell and UI primitives
     reader/         # reading helpers, shared panel host and PDF reader
     analysis/       # lookup requests, retained sidebar and content transform motion
-    vocabulary/     # Browse list/details state, JSON/CSV export and shared word form
+    vocabulary/     # Browse list/details state, JSON/CSV export, shared word form and word highlighting
     review/         # filter decks, Review tabs, flashcard sessions and card building (modes, cloze)
     settings/       # shared settings sheet/route, review limits, vocabulary backup and request state
     dictionary/     # lookup helpers, per-document cache, settings and website panels

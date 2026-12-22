@@ -60,6 +60,12 @@ Click a Korean word in the reader or a transcript to open the analysis panel.
 
 You can save a word with your own meaning, or none at all. Click a filled bookmark to edit or remove it.
 
+Saved words are colored blue in the TXT reader, PDF reader, video transcripts,
+and live captions; known words are colored green. A word becomes known once
+its review interval reaches 21 days. PDF pages use a tinted wash behind the
+word instead of recoloring the text. Turn highlighting off under **Settings →
+General → Reading**.
+
 ## Review
 
 Open **Review** to see **Decks** or switch to **Browse** for the full saved-word

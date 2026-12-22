@@ -17,8 +17,8 @@ vocabulary with its original context.
 | Area     | Capabilities                                                                                                                                                                                   |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Library  | Import, organize, inspect, resume, and remove supported local media                                                                                                                            |
-| Reading  | Read TXT/PDF content, select Korean words, and retain reading progress                                                                                                                         |
-| Watching | Play local videos with interactive subtitles and retain playback progress                                                                                                                      |
+| Reading  | Read TXT/PDF content, select Korean words, highlight saved and known words, and retain reading progress                                                                                        |
+| Watching | Play local videos with interactive subtitles, highlight words in transcripts and captions, and retain playback progress                                                                        |
 | Analysis | Analyze Korean words and morphemes locally with Kiwi                                                                                                                                           |
 | Review   | Save words and selected meanings; browse/edit/remove entries; import or export JSON/CSV vocabulary; configure review limits; study filter decks with scheduled flashcards and repetition state |
 | Storage  | Persist library, vocabulary, and progress locally                                                                                                                                              |
@@ -42,6 +42,19 @@ segments come from Kiwi, while meanings for stems/endings/particles come from th
 first dictionary in the priority order that has them; there are no handwritten
 grammar notes.
 Recent lookup results are cached only for the open document session.
+
+## Word highlighting
+
+- Saved words are colored blue and known words are colored green in the TXT
+  reader, both video transcripts, and live Korean captions. PDF pages show the
+  two tiers as tinted washes behind the word so the rendered text stays sharp.
+- A saved word is known once its current review interval is at least 21 days.
+  A due word stays known; an Again grade returns it to the learning tier.
+- Matching uses local morphological analysis: saved surface forms, attached
+  particles, and normalized dictionary forms match. Multi-word saved phrases
+  and non-Korean blocks are not matched.
+- Highlighting is on by default, works offline, and can be turned off under
+  Settings → General → Reading.
 
 ## YouTube
 
