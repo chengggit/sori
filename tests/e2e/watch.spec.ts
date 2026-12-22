@@ -69,9 +69,12 @@ async function seed(page: Page, youtube = false) {
     const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     (window as any).sori = {
       onEvent: (_channel: string, listener: any) => {
-        (window as any).watchEvent = listener;
+        const listeners: any[] = ((window as any).watchListeners ??= []);
+        listeners.push(listener);
+        (window as any).watchEvent = (payload: any) => listeners.forEach((entry) => entry(payload));
         return () => {
-          (window as any).watchEvent = null;
+          const index = listeners.indexOf(listener);
+          if (index >= 0) listeners.splice(index, 1);
         };
       },
       invoke: async (channel: string, command: any, payload: any) => {
