@@ -11,5 +11,10 @@ export type VocabularyEntry = {
   tags: string[];
 };
 export type WordDraft = { word: string; meaning: string; note: string; tags: string[] };
+export type VocabularyLexiconEntry = {
+  word: string;
+  normalizedForm: string | null;
+  status: "learning" | "known";
+};
 export const sortOptions = ["Recent", "Oldest", "A–Z", "Z–A"] as const;
 export type WordSort = (typeof sortOptions)[number];

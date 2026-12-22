@@ -330,6 +330,10 @@ pub fn invoke(command: &str, payload: &Value) -> Value {
             let path = text(payload, "path")?;
             library()?.import_vocabulary(path)
         })()),
+        "vocabulary:lexicon" => bridge::reply((|| {
+            let connection = library()?.connection()?;
+            vocabulary::lexicon(&connection)
+        })()),
         "vocabulary:remove" => bridge::reply((|| {
             let id = number(payload, "id")?;
             library()?.remove_word(id)

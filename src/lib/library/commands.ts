@@ -1,7 +1,7 @@
 import type { DictionaryDefinition } from "../dictionary/lookup";
 import type { CardStatus, FilterGroup } from "../review/filter";
 import type { ReviewIntervals } from "../review/intervals";
-import type { VocabularyEntry } from "../vocabulary/types";
+import type { VocabularyEntry, VocabularyLexiconEntry } from "../vocabulary/types";
 import type { Response } from "../../envelope";
 import { platform } from "../../platform";
 
@@ -176,6 +176,10 @@ export type VocabularyImportSummary = {
   imported: number;
   skipped: number;
 };
+
+export function vocabularyLexicon(): Promise<Response<VocabularyLexiconEntry[]>> {
+  return platform.invoke<VocabularyLexiconEntry[]>("vocabulary:lexicon");
+}
 
 export function importVocabulary(path: string) {
   return platform.invoke<VocabularyImportSummary>("vocabulary:import", { path });
