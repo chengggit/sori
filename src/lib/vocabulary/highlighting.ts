@@ -15,9 +15,21 @@ export function buildHighlightIndex(
   entries: VocabularyLexiconEntry[] | null | undefined,
 ): HighlightIndex {
   const index: HighlightIndex = new Map();
-  for (const entry of entries ?? []) {
-    for (const term of [entry.word, entry.normalizedForm]) {
-      const normalized = normalizeTerm(term?.trim() ?? "");
+  if (!Array.isArray(entries)) return index;
+  for (const entry of entries) {
+    if (
+      !entry ||
+      (entry.status !== "learning" && entry.status !== "known") ||
+      typeof entry.word !== "string"
+    ) {
+      continue;
+    }
+    for (const term of [
+      entry.word,
+      typeof entry.normalizedForm === "string" ? entry.normalizedForm : null,
+    ]) {
+      if (typeof term !== "string") continue;
+      const normalized = normalizeTerm(term);
       if (!normalized) continue;
       if (entry.status === "known" || !index.has(normalized)) {
         index.set(normalized, entry.status);

@@ -45,5 +45,8 @@ describe("word highlighting", () => {
     const index = buildHighlightIndex([entry("학"), entry("학교 에")]);
     expect(highlightTier("학교", [token("학교", "NNG")], index)).toBeNull();
     expect(highlightTier("학교", [token("학교", "NNG")], buildHighlightIndex(null))).toBeNull();
+    expect(
+      buildHighlightIndex({ word: "학교", status: "known" } as unknown as VocabularyLexiconEntry[]),
+    ).toEqual(new Map());
   });
 });
