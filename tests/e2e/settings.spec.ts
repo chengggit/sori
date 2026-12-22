@@ -173,6 +173,27 @@ test("General appearance selection persists across reloads", async ({ page }) =>
   await expect(page.getByRole("combobox", { name: "Appearance", exact: true })).toHaveText("Dark");
 });
 
+test("word highlighting is enabled by default and its setting persists", async ({ page }) => {
+  await seed(page);
+  const toggle = page.getByRole("switch", { name: "Highlight saved and known words" });
+  await expect(toggle).toBeChecked();
+  const label = page.getByTestId("reading-settings").getByText("Highlight saved and known words", {
+    exact: true,
+  });
+  const labelBox = (await label.boundingBox())!;
+  const toggleBox = (await toggle.boundingBox())!;
+  expect(toggleBox.x).toBeGreaterThan(labelBox.x + labelBox.width);
+  const hintBox = (await page.getByTestId("reading-settings").locator(".hint").boundingBox())!;
+  expect(hintBox.x).toBeCloseTo(labelBox.x, 0);
+  expect(hintBox.x + hintBox.width).toBeLessThanOrEqual(toggleBox.x);
+  await toggle.click();
+  expect(await page.evaluate(() => localStorage.getItem("sori-highlight-words"))).toBe("false");
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Highlight saved and known words" })).not.toBeChecked();
+  await page.getByRole("switch", { name: "Highlight saved and known words" }).click();
+  expect(await page.evaluate(() => localStorage.getItem("sori-highlight-words"))).toBe("true");
+});
+
 test("settings section headings sit the same distance above their controls", async ({ page }) => {
   await seed(page);
   const headingControlGap = async (

@@ -20,6 +20,7 @@
   import { persistUi, ui } from "$lib/ui-state.svelte";
   import { startAutoHideScrollbars } from "$lib/scrollbars";
   import ReviewTabs from "$lib/review/ReviewTabs.svelte";
+  import { wordHighlights } from "$lib/vocabulary/highlights.svelte";
 
   let homeRequest = $state({ query: "", sequence: 0 });
   const homeDiscovery = new Discovery();
@@ -72,6 +73,7 @@
 
   onMount(() => {
     const stopScrollbars = startAutoHideScrollbars();
+    const stopHighlights = wordHighlights.start();
     const onHashChange = () => {
       route = location.hash;
     };
@@ -82,6 +84,7 @@
     window.addEventListener("hashchange", onHashChange);
     media.addEventListener("change", onThemeChange);
     return () => {
+      stopHighlights();
       stopScrollbars();
       window.removeEventListener("hashchange", onHashChange);
       media.removeEventListener("change", onThemeChange);

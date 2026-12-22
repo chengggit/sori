@@ -12,6 +12,8 @@ look up words as you go, and save them with the context you found them in.
   uploads from your channels on Home.
 - **Explore words** with local Korean morphological analysis, definitions, and dictionaries.
 - **Collect vocabulary** with meanings, notes, tags, and the context you found it in.
+- **See your vocabulary in context** with saved words colored blue and known words
+  colored green while reading, watching transcripts, and following captions.
 - **Pick up where you left off** with saved reading and playback progress.
 
 Your library, vocabulary, and progress are stored locally. Reading, playback,

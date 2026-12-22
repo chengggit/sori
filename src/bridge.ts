@@ -43,6 +43,7 @@ export type Command =
   | "vocabulary:save"
   | "vocabulary:find"
   | "vocabulary:edit"
+  | "vocabulary:lexicon"
   | "vocabulary:remove"
   | "vocabulary:create"
   | "vocabulary:export"

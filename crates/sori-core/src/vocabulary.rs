@@ -412,6 +412,52 @@ pub fn list(database: &Connection) -> Result<Vec<VocabularyEntry>, String> {
         .map_err(|error| error.to_string())
 }
 
+/// Compact vocabulary view used to mark saved and known words in content.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LexiconEntry {
+    pub word: String,
+    pub normalized_form: Option<String>,
+    pub status: LexiconStatus,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LexiconStatus {
+    Learning,
+    Known,
+}
+
+pub fn lexicon(database: &Connection) -> Result<Vec<LexiconEntry>, String> {
+    let mut statement = database
+        .prepare(
+            "SELECT v.word, v.normalized_form, r.interval_seconds
+             FROM vocabulary v
+             LEFT JOIN vocabulary_review r ON r.vocabulary_id = v.id
+             ORDER BY v.id",
+        )
+        .map_err(|error| error.to_string())?;
+    let rows = statement
+        .query_map([], |row| {
+            let word: String = row.get(0)?;
+            let normalized_form: Option<String> = row.get(1)?;
+            let interval_seconds: Option<i64> = row.get(2)?;
+            Ok(LexiconEntry {
+                word,
+                normalized_form,
+                status: if interval_seconds.is_some_and(|seconds| seconds >= KNOWN_INTERVAL_SECONDS)
+                {
+                    LexiconStatus::Known
+                } else {
+                    LexiconStatus::Learning
+                },
+            })
+        })
+        .map_err(|error| error.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.to_string())
+}
+
 pub fn remove(database: &Connection, id: i64) -> Result<(), String> {
     database
         .execute("DELETE FROM vocabulary WHERE id = ?1", [id])
@@ -427,6 +473,8 @@ const NEW_CARDS_PER_DAY_SETTING: &str = "review_new_cards_per_day";
 const SESSION_LIMIT_SETTING: &str = "review_session_limit";
 
 const DAY_SECONDS: i64 = 86_400;
+/// A reviewed word is treated as known once its current interval reaches 21 days.
+const KNOWN_INTERVAL_SECONDS: i64 = 21 * DAY_SECONDS;
 const HARD_SECONDS: i64 = 12 * 3_600;
 const RELEARN_SECONDS: i64 = 600;
 const LAST_GRADE_SETTING: &str = "review_last_grade";
@@ -1694,6 +1742,54 @@ mod tests {
             definition: None,
             tags: vec![],
         }
+    }
+
+    #[test]
+    fn lexicon_reports_learning_and_known_words() {
+        let database = database();
+        assert!(lexicon(&database).unwrap().is_empty());
+        let saved = save(&database, selection()).unwrap();
+        let entry = lexicon(&database).unwrap().pop().unwrap();
+        assert_eq!(
+            entry,
+            LexiconEntry {
+                word: "갔어요".into(),
+                normalized_form: Some("가다".into()),
+                status: LexiconStatus::Learning,
+            }
+        );
+
+        // An initial Good interval is still below the known threshold.
+        review_grade_at(&database, saved.id, Grade::Good, 1_000).unwrap();
+        assert_eq!(
+            lexicon(&database).unwrap()[0].status,
+            LexiconStatus::Learning
+        );
+
+        // The threshold is inclusive, and an overdue word stays known.
+        let mut state = read_review(&database, saved.id).unwrap().unwrap();
+        state.interval_seconds = KNOWN_INTERVAL_SECONDS;
+        state.due_at = Some(1);
+        write_review(&database, &state).unwrap();
+        assert_eq!(lexicon(&database).unwrap()[0].status, LexiconStatus::Known);
+
+        state.interval_seconds = KNOWN_INTERVAL_SECONDS - 1;
+        write_review(&database, &state).unwrap();
+        assert_eq!(
+            lexicon(&database).unwrap()[0].status,
+            LexiconStatus::Learning
+        );
+
+        // A lapse returns a known word to the learning tier.
+        state.interval_seconds = KNOWN_INTERVAL_SECONDS * 2;
+        state.repetitions = 3;
+        write_review(&database, &state).unwrap();
+        assert_eq!(lexicon(&database).unwrap()[0].status, LexiconStatus::Known);
+        review_grade_at(&database, saved.id, Grade::Again, 10_000).unwrap();
+        assert_eq!(
+            lexicon(&database).unwrap()[0].status,
+            LexiconStatus::Learning
+        );
     }
 
     #[test]

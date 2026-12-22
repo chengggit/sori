@@ -45,6 +45,12 @@
   --review-grade-hard: oklch(0.65 0.16 62);
   --review-grade-good: oklch(0.55 0.14 145);
   --review-grade-easy: oklch(0.55 0.16 255);
+  --highlight-saved: oklch(0.48 0.13 255);
+  --highlight-known: oklch(0.469 0.114 131);
+  --highlight-saved-on-dark: oklch(0.78 0.1 250);
+  --highlight-known-on-dark: oklch(0.8 0.12 140);
+  --highlight-saved-paper: oklch(0.62 0.14 255 / 0.22);
+  --highlight-known-paper: oklch(0.62 0.12 145 / 0.22);
   --radius-sm: 8px;
   --radius: 12px;
   --radius-md: 10px;
@@ -85,4 +91,10 @@
   --review-grade-hard: oklch(0.78 0.15 75);
   --review-grade-good: oklch(0.76 0.13 145);
   --review-grade-easy: oklch(0.72 0.13 250);
+  --highlight-saved: oklch(0.76 0.11 250);
+  --highlight-known: oklch(0.772 0.108 130);
+  --highlight-saved-on-dark: oklch(0.78 0.1 250);
+  --highlight-known-on-dark: oklch(0.8 0.12 140);
+  --highlight-saved-paper: oklch(0.62 0.14 255 / 0.22);
+  --highlight-known-paper: oklch(0.62 0.12 145 / 0.22);
 }

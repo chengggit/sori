@@ -69,9 +69,12 @@ async function seed(page: Page, youtube = false) {
     const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     (window as any).sori = {
       onEvent: (_channel: string, listener: any) => {
-        (window as any).watchEvent = listener;
+        const listeners: any[] = ((window as any).watchListeners ??= []);
+        listeners.push(listener);
+        (window as any).watchEvent = (payload: any) => listeners.forEach((entry) => entry(payload));
         return () => {
-          (window as any).watchEvent = null;
+          const index = listeners.indexOf(listener);
+          if (index >= 0) listeners.splice(index, 1);
         };
       },
       invoke: async (channel: string, command: any, payload: any) => {
@@ -124,9 +127,53 @@ async function seed(page: Page, youtube = false) {
         if (name === "video:removeTranscript") text = {};
         if (name === "analyzeText")
           data = [
-            { form: "학교", tag: "NNG", start: 0, end: 2, surface: "학교" },
-            { form: "에", tag: "JKB", start: 2, end: 3, surface: "에" },
+            {
+              form: "학교",
+              tag: "NNG",
+              start: 0,
+              end: 2,
+              surface: "학교",
+              wordIndex: 0,
+              sentenceIndex: 0,
+            },
+            {
+              form: "에",
+              tag: "JKB",
+              start: 2,
+              end: 3,
+              surface: "에",
+              wordIndex: 0,
+              sentenceIndex: 0,
+            },
+            {
+              form: "가",
+              tag: "VV",
+              start: 4,
+              end: 5,
+              surface: "갔",
+              wordIndex: 1,
+              sentenceIndex: 0,
+            },
+            {
+              form: "았",
+              tag: "EP",
+              start: 5,
+              end: 6,
+              surface: "어",
+              wordIndex: 1,
+              sentenceIndex: 0,
+            },
+            {
+              form: "어요",
+              tag: "EF",
+              start: 6,
+              end: 7,
+              surface: "요",
+              wordIndex: 1,
+              sentenceIndex: 0,
+            },
           ];
+        if (name === "vocabulary:lexicon") data = (window as any).watchLexicon ?? null;
         if (name === "dictionary:settings") data = { provider: "wiktionary" };
         if (name === "dictionary:lookup")
           data = [
@@ -259,6 +306,45 @@ test("switching local subtitle tracks refreshes tokenized text", async ({ page }
   await expect(page.getByTestId("primary-caption")).not.toContainText("학교에");
   await expect(page.getByTestId("transcript")).toContainText("대안 자막입니다.");
   await expect(page.getByTestId("transcript")).not.toContainText("학교에");
+});
+
+test("captions and transcripts color saved and known words for the dark overlay", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).watchLexicon = [
+      { word: "학교", normalizedForm: null, status: "learning" },
+      { word: "갔어요", normalizedForm: "가다", status: "known" },
+    ];
+  });
+  await seed(page);
+  const caption = page.getByTestId("primary-caption");
+  const learning = caption.getByRole("button", { name: "Analyze 학교에" });
+  const known = caption.getByRole("button", { name: "Analyze 갔어요" });
+  await expect(learning).toHaveAttribute("data-highlight", "learning");
+  await expect(known).toHaveAttribute("data-highlight", "known");
+  const tokenColor = (name: string) =>
+    page.evaluate((variable) => {
+      const probe = document.createElement("span");
+      probe.style.color = `var(${variable})`;
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    }, name);
+  expect(await learning.evaluate((el) => getComputedStyle(el).color)).toBe(
+    await tokenColor("--highlight-saved-on-dark"),
+  );
+  expect(await known.evaluate((el) => getComputedStyle(el).color)).toBe(
+    await tokenColor("--highlight-known-on-dark"),
+  );
+  const transcript = page.getByTestId("transcript");
+  await expect(transcript.getByRole("button", { name: "Analyze 학교에" }).first()).toHaveAttribute(
+    "data-highlight",
+    "learning",
+  );
+  await expect(transcript.getByRole("button", { name: "Analyze 갔어요" }).first()).toHaveAttribute(
+    "data-highlight",
+    "known",
+  );
 });
 
 test("caption lookup pauses and resumes playback; full sidebar saves video context", async ({

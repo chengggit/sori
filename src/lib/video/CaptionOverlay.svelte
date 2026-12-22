@@ -96,6 +96,8 @@
     border-radius: 10px;
   }
   .caption {
+    --highlight-saved: var(--highlight-saved-on-dark);
+    --highlight-known: var(--highlight-known-on-dark);
     color: white;
     text-align: center;
     white-space: pre-wrap;
