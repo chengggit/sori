@@ -20,7 +20,7 @@
     <h2 class="type-content-card-title">Reading</h2>
     <div class="field">
       <Checkbox label="Highlight saved and known words" bind:checked={ui.highlightWords} />
-      <p class="hint type-hint">
+      <p class="reading-hint hint type-hint">
         Saved words are colored blue; known words (reviewed with an interval of 21 days or more) are
         colored green.
       </p>
@@ -32,5 +32,8 @@
   .general-settings {
     display: grid;
     gap: 24px;
+  }
+  .reading-hint {
+    padding-inline-start: 26px;
   }
 </style>
