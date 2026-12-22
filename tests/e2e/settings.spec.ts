@@ -185,6 +185,7 @@ test("word highlighting is enabled by default and its setting persists", async (
   expect(toggleBox.x).toBeGreaterThan(labelBox.x + labelBox.width);
   const hintBox = (await page.getByTestId("reading-settings").locator(".hint").boundingBox())!;
   expect(hintBox.x).toBeCloseTo(labelBox.x, 0);
+  expect(hintBox.x + hintBox.width).toBeLessThanOrEqual(toggleBox.x);
   await toggle.click();
   expect(await page.evaluate(() => localStorage.getItem("sori-highlight-words"))).toBe("false");
   await page.reload();
