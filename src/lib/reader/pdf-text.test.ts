@@ -24,7 +24,11 @@ it("chunks dense Unicode pages within the native limit and restores page-wide UT
   );
   const ranges = await pdfWordRanges(text);
   expect(ranges).toEqual(
-    [...text.matchAll(/학교/g)].map((match) => ({ start: match.index, end: match.index + 2 })),
+    [...text.matchAll(/학교/g)].map((match) => ({
+      start: match.index,
+      end: match.index + 2,
+      terms: ["학교"],
+    })),
   );
   expect(analyze.mock.calls.length).toBeGreaterThan(1);
   for (const [passage] of analyze.mock.calls) {

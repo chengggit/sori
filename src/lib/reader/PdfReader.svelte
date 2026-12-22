@@ -13,9 +13,11 @@
   import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
   import "pdfjs-dist/web/pdf_viewer.css";
   import { sentenceContext } from "$lib/text";
+  import { ui } from "$lib/ui-state.svelte";
+  import { wordHighlights } from "$lib/vocabulary/highlights.svelte";
+  import { termsHighlightTier, type HighlightIndex } from "$lib/vocabulary/highlighting";
   import { pdfViewActive } from "./pdf-view";
-  import { pdfWordRanges } from "./pdf-text";
-  import type { WordRange } from "./tokens";
+  import { pdfWordRanges, type PdfWordRange } from "./pdf-text";
   GlobalWorkerOptions.workerSrc = workerSrc;
   let {
     documentId,
@@ -58,8 +60,15 @@
     task?: RenderTask;
     layer?: TextLayer;
     page?: PDFPageProxy;
+    words?: { span: HTMLElement; ranges: PdfWordRange[] }[];
+    washLayer?: HTMLDivElement;
   };
   let slots: PageSlot[] = [];
+  $effect(() => {
+    const enabled = ui.highlightWords;
+    const index = wordHighlights.index;
+    for (const slot of slots) drawWashes(slot, enabled, index);
+  });
   // Page scheduling bookkeeping for the imperative pdf.js layout.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   let wanted = new Set<number>();
@@ -126,6 +135,38 @@
       void task.destroy();
     };
   });
+  function drawWashes(slot: PageSlot, enabled: boolean, index: HighlightIndex) {
+    const layer = slot.washLayer;
+    if (!layer) return;
+    layer.replaceChildren();
+    if (!enabled || !index.size) return;
+    const bounds = slot.host.getBoundingClientRect();
+    if (!slot.host.offsetWidth || !slot.host.offsetHeight) return;
+    const scaleX = bounds.width / slot.host.offsetWidth;
+    const scaleY = bounds.height / slot.host.offsetHeight;
+    for (const { span, ranges } of slot.words ?? []) {
+      const node = span.firstChild;
+      if (!(node instanceof Text)) continue;
+      for (const word of ranges) {
+        const tier = termsHighlightTier(word.terms, index);
+        if (!tier || word.end > node.length) continue;
+        const range = document.createRange();
+        range.setStart(node, word.start);
+        range.setEnd(node, word.end);
+        for (const rect of range.getClientRects()) {
+          if (!rect.width || !rect.height) continue;
+          const box = document.createElement("div");
+          box.className = "pdf-word-wash";
+          box.dataset.highlight = tier;
+          box.style.left = `${(rect.left - bounds.left) / scaleX}px`;
+          box.style.top = `${(rect.top - bounds.top) / scaleY}px`;
+          box.style.width = `${rect.width / scaleX}px`;
+          box.style.height = `${rect.height / scaleY}px`;
+          layer.append(box);
+        }
+      }
+    }
+  }
   function releasePage(slot: PageSlot) {
     slot.version++;
     slot.rendered = false;
@@ -133,6 +174,8 @@
     slot.layer?.cancel();
     slot.task = undefined;
     slot.layer = undefined;
+    slot.words = undefined;
+    slot.washLayer = undefined;
     for (const canvas of slot.host.querySelectorAll("canvas")) canvas.width = canvas.height = 0;
     slot.host.replaceChildren();
     slot.page?.cleanup();
@@ -267,9 +310,14 @@
     slot.layer = textLayer;
     await textLayer.render();
     if (!isCurrent()) return;
+    const washLayer = document.createElement("div");
+    washLayer.className = "pdf-wash-layer";
+    washLayer.setAttribute("aria-hidden", "true");
+    host.append(washLayer);
+    slot.washLayer = washLayer;
     // Per-page word lookup for DOM text spans; not reactive state.
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
-    const clickable = new Map<HTMLElement, WordRange[]>();
+    const clickable = new Map<HTMLElement, PdfWordRange[]>();
     const lineStarts: number[] = [];
     const pageText = textLayer.textDivs.map((span) => span.textContent ?? "").join("\n");
     // Include attached numeric prefixes in the clickable Korean ranges.
@@ -277,17 +325,19 @@
       .then((ranges) => {
         if (!isCurrent()) return;
         let offset = 0;
+        const words: { span: HTMLElement; ranges: PdfWordRange[] }[] = [];
         textLayer.textDivs.forEach((span, spanIndex) => {
           const end = offset + (span.textContent?.length ?? 0);
           lineStarts[spanIndex] = offset;
-          clickable.set(
-            span,
-            ranges
-              .filter((range) => range.start >= offset && range.end <= end)
-              .map((range) => ({ start: range.start - offset, end: range.end - offset })),
-          );
+          const spanRanges = ranges
+            .filter((range) => range.start >= offset && range.end <= end)
+            .map((range) => ({ ...range, start: range.start - offset, end: range.end - offset }));
+          clickable.set(span, spanRanges);
+          if (spanRanges.length) words.push({ span, ranges: spanRanges });
           offset = end + 1;
         });
+        slot.words = words;
+        drawWashes(slot, ui.highlightWords, wordHighlights.index);
       })
       .catch((cause) => {
         if (isCurrent()) error = String(cause);
@@ -529,6 +579,21 @@
   }
   .pdf-pages :global(.textLayer span) {
     cursor: inherit;
+  }
+  .pdf-pages :global(.pdf-wash-layer) {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .pdf-pages :global(.pdf-word-wash) {
+    position: absolute;
+    background: var(--highlight-saved-paper);
+    mix-blend-mode: multiply;
+  }
+  .pdf-pages :global(.pdf-word-wash[data-highlight="known"]) {
+    background: var(--highlight-known-paper);
   }
   .pdf-pages :global(.pdf-word-hover) {
     position: absolute;

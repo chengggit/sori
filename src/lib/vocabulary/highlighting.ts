@@ -27,18 +27,29 @@ export function buildHighlightIndex(
   return index;
 }
 
+/** Normalized lookup terms for a clickable Korean word block. */
+export function wordHighlightTerms(text: string, morphemes: KoreanToken[]) {
+  if (!morphemes.length) return [];
+  return wholeWordTerms(text, morphemes).map(normalizeTerm);
+}
+
+/** Match normalized word terms against the saved-word index. */
+export function termsHighlightTier(terms: string[], index: HighlightIndex): HighlightTier | null {
+  if (!index.size) return null;
+  let tier: HighlightTier | null = null;
+  for (const term of terms) {
+    const matched = index.get(term);
+    if (matched === "known") return "known";
+    if (matched === "learning") tier = "learning";
+  }
+  return tier;
+}
+
 /** Find the highlight tier for a clickable Korean word block. */
 export function highlightTier(
   text: string,
   morphemes: KoreanToken[],
   index: HighlightIndex,
 ): HighlightTier | null {
-  if (!index.size || !morphemes.length) return null;
-  let tier: HighlightTier | null = null;
-  for (const term of wholeWordTerms(text, morphemes)) {
-    const matched = index.get(normalizeTerm(term));
-    if (matched === "known") return "known";
-    if (matched === "learning") tier = "learning";
-  }
-  return tier;
+  return termsHighlightTier(wordHighlightTerms(text, morphemes), index);
 }
