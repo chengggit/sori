@@ -173,6 +173,20 @@ test("General appearance selection persists across reloads", async ({ page }) =>
   await expect(page.getByRole("combobox", { name: "Appearance", exact: true })).toHaveText("Dark");
 });
 
+test("word highlighting is enabled by default and its setting persists", async ({ page }) => {
+  await seed(page);
+  const toggle = page.getByRole("checkbox", { name: "Highlight saved and known words" });
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  expect(await page.evaluate(() => localStorage.getItem("sori-highlight-words"))).toBe("false");
+  await page.reload();
+  await expect(
+    page.getByRole("checkbox", { name: "Highlight saved and known words" }),
+  ).not.toBeChecked();
+  await page.getByRole("checkbox", { name: "Highlight saved and known words" }).check();
+  expect(await page.evaluate(() => localStorage.getItem("sori-highlight-words"))).toBe("true");
+});
+
 test("settings section headings sit the same distance above their controls", async ({ page }) => {
   await seed(page);
   const headingControlGap = async (

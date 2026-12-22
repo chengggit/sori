@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tokenizeText } from "$lib/nlp/tokenization";
   import { normalizeDisplayText } from "$lib/text";
+  import { wordHighlights } from "$lib/vocabulary/highlights.svelte";
   import { tokenBlocks, type TokenBlock } from "./tokens";
 
   let {
@@ -68,6 +69,7 @@
           tabindex="0"
           class="cursor-pointer text-inherit decoration-2 hover:text-primary hover:underline hover:decoration-dotted hover:underline-offset-4 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring aria-pressed:text-primary aria-pressed:underline aria-pressed:decoration-dotted aria-pressed:underline-offset-4"
           data-testid={`token-${start + block.start}`}
+          data-highlight={wordHighlights.tier(block.text, block.morphemes) ?? undefined}
           aria-label={`Analyze ${block.text}`}
           aria-pressed={selectedStart === start + block.start}
           onclick={() => onToken({ ...block, start: start + block.start, end: start + block.end })}
@@ -93,3 +95,12 @@
       </button>
     </span>{/if}
 </span>
+
+<style>
+  span[data-highlight="learning"]:not(:hover):not([aria-pressed="true"]) {
+    color: var(--highlight-saved);
+  }
+  span[data-highlight="known"]:not(:hover):not([aria-pressed="true"]) {
+    color: var(--highlight-known);
+  }
+</style>
