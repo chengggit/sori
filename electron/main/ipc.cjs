@@ -4,6 +4,7 @@ const { stat, readFile, writeFile } = require("node:fs/promises");
 const { basename, join } = require("node:path");
 const { promisify } = require("node:util");
 const { toolPath } = require("./runtime.cjs");
+const { checkForUpdates } = require("./updates.cjs");
 const {
   exposeVideo,
   releaseVideo,
@@ -28,6 +29,8 @@ module.exports = function registerIpc(handle, native) {
   require("./dictionary-view.cjs")(handle);
   const captions = require("./captions.cjs");
   handle("app:ping", () => ({ ok: true, data: "pong", error: "" }));
+  handle("app:version", () => ({ version: app.getVersion(), development: !app.isPackaged }));
+  handle("updates:check", () => checkForUpdates());
   handle("captions:tracks", (_event, payload) => captions.tracks(payload?.id));
   handle("captions:fetch", (_event, payload) =>
     captions.fetch(payload?.id, payload?.language, payload?.generated),

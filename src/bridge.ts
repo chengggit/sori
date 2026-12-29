@@ -1,5 +1,7 @@
 export type Command =
   | "app:ping"
+  | "app:version"
+  | "updates:check"
   | "dictionary:view"
   | "core:invoke"
   | "captions:tracks"
