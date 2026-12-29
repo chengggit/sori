@@ -97,7 +97,9 @@ npm run checksums  # hashes files in release/; does not build or publish
    hashes must match each platform manifest kept with the run artifacts
    (they share a filename, so verify each platform separately).
 6. Publish the draft when ready. Publishing stays manual on purpose: nothing
-   becomes public until a maintainer publishes it.
+   becomes public until a maintainer publishes it. Update checks read GitHub's
+   `/releases/latest`, so the published release must be a normal (not draft or
+   prerelease) release with a `v*` version tag.
 
 ## Before publishing
 

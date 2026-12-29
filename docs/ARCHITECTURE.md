@@ -6,11 +6,11 @@ services). The module map is in [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
 ## Ownership
 
-| Owner                       | Responsibility                                                                                            |
-| --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Svelte renderer (`src/`)    | Presentation and interaction                                                                              |
-| Electron main (`electron/`) | Desktop lifecycle and native integration: windows, IPC, protocols, dialogs, caption fetching              |
-| Rust core (`crates/`)       | Application logic, persistence, Kiwi analysis and services for documents, media, dictionaries and YouTube |
+| Owner                       | Responsibility                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Svelte renderer (`src/`)    | Presentation and interaction                                                                                 |
+| Electron main (`electron/`) | Desktop lifecycle and native integration: windows, IPC, protocols, dialogs, caption fetching, release checks |
+| Rust core (`crates/`)       | Application logic, persistence, Kiwi analysis and services for documents, media, dictionaries and YouTube    |
 
 SQLite is the Rust core's persistence store, not a separate owner. napi-rs
 (`crates/sori-node/`) is the JSON command bridge between Electron main and the
@@ -96,13 +96,14 @@ Rust keeps only bounded subprocess output.
 
 ## Renderer-owned state
 
-| Area                | Owner                                                                 | Boundary                                                                                                                                                                                                                               |
-| ------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Settings / welcome  | `SettingsContent.svelte`, `lib/onboarding`                            | Dictionary provider order/enablement, review limits and vocabulary backup live in Rust `app_settings`/SQLite. Only UI preferences are persisted in the renderer. Mutations emit `settings-changed` or `library-changed` notifications. |
-| Analysis            | `AnalysisPanel.svelte`, `analysis/state.svelte.ts`, `WordForm.svelte` | Superseded requests discarded; enabled dictionary providers are tried in priority order until one has a definition. Storage rules stay in Rust.                                                                                        |
-| Explore / discovery | Subscriptions and Discovery models                                    | Search results are in-memory; SQLite writes go through Rust commands. Feed ordering and the stored Shuffle/Newest preference live in `lib/youtube/feed.ts` and `feed-order.ts`.                                                        |
-| History             | `lib/history`                                                         | Sorts native watch timestamps; display titles and YouTube artwork are derived in the renderer, while Rust lookups enrich duration and local thumbnail presence. Missing local media stays listed with an error.                        |
-| Word highlighting   | `lib/vocabulary/highlights.svelte.ts`, `highlighting.ts`              | Reads the compact `vocabulary:lexicon` core view (saved forms plus learning/known status), keeps the strongest tier per form, and refreshes on `library-changed`. Matching reuses Kiwi tokenization and whole-word lookup terms.       |
+| Area                | Owner                                                                 | Boundary                                                                                                                                                                                                                                                                                                 |
+| ------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings / welcome  | `SettingsContent.svelte`, `lib/onboarding`                            | Dictionary provider order/enablement, review limits and vocabulary backup live in Rust `app_settings`/SQLite. Only UI preferences are persisted in the renderer. Mutations emit `settings-changed` or `library-changed` notifications.                                                                   |
+| Analysis            | `AnalysisPanel.svelte`, `analysis/state.svelte.ts`, `WordForm.svelte` | Superseded requests discarded; enabled dictionary providers are tried in priority order until one has a definition. Storage rules stay in Rust.                                                                                                                                                          |
+| Explore / discovery | Subscriptions and Discovery models                                    | Search results are in-memory; SQLite writes go through Rust commands. Feed ordering and the stored Shuffle/Newest preference live in `lib/youtube/feed.ts` and `feed-order.ts`.                                                                                                                          |
+| History             | `lib/history`                                                         | Sorts native watch timestamps; display titles and YouTube artwork are derived in the renderer, while Rust lookups enrich duration and local thumbnail presence. Missing local media stays listed with an error.                                                                                          |
+| Word highlighting   | `lib/vocabulary/highlights.svelte.ts`, `highlighting.ts`              | Reads the compact `vocabulary:lexicon` core view (saved forms plus learning/known status), keeps the strongest tier per form, and refreshes on `library-changed`. Matching reuses Kiwi tokenization and whole-word lookup terms.                                                                         |
+| Updates             | `lib/updates/state.svelte.ts`, `UpdateNotice.svelte`                  | Electron main fetches GitHub's latest published release and compares versions. The renderer owns the automatic-check preference (default on, once per 24h), last-checked timestamp and dismissed version in localStorage; auto-check skips development builds, and notices appear in the sidebar footer. |
 
 The KRDict website view keeps a separate session; other embedded dictionary
 frames are HTTPS iframes with an Open in browser fallback. IPC and managed
