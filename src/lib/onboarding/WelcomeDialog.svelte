@@ -90,7 +90,7 @@
   }
   function finish() {
     finishWelcome();
-    if (model.step === 2) void discovery.refresh();
+    if (model.step >= 2) void discovery.refresh();
   }
 </script>
 
@@ -119,16 +119,26 @@
       <div bind:this={content} inert={moving} data-testid="welcome-step">
         <Sheet.Header class="p-6 pb-4">
           <p class="mb-2 type-meta">
-            Step {model.step} of 2 · {model.step === 1 ? "Your content" : "Subscriptions · Optional"}
+            Step {model.step} of 3 · {model.step === 1
+              ? "Your content"
+              : model.step === 2
+                ? "Subscriptions · Optional"
+                : "Updates · Optional"}
           </p>
           <Sheet.Title size="lg">
-            {model.step === 1 ? "Welcome to Sori" : "Build your video feed"}
-          </Sheet.Title>
-          <Sheet.Description>
             {model.step === 1
-              ? "Learn Korean with your own documents and videos. Reading, playback and saved vocabulary work offline."
-              : "Add a channel link or @handle to see its videos on Home. You can add more channels later."}
-          </Sheet.Description>
+              ? "Welcome to Sori"
+              : model.step === 2
+                ? "Build your video feed"
+                : "Stay up to date"}
+          </Sheet.Title>
+          {#if model.step < 3}
+            <Sheet.Description>
+              {model.step === 1
+                ? "Learn Korean with your own documents and videos. Reading, playback and saved vocabulary work offline."
+                : "Add a channel link or @handle to see its videos on Home. You can add more channels later."}
+            </Sheet.Description>
+          {/if}
         </Sheet.Header>
         {#if model.step === 1 && model.documentOpen}
           <form
@@ -195,11 +205,12 @@
           {#if model.importMessage}<p role="status" class="px-6 pb-4 type-body text-muted-foreground">
               {model.importMessage}
             </p>{/if}
-        {:else}
+        {:else if model.step === 2}
           <SubscriptionsContent model={model.subscriptions} />
+        {:else}
           <div class="welcome-updates" data-testid="welcome-updates">
             <div class="welcome-updates-copy">
-              <span class="type-label">Check for updates automatically</span>
+              <span class="type-content-card-title">Check for updates automatically</span>
               <p class="hint type-hint">
                 Checks GitHub Releases once a day. You can change this in Settings.
               </p>
@@ -228,19 +239,16 @@
           >
             Back
           </Button>{/if}
-        {#if model.step === 1 && !model.documentOpen}<Button
-            disabled={model.busy || moving}
-            onclick={() => changeStep(2)}
-          >
-            Next<ArrowRight size={16} />
-          </Button>
-        {:else}<Button
+        {#if model.step === 3 || (model.step === 1 && model.documentOpen)}<Button
             disabled={model.busy || moving}
             onclick={() => {
               finish();
             }}
           >
             Finish
+          </Button>
+        {:else}<Button disabled={model.busy || moving} onclick={() => changeStep(model.step + 1)}>
+            Next<ArrowRight size={16} />
           </Button>{/if}
       </div>
     </div>
@@ -260,7 +268,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
     gap: 16px;
-    padding: 0 24px 20px;
+    padding: 0 24px 24px;
   }
   .welcome-updates-copy {
     display: grid;

@@ -87,8 +87,15 @@ test("imports stay in welcome and allow continuing setup", async ({ page }) => {
 test("last onboarding step includes the update-check toggle and persists it", async ({ page }) => {
   await seed(page);
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Build your video feed", exact: true });
+  const subscriptions = page.getByRole("dialog", { name: "Build your video feed", exact: true });
+  await expect(subscriptions).toBeVisible();
+  await expect(
+    subscriptions.getByRole("switch", { name: "Check for updates automatically" }),
+  ).toHaveCount(0);
+  await subscriptions.getByRole("button", { name: "Next", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Stay up to date", exact: true });
   await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Step 3 of 3");
   const toggle = dialog.getByRole("switch", { name: "Check for updates automatically" });
   await expect(toggle).toBeChecked();
   await expect(dialog.getByTestId("welcome-updates")).toContainText(
@@ -128,7 +135,9 @@ test("optional subscription step retries failures, adds a channel and finishes s
     ),
   );
   expect(keyCalls).toEqual([]);
-  await subscriptions.getByRole("button", { name: "Finish", exact: true }).click();
+  await subscriptions.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Stay up to date", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -136,7 +145,7 @@ test("optional subscription step retries failures, adds a channel and finishes s
 
 test("welcome fits light, dark, narrow and zoomed layouts", async ({ page }) => {
   await seed(page);
-  for (const step of [1, 2]) {
+  for (const step of [1, 2, 3]) {
     for (const [theme, width] of [
       ["light", 1200],
       ["dark", 420],
@@ -154,7 +163,7 @@ test("welcome fits light, dark, narrow and zoomed layouts", async ({ page }) => 
       expect(box!.width).toBeLessThanOrEqual(width);
       await expect(page.getByRole("button", { name: "Skip setup", exact: true })).toBeInViewport();
     }
-    if (step === 1) await page.getByRole("button", { name: "Next", exact: true }).click();
+    if (step < 3) await page.getByRole("button", { name: "Next", exact: true }).click();
   }
   await page.keyboard.press("Control+Shift+Equal");
   await expect(page.getByRole("button", { name: "Skip setup", exact: true })).toBeInViewport();
@@ -170,6 +179,8 @@ test("optional subscriptions step can be skipped and finished", async ({ page })
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Build your video feed", exact: true })).toBeVisible();
   await expect(page.getByText(/API key/i)).toHaveCount(0);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Stay up to date", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
@@ -267,6 +278,8 @@ test("welcome requires Skip or Finish instead of Escape or outside clicks", asyn
   await page.keyboard.press("Escape");
   await page.mouse.click(5, 5);
   await expect(page.getByRole("dialog", { name: "Build your video feed", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Stay up to date", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Skip setup", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
