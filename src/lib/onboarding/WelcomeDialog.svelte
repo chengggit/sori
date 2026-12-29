@@ -4,8 +4,10 @@
   import * as Sheet from "$lib/components/ui/sheet";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
+  import { Switch } from "$lib/components/ui/switch";
   import SubscriptionsContent from "$lib/youtube/SubscriptionsContent.svelte";
   import type { Discovery } from "$lib/home/discovery.svelte";
+  import { ui } from "$lib/ui-state.svelte";
   import { finishWelcome, welcome, WelcomeModel } from "./state.svelte";
 
   let { discovery, onClosed }: { discovery: Discovery; onClosed: () => void } = $props();
@@ -195,6 +197,21 @@
             </p>{/if}
         {:else}
           <SubscriptionsContent model={model.subscriptions} />
+          <div class="welcome-updates" data-testid="welcome-updates">
+            <div class="welcome-updates-copy">
+              <span class="type-label">Check for updates automatically</span>
+              <p class="hint type-hint">
+                Checks GitHub Releases once a day. You can change this in Settings.
+              </p>
+            </div>
+            <div class="welcome-updates-toggle">
+              <Switch
+                label="Check for updates automatically"
+                showLabel={false}
+                bind:checked={ui.checkUpdatesAutomatically}
+              />
+            </div>
+          </div>
         {/if}
       </div>
     </div>
@@ -237,5 +254,16 @@
   }
   .welcome-viewport :global([data-slot="sheet-title"]:focus) {
     outline: none;
+  }
+  .welcome-updates {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 16px;
+    padding: 0 24px 20px;
+  }
+  .welcome-updates-copy {
+    display: grid;
+    gap: 4px;
   }
 </style>
