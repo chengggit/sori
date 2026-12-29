@@ -21,6 +21,7 @@
   import { startAutoHideScrollbars } from "$lib/scrollbars";
   import ReviewTabs from "$lib/review/ReviewTabs.svelte";
   import { wordHighlights } from "$lib/vocabulary/highlights.svelte";
+  import { updates } from "$lib/updates/state.svelte";
 
   let homeRequest = $state({ query: "", sequence: 0 });
   const homeDiscovery = new Discovery();
@@ -74,6 +75,7 @@
   onMount(() => {
     const stopScrollbars = startAutoHideScrollbars();
     const stopHighlights = wordHighlights.start();
+    const stopUpdates = updates.start();
     const onHashChange = () => {
       route = location.hash;
     };
@@ -85,6 +87,7 @@
     media.addEventListener("change", onThemeChange);
     return () => {
       stopHighlights();
+      stopUpdates();
       stopScrollbars();
       window.removeEventListener("hashchange", onHashChange);
       media.removeEventListener("change", onThemeChange);

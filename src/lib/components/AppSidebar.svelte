@@ -4,6 +4,7 @@
   import * as Sidebar from "$lib/components/ui/sidebar";
   import { reviewSummary } from "$lib/library/commands";
   import { platform } from "../../platform";
+  import UpdateNotice from "$lib/updates/UpdateNotice.svelte";
 
   let { page, openSettings }: { page: string; openSettings: () => void } = $props();
   const sidebar = Sidebar.useSidebar();
@@ -90,6 +91,7 @@
 
   <Sidebar.Footer class="px-4 pb-8 group-data-[collapsible=icon]:px-2">
     <Sidebar.Menu>
+      <UpdateNotice />
       <Sidebar.MenuItem>
         <Sidebar.MenuButton
           onclick={() => {

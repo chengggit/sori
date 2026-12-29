@@ -3,6 +3,7 @@
   import { Switch } from "$lib/components/ui/switch";
   import { appearanceOptions, type Appearance } from "$lib/appearance";
   import { ui } from "$lib/ui-state.svelte";
+  import UpdateSettings from "./UpdateSettings.svelte";
 </script>
 
 <div class="general-settings">
@@ -35,6 +36,7 @@
       </div>
     </div>
   </section>
+  <UpdateSettings />
 </div>
 
 <style>
