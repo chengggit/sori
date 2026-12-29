@@ -96,13 +96,4 @@ async function checkForUpdates({ fetchImpl = net.fetch, currentVersion = app.get
   }
 }
 
-module.exports = {
-  checkForUpdates,
-  compareVersions,
-  isNewerVersion,
-  parseVersion,
-  validateReleaseUrl,
-  RELEASES_API,
-  RELEASES_PAGE,
-  TIMEOUT_MS,
-};
+module.exports = { checkForUpdates };

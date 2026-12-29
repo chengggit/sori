@@ -5,7 +5,7 @@ const LAST_CHECKED_KEY = "sori-update-last-checked";
 const DISMISSED_KEY = "sori-update-dismissed-version";
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-export type UpdateStatus = "idle" | "checking" | "up-to-date" | "available" | "error";
+type UpdateStatus = "idle" | "checking" | "up-to-date" | "available" | "error";
 
 function readLastChecked() {
   const value = Number(localStorage.getItem(LAST_CHECKED_KEY));

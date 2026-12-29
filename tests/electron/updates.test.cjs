@@ -31,36 +31,40 @@ function reply(status, body) {
   };
 }
 
-test("version comparison handles v prefixes, multiple digits, and invalid tags", () => {
-  const { compareVersions, isNewerVersion, parseVersion, validateReleaseUrl, RELEASES_PAGE } =
-    loadUpdates();
-  assert.equal(isNewerVersion("0.5.0", "0.4.0"), true);
-  assert.equal(isNewerVersion("v0.5.0", "0.4.0"), true);
-  assert.equal(isNewerVersion("0.10.0", "0.9.0"), true);
-  assert.equal(isNewerVersion("0.4.0", "0.4.0"), false);
-  assert.equal(isNewerVersion("0.3.9", "0.4.0"), false);
-  assert.equal(compareVersions("bad", "0.4.0"), 0);
-  assert.equal(
-    JSON.stringify(parseVersion("v1.2.3")),
-    JSON.stringify({ raw: "v1.2.3", normalized: "1.2.3", parts: [1, 2, 3] }),
-  );
-  assert.equal(parseVersion("1.2.3-beta.1"), null);
-  assert.equal(parseVersion("1.2"), null);
-  assert.equal(
-    validateReleaseUrl("https://github.com/chengggit/sori/releases/tag/v0.5.0"),
-    "https://github.com/chengggit/sori/releases/tag/v0.5.0",
-  );
-  assert.equal(validateReleaseUrl("https://github.com/other/sori/releases/tag/v0.5.0"), RELEASES_PAGE);
-  assert.equal(
-    validateReleaseUrl("http://github.com/chengggit/sori/releases/tag/v0.5.0"),
-    RELEASES_PAGE,
-  );
-  assert.equal(validateReleaseUrl("not a url"), RELEASES_PAGE);
+const releasePage = "https://github.com/chengggit/sori/releases/latest";
+const releaseApi = "https://api.github.com/repos/chengggit/sori/releases/latest";
+
+function release(tagName, htmlUrl = `https://github.com/chengggit/sori/releases/tag/${tagName}`) {
+  return loadUpdates("0.4.0", () =>
+    Promise.resolve(reply(200, { tag_name: tagName, html_url: htmlUrl })),
+  ).checkForUpdates();
+}
+
+test("version comparison handles v prefixes, multiple digits, and invalid tags", async () => {
+  for (const [tag, expected] of [
+    ["0.5.0", true],
+    ["v0.5.0", true],
+    ["0.10.0", true],
+    ["0.4.0", false],
+    ["0.3.9", false],
+  ]) {
+    const result = await release(tag);
+    assert.equal(result.updateAvailable, expected, tag);
+    assert.equal(result.latestVersion, tag.replace(/^v/i, ""), tag);
+  }
+  for (const bad of ["1.2.3-beta.1", "1.2", "nightly", ""]) {
+    await assert.rejects(release(bad), /invalid version tag/, bad);
+  }
+  const latestWithLeadingZeros = await loadUpdates("0.9.0", () =>
+    Promise.resolve(reply(200, { tag_name: "v0.10.0", html_url: releasePage })),
+  ).checkForUpdates();
+  assert.equal(latestWithLeadingZeros.updateAvailable, true);
+  assert.equal(latestWithLeadingZeros.currentVersion, "0.9.0");
 });
 
 test("update check sends GitHub headers and reports a newer stable release", async () => {
   let request = null;
-  const { checkForUpdates, RELEASES_API } = loadUpdates("0.4.0", (url, options) => {
+  const { checkForUpdates } = loadUpdates("0.4.0", (url, options) => {
     request = { url, options };
     return Promise.resolve(
       reply(200, {
@@ -78,7 +82,7 @@ test("update check sends GitHub headers and reports a newer stable release", asy
       releaseUrl: "https://github.com/chengggit/sori/releases/tag/v0.5.0",
     }),
   );
-  assert.equal(request.url, RELEASES_API);
+  assert.equal(request.url, releaseApi);
   assert.equal(request.options.headers.Accept, "application/vnd.github+json");
   assert.equal(request.options.headers["User-Agent"], "Sori/0.4.0");
   assert.equal(request.options.headers["X-GitHub-Api-Version"], "2022-11-28");
@@ -86,27 +90,26 @@ test("update check sends GitHub headers and reports a newer stable release", asy
 });
 
 test("update check treats equal or older releases as up to date and falls back to a safe URL", async () => {
-  const same = loadUpdates("0.4.0", () =>
-    Promise.resolve(reply(200, { tag_name: "0.4.0", html_url: "https://evil.example/release" })),
-  );
   assert.equal(
-    JSON.stringify(await same.checkForUpdates()),
+    JSON.stringify(
+      await loadUpdates("0.4.0", () =>
+        Promise.resolve(reply(200, { tag_name: "0.4.0", html_url: "https://evil.example/release" })),
+      ).checkForUpdates(),
+    ),
     JSON.stringify({
       currentVersion: "0.4.0",
       latestVersion: "0.4.0",
       updateAvailable: false,
-      releaseUrl: "https://github.com/chengggit/sori/releases/latest",
+      releaseUrl: releasePage,
     }),
   );
-  const older = loadUpdates("0.4.0", () =>
-    Promise.resolve(
-      reply(200, {
-        tag_name: "v0.3.9",
-        html_url: "https://github.com/chengggit/sori/releases/tag/v0.3.9",
-      }),
-    ),
-  );
-  assert.equal((await older.checkForUpdates()).updateAvailable, false);
+  for (const badUrl of [
+    "https://github.com/other/sori/releases/tag/v0.5.0",
+    "http://github.com/chengggit/sori/releases/tag/v0.5.0",
+    "not a url",
+  ]) {
+    assert.equal((await release("v0.5.0", badUrl)).releaseUrl, releasePage, badUrl);
+  }
 });
 
 test("update check surfaces readable failures", async () => {
@@ -131,10 +134,6 @@ test("update check surfaces readable failures", async () => {
     }),
   );
   await assert.rejects(badJson.checkForUpdates(), /Couldn't read the update information/);
-  const badTag = loadUpdates("0.4.0", () =>
-    Promise.resolve(reply(200, { tag_name: "nightly", html_url: "" })),
-  );
-  await assert.rejects(badTag.checkForUpdates(), /invalid version tag/);
   const badCurrent = loadUpdates("dev", () =>
     Promise.resolve(reply(200, { tag_name: "0.5.0", html_url: "" })),
   );
@@ -171,7 +170,6 @@ test("update IPC handlers expose the version and check result", async () => {
           subtitleLimit: 1,
         };
       if (id === "./captions.cjs") return { tracks: async () => ({}), fetch: async () => ({}) };
-      if (id.startsWith("node:")) return require(id);
       return require(id);
     },
     process,
