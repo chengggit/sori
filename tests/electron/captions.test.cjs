@@ -40,7 +40,7 @@ test("captions map offsets to cues and reject invalid ids", async () => {
     cues: [{ start: 1.5, end: 3.5, text: "안녕하세요" }],
   });
   assert.equal(options.lang, "ko");
-  assert.equal(options.playerFetch, undefined);
+  assert.equal(typeof options.playerFetch, "function");
   await assert.rejects(captions.fetch("bad", "ko"), /Invalid YouTube video ID/);
   await assert.rejects(captions.fetch(ID, "not a language"), /Invalid caption language/);
 });
@@ -109,4 +109,119 @@ test("transcript errors are reported with actionable messages", async () => {
     },
   });
   await assert.rejects(captions.fetch(ID, "ko"), /blocked the transcript request/);
+});
+
+async function withFetch(response, run) {
+  const originalFetch = global.fetch;
+  global.fetch = async (...args) => (typeof response === "function" ? response(...args) : response);
+  try {
+    await run();
+  } finally {
+    global.fetch = originalFetch;
+  }
+}
+
+test("rate-limited watch responses are not reported as an unavailable video", async () => {
+  const captions = createCaptions();
+  await withFetch(
+    () => new Response("", { status: 429, headers: { "retry-after": "0" } }),
+    async () => {
+      await assert.rejects(captions.tracks(ID), /blocked the transcript request/);
+    },
+  );
+});
+
+test("blocked and pushback responses map to connection errors", async () => {
+  const captions = createCaptions();
+  await withFetch(new Response("blocked", { status: 403 }), async () => {
+    await assert.rejects(captions.tracks(ID), /unavailable from this connection right now/);
+  });
+  const pushback = new Response("<html></html>", { status: 200 });
+  Object.defineProperty(pushback, "url", {
+    value: "https://www.google.com/sorry/index?continue=https://www.youtube.com/watch",
+  });
+  await withFetch(pushback, async () => {
+    await assert.rejects(captions.tracks(ID), /blocked the transcript request/);
+  });
+});
+
+test("bot-check player responses map to a blocked transcript request", async () => {
+  const captions = createCaptions();
+  await withFetch(
+    (url) => {
+      if (url.includes("/embed/")) {
+        return new Response('<script>"INNERTUBE_API_KEY":"key"</script>', { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          playabilityStatus: {
+            status: "LOGIN_REQUIRED",
+            reason: "Sign in to confirm you're not a bot",
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    },
+    async () => {
+      await assert.rejects(captions.tracks(ID), /blocked the transcript request/);
+    },
+  );
+});
+
+test("player responses without a caption track list are not returned consumed", async () => {
+  const captions = createCaptions();
+  await withFetch(
+    (url) => {
+      if (String(url).includes(`/embed/${ID}`)) {
+        return new Response('<script>"INNERTUBE_API_KEY":"key"</script>', { status: 200 });
+      }
+      return new Response(JSON.stringify({ playabilityStatus: { status: "OK" } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+    async () => {
+      await assert.rejects(captions.fetch(ID, "ko", true), /No transcript is available/);
+    },
+  );
+});
+
+test("caption discovery reads the InnerTube key from the embed page", async () => {
+  const captions = createCaptions();
+  const requested = [];
+  await withFetch(
+    (url) => {
+      requested.push(String(url));
+      if (String(url).includes(`/embed/${ID}`)) {
+        return new Response('<script>"INNERTUBE_API_KEY":"key"</script>', { status: 200 });
+      }
+      if (String(url).includes("/youtubei/v1/player")) {
+        return new Response(
+          JSON.stringify({
+            playabilityStatus: { status: "OK" },
+            captions: {
+              playerCaptionsTracklistRenderer: {
+                captionTracks: [{ languageCode: "ko", kind: "asr" }],
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    },
+    async () => {
+      const result = await captions.tracks(ID);
+      assert.equal(result.tracks[0].id, "ko:auto");
+    },
+  );
+  assert.ok(requested.some((url) => url.includes(`/embed/${ID}`)));
+  assert.ok(!requested.some((url) => url.includes("/watch")));
+});
+
+test("missing videos are still reported as unavailable", async () => {
+  const captions = createCaptions();
+  await withFetch(new Response("missing", { status: 404 }), async () => {
+    await assert.rejects(captions.tracks(ID), /This video is unavailable for transcript fetching/);
+  });
 });

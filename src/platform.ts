@@ -41,6 +41,10 @@ const desktopPlatform: Platform = {
         return replied(() => host.invoke<Response<T>>("dictionary:view", payload));
       case "app:ping":
         return replied(() => host.invoke<Response<T>>("app:ping"));
+      case "app:version":
+        return native(() => host.invoke<T>("app:version"));
+      case "updates:check":
+        return native(() => host.invoke<T>("updates:check"));
       case "dev:emit":
         return replied(() => host.invoke<Response<T>>("dev:emit", payload));
       case "dialog:openDocument":

@@ -19,6 +19,7 @@ export const ui = $state({
   transcriptLineHeight: loadNumber("sori-transcript-line", 28, 18, 48),
   readingFont: localStorage.getItem("sori-reading-font") === "inter" ? "inter" : "noto",
   highlightWords: loadFlag("sori-highlight-words", true),
+  checkUpdatesAutomatically: loadFlag("sori-check-updates", true),
 });
 
 export function persistUi() {
@@ -29,4 +30,5 @@ export function persistUi() {
   localStorage.setItem("sori-transcript-line", String(ui.transcriptLineHeight));
   localStorage.setItem("sori-reading-font", ui.readingFont);
   localStorage.setItem("sori-highlight-words", String(ui.highlightWords));
+  localStorage.setItem("sori-check-updates", String(ui.checkUpdatesAutomatically));
 }

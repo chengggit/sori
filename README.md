@@ -17,8 +17,8 @@ look up words as you go, and save them with the context you found them in.
 - **Pick up where you left off** with saved reading and playback progress.
 
 Your library, vocabulary, and progress are stored locally. Reading, playback,
-Korean analysis, and dictionary lookups work offline, with no account.
-YouTube features need an internet connection.
+Korean analysis, dictionary lookups, and saved vocabulary work offline, with no
+account. YouTube features and update checks need an internet connection.
 
 ## Previews
 
@@ -80,10 +80,12 @@ device. There is no account, no analytics and no data collection by the project.
 
 Dictionary lookups stay on your device. Optional online features contact
 third parties from your device when you use them: embedded dictionary
-websites, and YouTube playback, captions and discovery. Each request carries
-only what that feature needs — a word to look up, a video or channel ID, or a
-search query — and goes straight from your device to the service. Sori does
-not upload your library or saved words.
+websites, YouTube playback, captions and discovery, and update checks against
+GitHub Releases. Update checks send only the app version and standard request
+metadata; automatic checks can be turned off in Settings or during onboarding.
+Each request carries only what that feature needs — a word to look up, a video
+or channel ID, a search query, or the app version — and goes straight from your
+device to the service. Sori does not upload your library or saved words.
 Third-party services have their own terms and privacy policies, and Sori is not
 affiliated with them.
 

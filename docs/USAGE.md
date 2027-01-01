@@ -122,6 +122,15 @@ and do not include review schedules or filter decks. CSV is export-only.
 
 Custom dictionaries need a name and an HTTPS link, with `{word}` where the word goes.
 
+## Updates
+
+**Settings → General → Updates** shows the current version and has **Check for
+updates**. Sori checks GitHub Releases automatically once a day by default; turn
+this off in Settings or in the last onboarding step. When a newer version is
+available, a sidebar notice links to the release page. The checker only compares
+versions and opens the release page; it does not download or install updates.
+Checks need an internet connection.
+
 ## Shortcuts
 
 | Key                           | Action                                  |
@@ -138,5 +147,5 @@ Custom dictionaries need a name and an HTTPS link, with `{word}` where the word 
 | ----------------------------- | ----------------------- |
 | Reading and Korean analysis   | YouTube search and feed |
 | Dictionary lookups            | YouTube captions        |
-| Local video playback          |                         |
+| Local video playback          | Update checks           |
 | Vocabulary and saved meanings |                         |

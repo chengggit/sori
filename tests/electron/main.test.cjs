@@ -15,13 +15,15 @@ function loadMainModule(name, mocks, globals = {}) {
           ? { attach() {} }
           : id === "./dictionary-view.cjs"
             ? () => {}
-            : id === "./app-protocol.cjs"
-              ? {
-                  APP_ORIGIN: "sori-app://app",
-                  APP_SCHEME: "sori-app",
-                  serveApp: async () => new Response(null),
-                }
-              : require(id),
+            : id === "./updates.cjs"
+              ? { checkForUpdates: async () => null }
+              : id === "./app-protocol.cjs"
+                ? {
+                    APP_ORIGIN: "sori-app://app",
+                    APP_SCHEME: "sori-app",
+                    serveApp: async () => new Response(null),
+                  }
+                : require(id),
     ...globals,
   });
   return module.exports;
