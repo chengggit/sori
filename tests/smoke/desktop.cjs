@@ -169,16 +169,16 @@ module.exports = function attachSmokeChecks(window, { app, isDev, smokeHash }) {
         return;
       }
       if (smokeHash === "youtube") {
-        await window.webContents.executeJavaScript(`location.hash = '#/explore'`);
+        await window.webContents.executeJavaScript(`location.hash = '#/home'`);
         for (let attempt = 0; attempt < 20; attempt++) {
           const ready = await window.webContents.executeJavaScript(
-            'Boolean(document.querySelector("[data-testid=explore-page]"))',
+            'Boolean([...document.querySelectorAll("button")].find(node => node.textContent.trim() === "Paste YouTube link"))',
           );
           if (ready) break;
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
         await window.webContents.executeJavaScript(`(() => {
-          [...document.querySelectorAll('button')].find(node => node.textContent.trim() === 'Paste video link')?.click();
+          [...document.querySelectorAll('button')].find(node => node.textContent.trim() === 'Paste YouTube link')?.click();
         })()`);
         for (let attempt = 0; attempt < 20; attempt += 1) {
           await new Promise((resolve) => setTimeout(resolve, 300));

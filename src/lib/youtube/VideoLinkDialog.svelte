@@ -4,7 +4,7 @@
   import { Input } from "$lib/components/ui/input";
   import * as Sheet from "$lib/components/ui/sheet";
   import { parseYouTubeLink } from "$lib/dashboard/youtube";
-  let { open = $bindable(false), from }: { open?: boolean; from?: "explore" } = $props();
+  let { open = $bindable(false) }: { open?: boolean } = $props();
   let link = $state(""),
     error = $state("");
   $effect(() => {
@@ -19,7 +19,7 @@
     }
     open = false;
     link = "";
-    location.hash = `#/watch?v=${id}${from ? `&from=${from}` : ""}`;
+    location.hash = `#/watch?v=${id}`;
   }
 </script>
 
