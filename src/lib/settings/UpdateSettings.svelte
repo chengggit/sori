@@ -36,6 +36,7 @@
     <Button
       variant="outline"
       size="sm"
+      class="bg-muted hover:bg-control"
       disabled={updates.status === "checking"}
       data-testid="check-updates"
       onclick={() => void updates.check(true)}

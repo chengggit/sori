@@ -118,13 +118,22 @@
     <div class="welcome-viewport" bind:this={viewport}>
       <div bind:this={content} inert={moving} data-testid="welcome-step">
         <Sheet.Header class="p-6 pb-4">
-          <p class="mb-2 type-meta">
-            Step {model.step} of 3 · {model.step === 1
-              ? "Your content"
-              : model.step === 2
-                ? "Subscriptions · Optional"
-                : "Updates · Optional"}
-          </p>
+          <div
+            class="welcome-progress"
+            role="progressbar"
+            aria-label="Onboarding progress"
+            aria-valuemin={1}
+            aria-valuemax={3}
+            aria-valuenow={model.step}
+            aria-valuetext={`Step ${model.step} of 3`}
+            data-testid="welcome-progress"
+          >
+            {#each [1, 2, 3] as step (step)}<span
+                class="welcome-progress-segment"
+                class:active={step === model.step}
+                aria-hidden="true"
+              ></span>{/each}
+          </div>
           <Sheet.Title size="lg">
             {model.step === 1
               ? "Welcome to Sori"
@@ -132,13 +141,13 @@
                 ? "Build your video feed"
                 : "Stay up to date"}
           </Sheet.Title>
-          {#if model.step < 3}
-            <Sheet.Description>
-              {model.step === 1
-                ? "Learn Korean with your own documents and videos. Reading, playback and saved vocabulary work offline."
-                : "Add a channel link or @handle to see its videos on Home. You can add more channels later."}
-            </Sheet.Description>
-          {/if}
+          <Sheet.Description>
+            {model.step === 1
+              ? "Learn Korean with your own documents and videos. Reading, playback and saved vocabulary work offline."
+              : model.step === 2
+                ? "Add a channel link or @handle to see its videos on Home. You can add more channels later."
+                : "Choose how you'd like to keep the app current."}
+          </Sheet.Description>
         </Sheet.Header>
         {#if model.step === 1 && model.documentOpen}
           <form
@@ -263,12 +272,30 @@
   .welcome-viewport :global([data-slot="sheet-title"]:focus) {
     outline: none;
   }
+  .welcome-progress {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .welcome-progress-segment {
+    width: 48px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--chip);
+  }
+  .welcome-progress-segment.active {
+    background: var(--dashboard-progress);
+  }
   .welcome-updates {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
     gap: 16px;
-    padding: 0 24px 24px;
+    margin: 0 24px 24px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--neutral-hover);
   }
   .welcome-updates-copy {
     display: grid;

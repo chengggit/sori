@@ -89,13 +89,18 @@ test("last onboarding step includes the update-check toggle and persists it", as
   await page.getByRole("button", { name: "Next", exact: true }).click();
   const subscriptions = page.getByRole("dialog", { name: "Build your video feed", exact: true });
   await expect(subscriptions).toBeVisible();
+  await expect(subscriptions.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
+  await expect(subscriptions.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "Step 2 of 3");
+  await expect(subscriptions).not.toContainText("Optional");
   await expect(
     subscriptions.getByRole("switch", { name: "Check for updates automatically" }),
   ).toHaveCount(0);
   await subscriptions.getByRole("button", { name: "Next", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Stay up to date", exact: true });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("Step 3 of 3");
+  await expect(dialog.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "3");
+  await expect(dialog.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "Step 3 of 3");
+  await expect(dialog).toContainText("Choose how you'd like to keep the app current.");
   const toggle = dialog.getByRole("switch", { name: "Check for updates automatically" });
   await expect(toggle).toBeChecked();
   await expect(dialog.getByTestId("welcome-updates")).toContainText(
