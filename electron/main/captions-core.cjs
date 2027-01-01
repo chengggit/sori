@@ -157,6 +157,12 @@ async function observeFetch(observer, params) {
   return response;
 }
 
+// The library fetches the watch page only to read the public InnerTube API key.
+// The embed page exposes the same key without the watch page's bot challenge.
+function videoFetchFor(observer, id) {
+  return (params) => observeFetch(observer, { ...params, url: `https://www.youtube.com/embed/${id}` });
+}
+
 // The library selects the first track matching a language. Sori's selectors
 // offer manual and auto-generated tracks separately, so filter the InnerTube track
 // list in the library's documented playerFetch hook before it picks one.
@@ -172,12 +178,13 @@ function playerFetchFor(observer, generated) {
     const json = await response.json();
     const renderer =
       json?.captions?.playerCaptionsTracklistRenderer ?? json?.playerCaptionsTracklistRenderer;
-    if (!Array.isArray(renderer?.captionTracks)) return response;
-    renderer.captionTracks = renderer.captionTracks.filter(
-      (track) => (track.kind === "asr") === generated,
-    );
+    if (Array.isArray(renderer?.captionTracks)) {
+      renderer.captionTracks = renderer.captionTracks.filter(
+        (track) => (track.kind === "asr") === generated,
+      );
+    }
     return new Response(JSON.stringify(json), {
-      status: 200,
+      status: response.status,
       headers: { "content-type": "application/json" },
     });
   };
@@ -212,7 +219,7 @@ function createCaptions(library = { fetchTranscript, listLanguages }) {
         const list = await library.listLanguages(
           id,
           requestConfig({
-            videoFetch: (params) => observeFetch(observer, params),
+            videoFetch: videoFetchFor(observer, id),
             playerFetch: (params) => observeFetch(observer, params),
           }),
         );
@@ -227,7 +234,7 @@ function createCaptions(library = { fetchTranscript, listLanguages }) {
       const observer = { failure: null };
       const config = requestConfig({
         lang: language,
-        videoFetch: (params) => observeFetch(observer, params),
+        videoFetch: videoFetchFor(observer, id),
         playerFetch: playerFetchFor(observer, generated),
         transcriptFetch: (params) => observeFetch(observer, params),
       });
