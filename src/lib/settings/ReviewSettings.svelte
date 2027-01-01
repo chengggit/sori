@@ -128,7 +128,6 @@
               {...props}
               variant="outline"
               size="sm"
-              class="bg-muted hover:bg-control"
               data-testid="review-export"
               disabled={model.backupBusy || model.savedWords === 0}
             >
@@ -166,7 +165,6 @@
       <Button
         variant="outline"
         size="sm"
-        class="bg-muted hover:bg-control"
         data-testid="review-import"
         disabled={model.backupBusy}
         onclick={() => void model.importBackup()}
