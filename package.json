@@ -51,7 +51,7 @@
     "setup:kaikki-pack": "node scripts/setup-kaikki-pack.mjs"
   },
   "dependencies": {
-    "youtube-transcript-plus": "^2.0.5"
+    "youtube-transcript-plus": "^2.0.6"
   },
   "devDependencies": {
     "@electron/universal": "2.0.3",

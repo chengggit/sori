@@ -6,6 +6,11 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const MAX_CUES = 50_000;
 const ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 const LANGUAGE_PATTERN = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
+const DEFAULT_USER_AGENT =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const PUSHBACK_URL = /^https?:\/\/(?:consent\.youtube\.com\/|(?:www\.)?google\.[^/]+\/sorry(?:\/|$))/i;
+const BLOCKED_MESSAGE = "YouTube blocked the transcript request. Try again later or attach a TXT file.";
+const CONNECTION_MESSAGE = "YouTube is unavailable from this connection right now. Try again later.";
 const NAMED_ENTITIES = {
   amp: "&",
   lt: "<",
@@ -110,14 +115,60 @@ function normalizeCues(segments, language) {
   return { language, cues };
 }
 
+function youtubeFetch({ url, method = "GET", body, headers = {}, lang, userAgent, signal }) {
+  const fetchHeaders = {
+    "User-Agent": userAgent || DEFAULT_USER_AGENT,
+    ...(lang ? { "Accept-Language": lang } : {}),
+    ...headers,
+  };
+  const options = { method, headers: fetchHeaders, signal };
+  if (body && method === "POST") options.body = body;
+  return fetch(url, options);
+}
+
+function failureMessage(response) {
+  const status = response.status;
+  const url = typeof response.url === "string" ? response.url : "";
+  if (PUSHBACK_URL.test(url)) return BLOCKED_MESSAGE;
+  if (status === 429 || status === 503) return BLOCKED_MESSAGE;
+  if (status === 401 || status === 402 || status === 403 || status === 451) {
+    return CONNECTION_MESSAGE;
+  }
+  if (!response.ok && status !== 404 && status !== 410) {
+    return `YouTube returned HTTP ${status}. Try again.`;
+  }
+  return null;
+}
+
+// The library reports every non-OK watch or player response as an unavailable
+// video. Observe the YouTube fetches so pushback and rate limits stay distinct.
+async function observeFetch(observer, params) {
+  let response;
+  try {
+    response = await youtubeFetch(params);
+  } catch (error) {
+    observer.failure =
+      error?.name === "TimeoutError"
+        ? "YouTube took too long to respond. Try again."
+        : "Could not reach YouTube. Check your connection and try again.";
+    throw error;
+  }
+  observer.failure = failureMessage(response);
+  return response;
+}
+
 // The library selects the first track matching a language. Sori's selectors
 // offer manual and auto-generated tracks separately, so filter the InnerTube track
 // list in the library's documented playerFetch hook before it picks one.
-function generatedFilter(generated) {
-  if (typeof generated !== "boolean") return undefined;
-  return async ({ url, method, body, headers, signal }) => {
-    const response = await fetch(url, { method, body, headers, signal });
-    if (!response.ok) return response;
+function playerFetchFor(observer, generated) {
+  return async (params) => {
+    const response = await observeFetch(observer, params);
+    if (typeof generated !== "boolean" || !response.ok || observer.failure) return response;
+    const contentType = response.headers?.get?.("content-type") ?? "";
+    if (!contentType.includes("json")) {
+      observer.failure = "YouTube returned an unexpected response. Try again.";
+      return response;
+    }
     const json = await response.json();
     const renderer =
       json?.captions?.playerCaptionsTracklistRenderer ?? json?.playerCaptionsTracklistRenderer;
@@ -132,7 +183,8 @@ function generatedFilter(generated) {
   };
 }
 
-function friendlyError(error) {
+function friendlyError(error, observer) {
+  if (observer?.failure) return observer.failure;
   switch (error?.name) {
     case "YoutubeTranscriptVideoUnavailableError":
       return "This video is unavailable for transcript fetching.";
@@ -155,24 +207,35 @@ function createCaptions(library = { fetchTranscript, listLanguages }) {
   return {
     async tracks(id) {
       validateId(id);
+      const observer = { failure: null };
       try {
-        const list = await library.listLanguages(id, requestConfig());
+        const list = await library.listLanguages(
+          id,
+          requestConfig({
+            videoFetch: (params) => observeFetch(observer, params),
+            playerFetch: (params) => observeFetch(observer, params),
+          }),
+        );
         return { tracks: normalizeTracks(list) };
       } catch (error) {
-        throw new Error(friendlyError(error), { cause: error });
+        throw new Error(friendlyError(error, observer), { cause: error });
       }
     },
     async fetch(id, language, generated) {
       validateId(id);
       validateLanguage(language);
-      const config = requestConfig({ lang: language });
-      const playerFetch = generatedFilter(generated);
-      if (playerFetch) config.playerFetch = playerFetch;
+      const observer = { failure: null };
+      const config = requestConfig({
+        lang: language,
+        videoFetch: (params) => observeFetch(observer, params),
+        playerFetch: playerFetchFor(observer, generated),
+        transcriptFetch: (params) => observeFetch(observer, params),
+      });
       try {
         const segments = await library.fetchTranscript(id, config);
         return normalizeCues(segments, language);
       } catch (error) {
-        throw new Error(friendlyError(error), { cause: error });
+        throw new Error(friendlyError(error, observer), { cause: error });
       }
     },
   };
