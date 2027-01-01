@@ -20,6 +20,26 @@ fn text_or_string(value: Option<&Value>) -> Option<String> {
         .or_else(|| renderer_text(value))
 }
 
+fn percent_decode(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' && index + 2 < bytes.len() {
+            if let Ok(hex) = std::str::from_utf8(&bytes[index + 1..index + 3]) {
+                if let Ok(byte) = u8::from_str_radix(hex, 16) {
+                    decoded.push(byte);
+                    index += 3;
+                    continue;
+                }
+            }
+        }
+        decoded.push(bytes[index]);
+        index += 1;
+    }
+    String::from_utf8(decoded).unwrap_or_else(|_| value.to_owned())
+}
+
 pub fn searchable(query: &str) -> bool {
     query.chars().count() >= 2
         || query
@@ -42,7 +62,7 @@ pub fn parse_suggestions(data: &Value) -> Vec<ChannelSuggestion> {
                 .and_then(|value| value.get("browseEndpoint"))
                 .and_then(|value| value.get("canonicalBaseUrl"))
                 .and_then(Value::as_str)
-                .and_then(|url| url.strip_prefix('/').map(str::to_owned))
+                .and_then(|url| url.strip_prefix('/').map(percent_decode))
                 .filter(|value| value.starts_with('@'));
             Some(ChannelSuggestion {
                 channel_id: id.to_owned(),
@@ -236,11 +256,19 @@ mod tests {
                 "navigationEndpoint": {"browseEndpoint": {"canonicalBaseUrl": "/@first"}},
                 "thumbnail": {"thumbnails": [{"url": "https://yt3.ggpht.com/first"}]}
             }},
+            {"channelRenderer": {
+                "channelId": "UCbbbbbbbbbbbbbbbbbbbbbb",
+                "title": {"runs": [{"text": "Korean"}]},
+                "navigationEndpoint": {"browseEndpoint": {
+                    "canonicalBaseUrl": "/@%ED%95%9C%EA%B5%AD%EC%96%B4%20channel"
+                }}
+            }},
             {"channelRenderer": {"channelId": "bad", "title": {"simpleText": "skip"}}}
         ]}});
         let suggestions = parse_suggestions(&data);
-        assert_eq!(suggestions.len(), 1);
+        assert_eq!(suggestions.len(), 2);
         assert_eq!(suggestions[0].handle.as_deref(), Some("@first"));
+        assert_eq!(suggestions[1].handle.as_deref(), Some("@한국어 channel"));
         assert!(suggestions[0].thumbnail.is_some());
     }
 
