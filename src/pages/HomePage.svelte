@@ -162,7 +162,7 @@
           </Button>{/if}
       </div>
     </div>
-    <div class="flex gap-2">
+    <div class="flex flex-wrap gap-2">
       <Button
         variant="outline"
         size="sm"
@@ -171,6 +171,13 @@
         }}
       >
         <Link size={16} />Paste YouTube link
+      </Button>
+      <Button variant="outline" size="sm" onclick={() => (subscriptionsOpen = true)}>
+        <Users size={16} />Subscriptions{#if discovery.channels.length}<span
+            class="text-muted-foreground"
+          >
+            {discovery.channels.length}
+          </span>{/if}
       </Button>
       <Button
         variant="outline"
@@ -214,9 +221,6 @@
         description="Subscribe to YouTube channels to see their videos here."
       >
         {#snippet icon()}<Users size={32} aria-hidden="true" />{/snippet}
-        <Button onclick={() => (subscriptionsOpen = true)} variant="outline" size="sm">
-          <Users size={16} />Subscriptions
-        </Button>
       </EmptyState>
     {:else}
       <EmptyState

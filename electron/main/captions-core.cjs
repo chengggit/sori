@@ -115,6 +115,36 @@ function normalizeCues(segments, language) {
   return { language, cues };
 }
 
+// Discovery and the first transcript fetch happen back-to-back. Reusing the
+// embed key and player response avoids a burst of duplicate YouTube requests
+// that can trigger a bot check before the user has selected anything.
+const FETCH_CACHE_TTL_MS = 2 * 60_000;
+const FETCH_CACHE_LIMIT = 8;
+
+function createFetchCache() {
+  const entries = new Map();
+  return {
+    get(key) {
+      const entry = entries.get(key);
+      if (!entry) return null;
+      if (Date.now() - entry.at > FETCH_CACHE_TTL_MS) {
+        entries.delete(key);
+        return null;
+      }
+      entries.delete(key);
+      entries.set(key, entry);
+      return entry.value;
+    },
+    set(key, value) {
+      entries.delete(key);
+      entries.set(key, { value, at: Date.now() });
+      while (entries.size > FETCH_CACHE_LIMIT) {
+        entries.delete(entries.keys().next().value);
+      }
+    },
+  };
+}
+
 function youtubeFetch({ url, method = "GET", body, headers = {}, lang, userAgent, signal }) {
   const fetchHeaders = {
     "User-Agent": userAgent || DEFAULT_USER_AGENT,
@@ -159,32 +189,91 @@ async function observeFetch(observer, params) {
 
 // The library fetches the watch page only to read the public InnerTube API key.
 // The embed page exposes the same key without the watch page's bot challenge.
-function videoFetchFor(observer, id) {
-  return (params) => observeFetch(observer, { ...params, url: `https://www.youtube.com/embed/${id}` });
+function videoFetchFor(observer, id, cache) {
+  const key = `embed:${id}`;
+  return async (params) => {
+    const cached = cache.get(key);
+    if (cached) {
+      observer.failure = null;
+      return new Response(`<script>"INNERTUBE_API_KEY":"${cached}"</script>`, {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      });
+    }
+    const response = await observeFetch(observer, {
+      ...params,
+      url: `https://www.youtube.com/embed/${id}`,
+    });
+    if (response.ok && !observer.failure) {
+      try {
+        const html = await response.clone().text();
+        const apiKey = /"INNERTUBE_API_KEY":"([^"]+)"/.exec(html)?.[1];
+        if (apiKey) cache.set(key, apiKey);
+      } catch {
+        // A cache miss only costs one extra fetch on the next call.
+      }
+    }
+    return response;
+  };
 }
 
 // The library selects the first track matching a language. Sori's selectors
 // offer manual and auto-generated tracks separately, so filter the InnerTube track
 // list in the library's documented playerFetch hook before it picks one.
-function playerFetchFor(observer, generated) {
+function playerFetchFor(observer, generated, id, cache) {
+  const key = `player:${id}`;
   return async (params) => {
-    const response = await observeFetch(observer, params);
-    if (typeof generated !== "boolean" || !response.ok || observer.failure) return response;
-    const contentType = response.headers?.get?.("content-type") ?? "";
-    if (!contentType.includes("json")) {
-      observer.failure = "YouTube returned an unexpected response. Try again.";
-      return response;
+    let text = cache.get(key);
+    if (text === null) {
+      const response = await observeFetch(observer, params);
+      if (!response.ok || observer.failure) return response;
+      const contentType = response.headers?.get?.("content-type") ?? "";
+      if (!contentType.includes("json")) {
+        observer.failure = "YouTube returned an unexpected response. Try again.";
+        return response;
+      }
+      text = await response.text();
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        observer.failure = "YouTube returned an unexpected response. Try again.";
+        return new Response(text, {
+          status: response.status,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      const renderer =
+        parsed?.captions?.playerCaptionsTracklistRenderer ?? parsed?.playerCaptionsTracklistRenderer;
+      if (Array.isArray(renderer?.captionTracks) && renderer.captionTracks.length > 0) {
+        cache.set(key, text);
+      }
+    } else {
+      observer.failure = null;
     }
-    const json = await response.json();
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      observer.failure = "YouTube returned an unexpected response. Try again.";
+      return new Response(text, {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
     const renderer =
       json?.captions?.playerCaptionsTracklistRenderer ?? json?.playerCaptionsTracklistRenderer;
-    if (Array.isArray(renderer?.captionTracks)) {
+    if (typeof generated === "boolean" && Array.isArray(renderer?.captionTracks)) {
       renderer.captionTracks = renderer.captionTracks.filter(
         (track) => (track.kind === "asr") === generated,
       );
+      return new Response(JSON.stringify(json), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
     }
-    return new Response(JSON.stringify(json), {
-      status: response.status,
+    return new Response(text, {
+      status: 200,
       headers: { "content-type": "application/json" },
     });
   };
@@ -211,6 +300,7 @@ function friendlyError(error, observer) {
 }
 
 function createCaptions(library = { fetchTranscript, listLanguages }) {
+  const cache = createFetchCache();
   return {
     async tracks(id) {
       validateId(id);
@@ -219,8 +309,8 @@ function createCaptions(library = { fetchTranscript, listLanguages }) {
         const list = await library.listLanguages(
           id,
           requestConfig({
-            videoFetch: videoFetchFor(observer, id),
-            playerFetch: (params) => observeFetch(observer, params),
+            videoFetch: videoFetchFor(observer, id, cache),
+            playerFetch: playerFetchFor(observer, undefined, id, cache),
           }),
         );
         return { tracks: normalizeTracks(list) };
@@ -234,8 +324,8 @@ function createCaptions(library = { fetchTranscript, listLanguages }) {
       const observer = { failure: null };
       const config = requestConfig({
         lang: language,
-        videoFetch: videoFetchFor(observer, id),
-        playerFetch: playerFetchFor(observer, generated),
+        videoFetch: videoFetchFor(observer, id, cache),
+        playerFetch: playerFetchFor(observer, generated, id, cache),
         transcriptFetch: (params) => observeFetch(observer, params),
       });
       try {

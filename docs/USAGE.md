@@ -5,9 +5,9 @@ covers setup, so this page sticks to everyday use.
 
 ## Finding your way around
 
-- **Home** shows **Continue Watching** for your latest video, plus a feed from your YouTube subscriptions.
+- **Home** shows **Continue Watching** for your latest video, YouTube search, a
+  feed from your YouTube subscriptions, and the **Subscriptions** dialog.
 - **Library** holds your documents and local videos. Sort both shelves newest-first or by title with the sort button in the toolbar; document cards show how far you've read.
-- **Explore** is for searching YouTube, browsing topics, and managing channel subscriptions.
 - **History** lists what you've watched, newest first. Open a row to pick up where you left off.
 - **Review** holds your saved words in **Decks** and **Browse**.
 
@@ -35,8 +35,9 @@ Open a video from Library, Home, or History.
 
 ## YouTube discovery
 
-Search or browse topics in **Explore**, add channels from the **Subscriptions**
-dialog, and see their recent uploads in the Home feed. No account is needed.
+Search YouTube from the search bar on **Home**, add channels from the
+**Subscriptions** button, and see their recent uploads in the Home feed. No
+account is needed.
 
 - **Search** can fail when YouTube is busy or blocks requests. Sori shows what
   went wrong and offers **Retry** instead of placeholder results. Results can

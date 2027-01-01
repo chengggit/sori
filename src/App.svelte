@@ -16,7 +16,6 @@
   import ReviewPage from "./pages/ReviewPage.svelte";
   import SettingsPage from "./pages/SettingsPage.svelte";
   import WatchPage from "./pages/WatchPage.svelte";
-  import ExplorePage from "./pages/ExplorePage.svelte";
   import { persistUi, ui } from "$lib/ui-state.svelte";
   import { startAutoHideScrollbars } from "$lib/scrollbars";
   import ReviewTabs from "$lib/review/ReviewTabs.svelte";
@@ -38,7 +37,7 @@
   const dark = $derived(ui.appearance === "dark" || (ui.appearance === "system" && systemDark));
   const path = $derived(route.replace(/^#\/?/, "").split("?")[0]);
   const pathParts = $derived(path.split("/"));
-  const page = $derived(pathParts[0] || "home");
+  const page = $derived(pathParts[0] === "explore" ? "home" : pathParts[0] || "home");
   const shellPage = $derived(page === "vocabulary" ? "review" : page);
   const routeQuery = $derived(new SvelteURLSearchParams(route.split("?")[1] ?? ""));
   const reviewTab = $derived<"decks" | "browse">(
@@ -160,20 +159,10 @@
             videoId={watchId}
             youtubeId={watchYouTubeId}
             onBack={() =>
-              goTo(
-                watchOrigin === "history"
-                  ? "history"
-                  : watchYouTubeId
-                    ? watchOrigin === "explore"
-                      ? "explore"
-                      : "home"
-                    : "library",
-              )}
+              goTo(watchOrigin === "history" ? "history" : watchYouTubeId ? "home" : "library")}
           />{/key}
       {:else if page === "history"}
         <HistoryPage />
-      {:else if page === "explore"}
-        <ExplorePage />
       {:else if page === "settings"}
         <SettingsPage />
       {/if}

@@ -7,7 +7,7 @@
   import MediaHover from "$lib/components/media/MediaHover.svelte";
   import { formatTime } from "$lib/video/time";
   import type { YouTubeVideo } from "./commands";
-  let { video, from }: { video: YouTubeVideo; from?: "explore" } = $props();
+  let { video }: { video: YouTubeVideo } = $props();
   let displayDetails = $state<VideoDisplayDetails | null>(null);
   // Feed results already carry stats; show them without waiting for a watch page.
   const feedDetails = $derived<VideoDisplayDetails>({
@@ -44,11 +44,7 @@
   }
 </script>
 
-<a
-  data-media-focus
-  class="video-card"
-  href={`#/watch?v=${encodeURIComponent(video.id)}${from ? `&from=${from}` : ""}`}
->
+<a data-media-focus class="video-card" href={`#/watch?v=${encodeURIComponent(video.id)}`}>
   <div class="video-thumbnail">
     <MediaHover>
       {#if !failed}<img

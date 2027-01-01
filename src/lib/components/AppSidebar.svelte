@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Compass, GraduationCap, History, House, Library, Settings } from "@lucide/svelte";
+  import { GraduationCap, History, House, Library, Settings } from "@lucide/svelte";
   import { onMount } from "svelte";
   import * as Sidebar from "$lib/components/ui/sidebar";
   import { reviewSummary } from "$lib/library/commands";
@@ -24,7 +24,6 @@
   });
   const links = [
     { label: "Home", icon: House, href: "#/home" },
-    { label: "Explore", icon: Compass, href: "#/explore" },
     { label: "Library", icon: Library, href: "#/library" },
     { label: "Review", icon: GraduationCap, href: "#/review" },
     { label: "History", icon: History, href: "#/history" },

@@ -1,6 +1,6 @@
 import { expect, test, waitForLayoutAnimations, type Page } from "./fixtures";
 
-async function seed(page: Page, route = "explore") {
+async function seed(page: Page, route = "home") {
   await page.addInitScript(() => {
     let channels: any[] = [];
     (window as any).channelCalls = [];
@@ -59,46 +59,43 @@ async function seed(page: Page, route = "explore") {
   await page.goto(`/#/${route}`);
 }
 
-for (const route of ["home", "explore"]) {
-  test(`${route} suggests channels without search submission and adds the selected channel ID`, async ({
-    page,
-  }) => {
-    await seed(page, route);
-    // Keep the opening animation slow enough to catch measurements taken mid-grow.
-    await page.addStyleTag({
-      content:
-        '[data-slot="sheet-content"][data-state="open"] { animation-duration: 800ms !important; }',
-    });
-    await page.getByRole("button", { name: "Subscriptions", exact: true }).click();
-    const input = page.getByRole("combobox", { name: "YouTube channel" });
-    await waitForLayoutAnimations(page.getByRole("dialog"));
-    const initialDialog = (await page.getByRole("dialog").boundingBox())!;
-    await input.fill("Talk");
-    await expect(page.getByRole("option", { name: "Add Talk channel", exact: true })).toBeVisible();
-    await expect(page.getByRole("listbox")).toContainText("@first");
-    expect((await page.getByRole("dialog").boundingBox())!.height).toBe(initialDialog.height);
-    const fieldBox = (await input.boundingBox())!;
-    const suggestionsBox = (await page.getByRole("listbox").boundingBox())!;
-    expect(suggestionsBox.y - fieldBox.y - fieldBox.height).toBeLessThan(20);
-    await page.screenshot({
-      path: `test-results/subscription-suggestions/${route}.png`,
-      animations: "disabled",
-    });
-    await page.getByRole("option", { name: "Add Talk channel", exact: true }).click();
-    await expect(page.getByRole("dialog")).toContainText("Saved channel");
-    await expect(input).toHaveValue("");
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            (window as any).channelCalls.find((call: any) => call.command === "youtube:addSubscription")
-              ?.payload.input,
-        ),
-      )
-      .toBe("UCaaaaaaaaaaaaaaaaaaaaaa");
-    await expect(page).toHaveURL(new RegExp(`#/${route}$`));
+test("home suggests channels without search submission and adds the selected channel ID", async ({
+  page,
+}) => {
+  await seed(page);
+  // Keep the opening animation slow enough to catch measurements taken mid-grow.
+  await page.addStyleTag({
+    content: '[data-slot="sheet-content"][data-state="open"] { animation-duration: 800ms !important; }',
   });
-}
+  await page.getByRole("button", { name: "Subscriptions", exact: true }).click();
+  const input = page.getByRole("combobox", { name: "YouTube channel" });
+  await waitForLayoutAnimations(page.getByRole("dialog"));
+  const initialDialog = (await page.getByRole("dialog").boundingBox())!;
+  await input.fill("Talk");
+  await expect(page.getByRole("option", { name: "Add Talk channel", exact: true })).toBeVisible();
+  await expect(page.getByRole("listbox")).toContainText("@first");
+  expect((await page.getByRole("dialog").boundingBox())!.height).toBe(initialDialog.height);
+  const fieldBox = (await input.boundingBox())!;
+  const suggestionsBox = (await page.getByRole("listbox").boundingBox())!;
+  expect(suggestionsBox.y - fieldBox.y - fieldBox.height).toBeLessThan(20);
+  await page.screenshot({
+    path: "test-results/subscription-suggestions/home.png",
+    animations: "disabled",
+  });
+  await page.getByRole("option", { name: "Add Talk channel", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Saved channel");
+  await expect(input).toHaveValue("");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as any).channelCalls.find((call: any) => call.command === "youtube:addSubscription")
+            ?.payload.input,
+      ),
+    )
+    .toBe("UCaaaaaaaaaaaaaaaaaaaaaa");
+  await expect(page).toHaveURL(/#\/home$/);
+});
 
 test("suggestions debounce, cache repeated queries, reject stale results and support keyboard dismissal", async ({
   page,

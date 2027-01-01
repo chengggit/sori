@@ -42,7 +42,6 @@
   }
   const titles: Record<string, string> = {
     home: "Home",
-    explore: "Explore",
     library: "Library",
     history: "History",
     review: "Review",

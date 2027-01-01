@@ -186,6 +186,52 @@ test("player responses without a caption track list are not returned consumed", 
   );
 });
 
+test("track discovery warms the player cache used by the first transcript fetch", async () => {
+  const captions = createCaptions();
+  const requested = [];
+  const player = {
+    playabilityStatus: { status: "OK" },
+    captions: {
+      playerCaptionsTracklistRenderer: {
+        captionTracks: [
+          {
+            languageCode: "ko",
+            kind: "asr",
+            baseUrl: `https://www.youtube.com/api/timedtext?v=${ID}&lang=ko`,
+          },
+        ],
+      },
+    },
+  };
+  await withFetch(
+    (url) => {
+      requested.push(String(url));
+      if (String(url).includes(`/embed/${ID}`)) {
+        return new Response('<script>"INNERTUBE_API_KEY":"key"</script>', { status: 200 });
+      }
+      if (String(url).includes("/youtubei/v1/player")) {
+        return new Response(JSON.stringify(player), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (String(url).includes("/api/timedtext")) {
+        return new Response('<text start="0" dur="2">안녕하세요</text>', { status: 200 });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    },
+    async () => {
+      const result = await captions.tracks(ID);
+      assert.equal(result.tracks[0].id, "ko:auto");
+      const transcript = await captions.fetch(ID, "ko", true);
+      assert.equal(transcript.cues[0].text, "안녕하세요");
+    },
+  );
+  assert.equal(requested.filter((url) => url.includes(`/embed/${ID}`)).length, 1);
+  assert.equal(requested.filter((url) => url.includes("/youtubei/v1/player")).length, 1);
+  assert.equal(requested.filter((url) => url.includes("/api/timedtext")).length, 1);
+});
+
 test("caption discovery reads the InnerTube key from the embed page", async () => {
   const captions = createCaptions();
   const requested = [];

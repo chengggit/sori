@@ -68,8 +68,8 @@ Recent lookup results are cached only for the open document session.
   Shorts and ongoing live streams omitted; public RSS is the fallback when a
   playlist page is unavailable. The feed keeps each channel's newest uploads,
   about 300 videos in total shared across subscriptions and at least five from
-  every channel that loads. Search and browse topics in Explore. If some
-  channels fail while others load, keep the successful videos and show a
+  every channel that loads. Search videos and manage subscriptions from Home. If
+  some channels fail while others load, keep the successful videos and show a
   non-blocking notice with Retry. There is no older-history pagination.
 - Show channel avatars, views and posting dates on discovery cards when available.
   Continue Watching omits completed latest history and excludes its current video

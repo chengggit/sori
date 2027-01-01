@@ -1,11 +1,11 @@
 <script lang="ts">
   import VideoCard from "./VideoCard.svelte";
   import type { YouTubeVideo } from "./commands";
-  let { videos, from }: { videos: YouTubeVideo[]; from?: "explore" } = $props();
+  let { videos }: { videos: YouTubeVideo[] } = $props();
 </script>
 
 <div class="video-grid">
-  {#each videos as video (video.id)}<VideoCard {video} {from} />{/each}
+  {#each videos as video (video.id)}<VideoCard {video} />{/each}
 </div>
 
 <style>
